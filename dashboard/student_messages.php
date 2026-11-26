@@ -714,8 +714,58 @@ html.ns-messenger-dark .messages-area.theme-sand{--chat-bg:#29251a;--bubble-out:
 </style>
     <link rel="stylesheet" href="../assets/dashboard-theme.css">
     <script src="../assets/dashboard-theme-head.js"></script>
+
+    <style>
+        /* Messages — same palette as Help Board / student home */
+        :root,html.ns-messenger-dark{--accent:#a06bff;--accent-dark:#7c3aed}
+        .msg-ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+        .msg-ambient::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,var(--line) 0 1px,transparent 1px 36px),repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 36px);opacity:.35}
+        .msg-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;animation:msgFloat 10s ease-in-out infinite}
+        .msg-ambient .b1{width:420px;height:420px;background:#e33d92;top:-140px;left:8%}
+        .msg-ambient .b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.26}
+        .msg-ambient .b3{width:300px;height:300px;background:#8b5cf6;top:45%;left:52%;animation-delay:5s;opacity:.2}
+        @keyframes msgFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
+        .app{position:relative;z-index:1}
+
+        .messenger{
+            background:rgba(20,17,42,.72)!important;border:1px solid rgba(160,107,255,.3)!important;
+            box-shadow:0 24px 60px rgba(4,2,16,.45)!important;backdrop-filter:blur(18px);
+        }
+        html.ns-messenger-dark .messenger,html.ns-messenger-dark .sidebar,html.ns-messenger-dark .chat-panel{background:rgba(20,17,42,.86)!important;border-color:rgba(160,107,255,.28)!important}
+        html.ns-messenger-dark .sidebar,html.ns-messenger-dark .side-head,html.ns-messenger-dark .chat-head,html.ns-messenger-dark .composer-area{background:rgba(20,17,42,.86)!important;border-color:var(--line)!important}
+        html.ns-messenger-dark .search,html.ns-messenger-dark .theme-select,html.ns-messenger-dark .composer textarea{background:rgba(255,255,255,.05)!important;color:var(--text)!important;border-color:var(--line-strong)!important}
+        html.ns-messenger-dark .search-results{background:rgba(20,17,42,.96)!important;border-color:var(--line)!important}
+
+        .brand-title{background:var(--gradient)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
+        .brand-sub,.small-muted,.chat-status,.tool-label{color:var(--muted)!important}
+        .side-title strong,.chat-name{color:var(--text)!important;font-weight:800!important}
+        .search:focus,.composer textarea:focus{border-color:var(--violet)!important;box-shadow:0 0 0 3px rgba(160,107,255,.14)!important}
+        .search-icon{color:var(--violet)!important}
+        .person-result:hover,.conversation-item:hover{background:rgba(160,107,255,.08)!important}
+        .conversation-item.active{background:rgba(160,107,255,.16)!important;border-color:var(--violet)!important}
+
+        .avatar,.mini-avatar,.file-icon,.empty-icon{background:linear-gradient(140deg,#ff6eb4,#a06bff,#4cc9ff)!important;color:#160a24!important;font-weight:800!important}
+        .icon-btn,.close-dashboard{border:1px solid var(--line)!important;background:rgba(255,255,255,.05)!important;color:var(--text)!important;border-radius:10px!important}
+        .icon-btn:hover,.close-dashboard:hover{background:rgba(160,107,255,.14)!important;border-color:var(--violet)!important}
+
+        .bubble{background:rgba(255,255,255,.06)!important;border:1px solid var(--line)!important;color:var(--text)!important;border-radius:14px!important}
+        html.ns-messenger-dark .message-row.mine .bubble{background:linear-gradient(135deg,rgba(255,110,180,.22),rgba(160,107,255,.26))!important;border-color:rgba(160,107,255,.4)!important;color:var(--text)!important}
+        .messages-area{background:transparent!important}
+        html.ns-messenger-dark .messages-area.theme-default{--chat-bg:transparent;--bubble-out:rgba(160,107,255,.26)}
+
+        .send-btn{background:var(--gradient)!important;color:#160a24!important;border:0!important;border-radius:11px!important;font-weight:800!important;box-shadow:0 10px 28px var(--glow)}
+        .send-btn:disabled{opacity:.55!important;box-shadow:none!important}
+        .composer textarea{border-radius:12px!important}
+        .notice{border-radius:10px!important}
+        .group-modal-backdrop{background:rgba(8,7,19,.82)!important;backdrop-filter:blur(8px)}
+        .group-modal{background:var(--panel-solid)!important;border:1px solid rgba(160,107,255,.35)!important;border-radius:20px!important}
+        .group-member-row input{accent-color:var(--violet)!important}
+        @media (prefers-reduced-motion:reduce){.msg-ambient .blob{animation:none}}
+    </style>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 
+<div class="msg-ambient" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
 <div class="app">
   <div class="messenger" id="messenger">
     <aside class="sidebar">
@@ -738,6 +788,7 @@ html.ns-messenger-dark .messages-area.theme-sand{--chat-bg:#29251a;--bubble-out:
       <header class="chat-head">
         <div class="chat-person">
           <button class="icon-btn mobile-back" id="mobileBack" type="button" aria-label="Back to conversations">←</button>
+          <a class="mobile-close" href="help_board.php" title="Back to Help Board" aria-label="Back to Help Board">×</a>
           <div class="avatar" id="chatAvatar">N</div>
           <div style="min-width:0"><div class="chat-name" id="chatName">Choose a conversation</div><div class="chat-status" id="chatStatus">Select a person from the left</div></div>
         </div>

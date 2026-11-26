@@ -375,6 +375,7 @@ $my_uploads = $history_stmt->fetchAll();
             .institute-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
         }
     </style>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 <body>
 

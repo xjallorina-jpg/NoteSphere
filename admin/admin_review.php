@@ -46,6 +46,7 @@ if (!$note) { die("Note not found!"); }
             .btn-app, .btn-rej { width: 48%; }
         }
     </style>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 <body>
     <div class="card">

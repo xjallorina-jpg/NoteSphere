@@ -194,6 +194,7 @@ if (isset($_SESSION['user_id'])) {
             *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
         }
     </style>
+    <link rel="stylesheet" href="assets/back-button.css">
 </head>
 
 <body>

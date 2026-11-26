@@ -24,6 +24,8 @@ session_start();
 
 require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/notification_counts.php';
+require_once __DIR__ . '/../includes/gemini_content_moderation.php';
+require_once __DIR__ . '/../includes/id_alert.php';
 
 /** @var PDO $conn */
 
@@ -455,8 +457,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $is_anonymous
             ]);
 
-            $_SESSION['help_board_message'] =
-                'Your question was submitted and is waiting for admin approval. It will appear in the Help Board after it is approved.';
+            $questionId = (int) $conn->lastInsertId();
+
+            // AI assists the admin: only clearly academic/school-related posts
+            // are published automatically. Everything else waits for admin.
+            $aiReview = ns_ai_moderate_content('help_post', $title, $details);
+            $autoApproved = false;
+
+            if ($aiReview['approve'] === true && $questionId > 0) {
+                $conn->prepare("UPDATE help_questions SET moderation_status='approved' WHERE id=?")
+                     ->execute([$questionId]);
+                $autoApproved = true;
+            } elseif ($aiReview['approve'] === false) {
+                ns_notify_admins_review(
+                    $conn,
+                    'AI flagged a Help Board post',
+                    'Title: ' . $title . ' | Reason: ' . ($aiReview['reason'] !== '' ? $aiReview['reason'] : 'Not clearly school-related.')
+                );
+            }
+
+            $_SESSION['help_board_message'] = $autoApproved
+                ? 'Your academic question was verified and is now live on the Help Board.'
+                : 'Your question was submitted and is waiting for admin approval. It will appear in the Help Board after it is approved.';
 
             $_SESSION['help_board_message_type'] =
                 'success';
@@ -3049,9 +3071,71 @@ if (!empty($questions)) {
 
     <link rel="stylesheet" href="../assets/dashboard-theme.css">
     <script src="../assets/dashboard-theme-head.js"></script>
+
+    <style>
+        /* Help Board — same look as the student home dashboard */
+        .hb-ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+        .hb-ambient::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,var(--line) 0 1px,transparent 1px 36px),repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 36px);opacity:.35;mask-image:linear-gradient(to bottom,#000,transparent 85%)}
+        .hb-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;animation:hbFloat 10s ease-in-out infinite}
+        .hb-ambient .b1{width:420px;height:420px;background:#e33d92;top:-140px;left:8%}
+        .hb-ambient .b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.26}
+        .hb-ambient .b3{width:300px;height:300px;background:#8b5cf6;top:45%;left:52%;animation-delay:5s;opacity:.2}
+        @keyframes hbFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
+
+        body > .topbar,body > main{position:relative;z-index:1}
+
+        .topbar{
+            background:rgba(20,17,42,.86)!important;
+            border-bottom:1px solid rgba(160,107,255,.25)!important;
+            backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+            box-shadow:0 12px 34px rgba(4,2,16,.3);
+        }
+        [data-theme="light"] .topbar{background:rgba(255,255,255,.9)!important}
+        .top-left .brand{background:var(--gradient)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;font-weight:800!important;letter-spacing:-.02em}
+        .nav-item.active{background:rgba(160,107,255,.16)!important;border-color:var(--violet)!important;color:var(--text)!important}
+
+        .page-heading::before{
+            content:'COMMUNITY SUPPORT';display:inline-block;margin-bottom:12px;padding:6px 12px;
+            border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.04);
+            color:var(--muted-strong);font-size:.64rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+        }
+        .page-heading h1{font-size:clamp(1.9rem,4vw,2.8rem)!important;font-weight:800!important;letter-spacing:-.045em;line-height:1.1}
+        .page-heading p{color:var(--muted)!important;line-height:1.7}
+
+        .search-box,.create-card,.warning-card,.post-card,.empty-card{
+            background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.09),transparent 55%),var(--card)!important;
+            border:1px solid var(--line)!important;border-radius:18px!important;
+            backdrop-filter:blur(14px);box-shadow:0 18px 44px rgba(4,2,16,.3);
+        }
+        .search-input{background:rgba(255,255,255,.05)!important;border:1px solid var(--line-strong)!important;color:var(--text)!important;border-radius:11px!important}
+        [data-theme="light"] .search-input{background:rgba(255,255,255,.9)!important}
+        input::placeholder{color:var(--muted)!important}
+        .search-btn,.post-btn,.comment-btn{
+            background:var(--gradient)!important;color:#160a24!important;border:0!important;
+            border-radius:10px!important;font-weight:800!important;box-shadow:0 10px 28px var(--glow);
+        }
+        .search-btn:hover,.post-btn:hover{filter:brightness(1.08);transform:translateY(-2px)}
+
+        .create-top{border-bottom-color:var(--line)!important}
+        .avatar{background:var(--gradient)!important;color:#160a24!important;font-weight:800!important}
+        .create-name{color:var(--text)!important;font-weight:800!important}
+        .create-sub{color:var(--muted)!important;line-height:1.6}
+        .post-card{transition:border-color .25s ease,box-shadow .25s ease,transform .25s ease!important}
+        .post-card:hover{border-color:rgba(160,107,255,.45)!important;box-shadow:0 18px 44px rgba(160,107,255,.16)!important}
+        .post-title,.post-author{color:var(--text)!important}
+        .post-excerpt,.post-meta{color:var(--muted)!important}
+        .warning-card{border-color:rgba(255,110,180,.35)!important;background:rgba(255,110,180,.08)!important}
+        .warning-title{color:var(--pink)!important;font-weight:800!important}
+        .warning-message,.warning-date{color:var(--muted-strong)!important}
+
+        @media (prefers-reduced-motion:reduce){.hb-ambient .blob{animation:none}}
+    </style>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 
 <body>
+
+<div class="hb-ambient" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
 
     <!-- =====================================================
          TOP NAVIGATION

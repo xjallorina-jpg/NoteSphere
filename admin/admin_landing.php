@@ -351,6 +351,7 @@ if ($backgroundExists) {
             }
         }
     </style>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 <body style="<?= htmlspecialchars($bodyStyle, ENT_QUOTES, 'UTF-8') ?>">
 <div class="page">

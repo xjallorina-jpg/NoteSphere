@@ -189,6 +189,7 @@ $year = date('Y');
             .js .reveal{opacity:1;transform:none}
         }
     </style>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>

@@ -11,7 +11,8 @@ $groups->execute([$uid]);
 $groups = $groups->fetchAll(PDO::FETCH_ASSOC);
 ?>
 <!DOCTYPE html><html><head>
-    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8"><meta charset="UTF-8"><title>Group Chat</title></head><body>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8"><meta charset="UTF-8"><title>Group Chat</title>    <link rel="stylesheet" href="../assets/back-button.css">
+</head><body>
 <h1>Group Chat</h1>
 <a href="create_group.php">Create Group</a>
 <?php foreach ($groups as $g): ?>

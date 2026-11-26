@@ -2212,6 +2212,7 @@ $page_title = 'Manage Notes';
 
     </style>
 
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 
 

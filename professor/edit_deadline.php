@@ -88,6 +88,7 @@ if (!$announcement) {
         .back-btn { display: block; text-align: center; color: #666; margin-top: 20px; text-decoration: none; }
         .back-btn:hover { color: #aaa; }
     </style>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 <body>
     <div class="card">

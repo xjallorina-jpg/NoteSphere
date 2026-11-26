@@ -34,6 +34,7 @@ body{font-family:sans-serif;padding:20px;background:#111;color:#fff;}
 .thumbs img{width:60px;height:60px;object-fit:cover;border-radius:6px;cursor:pointer;border:2px solid transparent;}
 .thumbs img.active{border-color:#39FF14;}
 </style>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 <body style="position:relative;">
 <a href="manage_notes.php" style="position:fixed;top:20px;right:20px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.1);color:#fff;border-radius:12px;text-decoration:none;font-size:26px;z-index:1000;">&times;</a>

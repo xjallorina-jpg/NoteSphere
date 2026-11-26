@@ -10,6 +10,27 @@ require_once __DIR__ . '/PHPMailer-master/PHPMailer-master/src/SMTP.php';
 
 use PHPMailer\PHPMailer\PHPMailer;
 
+function ns_notify_admins_review(PDO $conn, string $title, string $message): void
+{
+    try {
+        $admins = $conn->query(
+            "SELECT user_id FROM `users` WHERE `role` = 'admin'"
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        $stmt = $conn->prepare(
+            "INSERT INTO `notifications`
+                (`user_id`, `type`, `title`, `message`, `is_read`, `created_at`)
+             VALUES (?, 'content_review', ?, ?, 0, NOW())"
+        );
+
+        foreach ($admins as $admin) {
+            $stmt->execute([(int) $admin['user_id'], $title, $message]);
+        }
+    } catch (Throwable $error) {
+        error_log('NoteSphere admin review notification failed: ' . $error->getMessage());
+    }
+}
+
 function ns_notify_admins_invalid_id(
     PDO $conn,
     string $name,

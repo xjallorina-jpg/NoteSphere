@@ -622,6 +622,7 @@ select.form-input option { background:var(--card); color:var(--text); }
     .form-card-head { padding:18px 20px; }
 }
 </style>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 
 <body>

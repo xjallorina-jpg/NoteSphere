@@ -2518,6 +2518,7 @@ if ($clean_admin_name !== '') {
 
     </style>
 
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 
 <body>

@@ -23,7 +23,8 @@ body{font-family:sans-serif;background:#0b0d0b;color:#f4f7f4;padding:20px;}
 .scroll{max-height:500px;overflow:auto;border:1px solid #2a332b;border-radius:8px;padding:10px;}
 .item{border-bottom:1px solid #2a332b;padding:12px 0;}
 .stars{color:#f59e0b;}
-</style></head>
+</style>    <link rel="stylesheet" href="../assets/back-button.css">
+</head>
 <body>
 <div class="card">
   <div class="summary">

@@ -210,6 +210,7 @@ $student = $studentStmt->fetch(PDO::FETCH_ASSOC);
     </style>
     <link rel="stylesheet" href="../assets/dashboard-theme.css">
     <script src="../assets/dashboard-theme-head.js"></script>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 <body>
 

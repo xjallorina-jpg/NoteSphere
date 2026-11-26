@@ -2,6 +2,8 @@
 session_name('NOTESPHERESESSID');
 session_start();
 require_once __DIR__ . '/../includes/db_config.php';
+require_once __DIR__ . '/../includes/gemini_content_moderation.php';
+require_once __DIR__ . '/../includes/id_alert.php';
 
 /* NoteSphere - Student Upload / Create Note
    Upgrade: camera capture + multi-image attachments in one note.
@@ -216,7 +218,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 foreach ($attachmentPaths as $a) $attach->execute([':note_id'=>$noteId,':user_id'=>$userId,':file_path'=>$a['path'],':original_name'=>$a['original'],':mime_type'=>$a['mime'],':file_size'=>$a['size']]);
             }
             $conn->commit(); $transactionStarted=false;
-            $_SESSION['notesphere_upload_csrf']=bin2hex(random_bytes(32)); header('Location: upload_notes.php?success=1'); exit;
+
+            // AI assistance: only clearly academic submissions are approved
+            // automatically. Anything else stays pending for the admin.
+            $autoApproved = false;
+            $aiReview = ns_ai_moderate_content('note', $title, $description, (string)$noteContent);
+            if ($aiReview['approve'] === true) {
+                $conn->prepare("UPDATE notes SET status='approved' WHERE id=?")
+                     ->execute([$noteId]);
+                $autoApproved = true;
+            } elseif ($aiReview['approve'] === false) {
+                ns_notify_admins_review(
+                    $conn,
+                    'AI flagged a note for review',
+                    'Note: ' . $title . ' | Reason: ' . ($aiReview['reason'] !== '' ? $aiReview['reason'] : 'Not clearly school-related.')
+                );
+            }
+
+            $_SESSION['notesphere_upload_csrf']=bin2hex(random_bytes(32));
+            header('Location: upload_notes.php?success=1' . ($autoApproved ? '&auto=1' : ''));
+            exit;
         } catch (Throwable $e) {
             if ($transactionStarted && $conn->inTransaction()) $conn->rollBack();
             foreach ($savedAbsolutePaths as $path) if (is_file($path)) @unlink($path);
@@ -226,7 +247,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
-if (isset($_GET['success']) && $_GET['success']==='1') $success='Your note has been submitted successfully and is waiting for admin approval.';
+if (isset($_GET['success']) && $_GET['success']==='1') {
+    $success = isset($_GET['auto'])
+        ? 'Your academic note was verified and is now published. Thank you for keeping NoteSphere school-focused.'
+        : 'Your note has been submitted successfully and is waiting for admin approval.';
+}
 function iniSizeToBytes(string $v): int { $v=trim($v); if ($v==='') return 0; $u=strtolower(substr($v,-1)); $n=(float)$v; switch($u){case 'g':$n*=1024; case 'm':$n*=1024; case 'k':$n*=1024;} return (int)$n; }
 $phpUploadLimit=iniSizeToBytes((string)ini_get('upload_max_filesize')); $phpPostLimit=iniSizeToBytes((string)ini_get('post_max_size')); $serverUploadLimit=$phpUploadLimit;
 if ($phpPostLimit>0) $serverUploadLimit=$serverUploadLimit>0?min($serverUploadLimit,$phpPostLimit):$phpPostLimit;
@@ -311,6 +336,7 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
 
         @media (prefers-reduced-motion:reduce){.up-ambient .blob{animation:none}}
     </style>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 <body>
 <div class="up-ambient" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>

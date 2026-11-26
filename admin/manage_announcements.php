@@ -1018,6 +1018,7 @@ $professor_count = count($announcements);
             }
         }
     </style>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 
 <body>

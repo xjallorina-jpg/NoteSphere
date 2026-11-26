@@ -164,8 +164,60 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--text);min-height:100vh;b
 </style>
     <link rel="stylesheet" href="../assets/dashboard-theme.css">
     <script src="../assets/dashboard-theme-head.js"></script>
+    <link rel="stylesheet" href="../assets/back-button.css">
+
+    <style>
+        /* Notifications — same look as Help Board / student home */
+        .sn-ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+        .sn-ambient::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,var(--line) 0 1px,transparent 1px 36px),repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 36px);opacity:.35;mask-image:linear-gradient(to bottom,#000,transparent 85%)}
+        .sn-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;animation:snFloat 10s ease-in-out infinite}
+        .sn-ambient .b1{width:420px;height:420px;background:#e33d92;top:-140px;left:8%}
+        .sn-ambient .b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.26}
+        .sn-ambient .b3{width:300px;height:300px;background:#8b5cf6;top:45%;left:52%;animation-delay:5s;opacity:.2}
+        @keyframes snFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
+
+        body > .topbar,body > main{position:relative;z-index:1}
+        .topbar{background:rgba(20,17,42,.86)!important;border-bottom:1px solid rgba(160,107,255,.25)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 12px 34px rgba(4,2,16,.3)}
+        [data-theme="light"] .topbar{background:rgba(255,255,255,.9)!important}
+        .top-left .brand,.brand strong{background:var(--gradient)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;font-weight:800!important}
+        .nav-item.active{background:rgba(160,107,255,.16)!important;border-color:var(--violet)!important;color:var(--text)!important}
+        .profile-circle{background:var(--gradient)!important;color:#160a24!important;font-weight:800!important}
+        .profile-name{color:var(--text)!important;font-weight:700!important}
+
+        .heading{display:grid!important;grid-template-columns:1fr auto!important;grid-template-rows:auto auto!important;align-items:center!important;margin-bottom:18px!important}
+        .heading::before{grid-column:1/-1;grid-row:1;justify-self:start}
+        .heading h1{grid-column:1;grid-row:2;margin:0!important}
+        .heading .mark-read{grid-column:2;grid-row:2;justify-self:end}
+        .heading::before{
+            content:'UPDATES & ALERTS';display:inline-block;margin-bottom:12px;padding:6px 12px;
+            border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.04);
+            color:var(--muted-strong);font-size:.64rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+        }
+        .heading h1{font-size:clamp(1.9rem,4vw,2.8rem)!important;font-weight:800!important;letter-spacing:-.045em;line-height:1.1}
+
+        .mark-read{
+            background:var(--gradient)!important;color:#160a24!important;border:0!important;
+            border-radius:10px!important;padding:9px 15px!important;font-weight:800!important;
+            text-decoration:none!important;box-shadow:0 10px 28px var(--glow);
+        }
+        .mark-read:hover{filter:brightness(1.08);transform:translateY(-2px)}
+
+        .notification,.empty{
+            background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.1),transparent 58%),var(--card)!important;
+            border:1px solid var(--line)!important;border-radius:18px!important;
+            backdrop-filter:blur(14px);box-shadow:0 18px 44px rgba(4,2,16,.3);
+            transition:border-color .25s ease,transform .25s ease,box-shadow .25s ease!important;
+        }
+        .notification:hover{border-color:rgba(160,107,255,.45)!important;transform:translateY(-2px)!important;box-shadow:0 18px 44px rgba(160,107,255,.16)!important}
+        .notification.unread{border-color:rgba(255,110,180,.4)!important;background:rgba(255,110,180,.08)!important}
+        .notification-icon-box,.empty-icon{background:linear-gradient(140deg,rgba(255,110,180,.16),rgba(76,201,255,.12))!important;border:1px solid rgba(255,110,180,.28)!important;border-radius:13px!important}
+        .notification-title,.empty h3{color:var(--text)!important;font-weight:800!important}
+        .notification-message,.notification-time,.notification-post,.empty p{color:var(--muted)!important;line-height:1.65}
+        @media (prefers-reduced-motion:reduce){.sn-ambient .blob{animation:none}}
+    </style>
 </head>
 <body>
+<div class="sn-ambient" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
 <header class="topbar">
     <div class="top-left">
         <button type="button" class="back-btn" onclick="window.location.href='student_home.php';" title="Back" aria-label="Back to dashboard">×</button>

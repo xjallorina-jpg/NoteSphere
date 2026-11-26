@@ -1,0 +1,114 @@
+/* NoteSphere — one back/close button design for the entire system */
+html body .close-button,
+html body .back-btn,
+html body .back-circle-btn,
+html body .btn-back,
+html body .close-btn-card,
+html body .mobile-back,
+html body .close-dashboard,
+html body .close-dashboard-btn,
+html body .close-nav-btn,
+html body .ns-auth-close,
+html body .mobile-close,
+html body .back-circle,
+html body .btn-back-fixed .back-circle,
+html body .back-link {
+    width:40px!important;
+    height:40px!important;
+    min-width:40px!important;
+    max-width:40px!important;
+    padding:0!important;
+    display:inline-grid!important;
+    place-items:center!important;
+    box-sizing:border-box!important;
+    border:1px solid var(--line-strong, rgba(255,255,255,.2))!important;
+    border-radius:50%!important;
+    background:rgba(255,255,255,.05)!important;
+    color:var(--text, #f8f6ff)!important;
+    font-size:0!important;
+    line-height:1!important;
+    text-decoration:none!important;
+    box-shadow:0 8px 24px rgba(4,2,16,.25)!important;
+    backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);
+    transition:border-color .2s ease,background .2s ease,transform .2s ease!important;
+}
+html body .close-button > *,
+html body .back-btn > *,
+html body .back-circle-btn > *,
+html body .btn-back > *,
+html body .close-btn-card > *,
+html body .mobile-back > *,
+html body .close-dashboard > *,
+html body .close-dashboard-btn > *,
+html body .close-nav-btn > *,
+html body .ns-auth-close > *,
+html body .mobile-close > *,
+html body .back-circle > *,
+html body .btn-back-fixed .back-circle > *,
+html body .back-link > * {display:none!important}
+html body .close-button::before,
+html body .back-btn::before,
+html body .back-circle-btn::before,
+html body .btn-back::before,
+html body .close-btn-card::before,
+html body .mobile-back::before,
+html body .close-dashboard::before,
+html body .close-dashboard-btn::before,
+html body .close-nav-btn::before,
+html body .ns-auth-close::before,
+html body .mobile-close::before,
+html body .back-circle::before,
+html body .btn-back-fixed .back-circle::before,
+html body .back-link::before {
+    content:'×';
+    text-decoration:none!important;
+    font-family:'Plus Jakarta Sans',system-ui,sans-serif!important;
+    font-size:23px!important;
+    font-weight:400!important;
+    line-height:1!important;
+}
+html body .close-button:hover,
+html body .back-btn:hover,
+html body .back-circle-btn:hover,
+html body .btn-back:hover,
+html body .close-btn-card:hover,
+html body .mobile-back:hover,
+html body .close-dashboard:hover,
+html body .close-dashboard-btn:hover,
+html body .close-nav-btn:hover,
+html body .ns-auth-close:hover,
+html body .mobile-close:hover,
+html body .back-circle:hover,
+html body .btn-back-fixed .back-circle:hover,
+html body .back-link:hover {
+    border-color:#a06bff!important;
+    background:rgba(160,107,255,.14)!important;
+    color:var(--text, #f8f6ff)!important;
+    transform:scale(1.05)!important;
+}
+html[data-theme="light"] .close-button,
+html[data-theme="light"] .back-btn,
+html[data-theme="light"] .back-circle-btn,
+html[data-theme="light"] .btn-back,
+html[data-theme="light"] .close-btn-card,
+html[data-theme="light"] .mobile-back,
+html[data-theme="light"] .close-dashboard,
+html[data-theme="light"] .close-dashboard-btn,
+html[data-theme="light"] .close-nav-btn,
+html[data-theme="light"] .ns-auth-close,
+html[data-theme="light"] .mobile-close,
+html[data-theme="light"] .back-circle,
+html[data-theme="light"] .btn-back-fixed .back-circle,
+html[data-theme="light"] .back-link {
+    background:rgba(255,255,255,.9)!important;
+    box-shadow:0 8px 24px rgba(70,40,140,.1)!important;
+}
+
+/* Chat header buttons — mobile only */
+html body .mobile-close,
+html body .mobile-back{display:none!important}
+@media (max-width:800px){
+    html body .mobile-close,
+    html body .mobile-back{display:inline-grid!important}
+}

@@ -983,6 +983,7 @@ if (isset($_SESSION['settings_error'])) {
         }
     </style>
 
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 
 <body>

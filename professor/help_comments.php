@@ -215,6 +215,7 @@ $profile_pic = !empty($current_user['profile_pic']) ? $current_user['profile_pic
         .submit-btn:hover { opacity: 0.9; }
         .clearfix::after { content: ""; clear: both; display: table; }
     </style>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 <body>
     <header class="fb-header">

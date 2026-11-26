@@ -297,6 +297,7 @@ $total_sections = count($grouped_submissions);
             .content-pane { padding: 20px; min-height: 0; }
         }
     </style>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 <body>
     <nav class="sidebar">

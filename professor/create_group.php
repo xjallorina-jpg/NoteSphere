@@ -27,7 +27,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $students = $pdo->query("SELECT user_id, full_name FROM users WHERE role='student' ORDER BY full_name")->fetchAll(PDO::FETCH_ASSOC);
 ?>
 <!DOCTYPE html><html><head>
-    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8"><meta charset="UTF-8"><title>Create Group</title></head><body>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8"><meta charset="UTF-8"><title>Create Group</title>    <link rel="stylesheet" href="../assets/back-button.css">
+</head><body>
 <h1>Create Group Chat</h1>
 <form method="POST">
   <input type="text" name="name" placeholder="Group name" required><br>

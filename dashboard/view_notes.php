@@ -990,6 +990,7 @@ if (
 
         @media (prefers-reduced-motion:reduce){.notes-ambient .blob{animation:none}}
     </style>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 
 <body>

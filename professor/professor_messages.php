@@ -640,6 +640,7 @@ html.ns-messenger-dark .messages-area.theme-sand{--chat-bg:#29251a;--bubble-out:
 .chat-panel { min-height: 0; overflow: hidden; }
 .messages-area { min-height: 0; }
 </style>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 <div class="app">
   <div class="messenger" id="messenger">

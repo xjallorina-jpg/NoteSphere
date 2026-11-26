@@ -2730,6 +2730,7 @@ if (isset($_GET['edit'])) {
         }
 </style>
 
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 
 <body>

@@ -252,6 +252,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_temp_pass'])) {
     </style>
     <link rel="stylesheet" href="../assets/auth-theme.css">
     <script>try{if(localStorage.getItem("notesphere-theme")==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}</script>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 <body>
     <div class="card">

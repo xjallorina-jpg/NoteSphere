@@ -245,6 +245,7 @@ if (isset($_GET['edit'])) {
             .grid-layout { grid-template-columns: 1fr; }
         }
     </style>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 <body>
 

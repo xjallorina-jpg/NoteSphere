@@ -44,7 +44,7 @@ try {
     $alerts = $conn->query(
         "SELECT `notification_id`, `title`, `message`, `created_at`, `is_read`
          FROM `notifications`
-         WHERE `type` = 'id_validation_failed'
+         WHERE `type` IN ('id_validation_failed', 'content_review')
          ORDER BY `created_at` DESC
          LIMIT 20"
     )->fetchAll(PDO::FETCH_ASSOC);
@@ -84,6 +84,7 @@ try {
         .empty{color:var(--muted);font-size:.86rem}
         a{color:#a06bff;text-decoration:none}
     </style>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 <body>
 <div class="wrap">
@@ -110,7 +111,7 @@ try {
     </section>
 
     <section class="card">
-        <h2 style="font-size:1.1rem;margin-bottom:12px;">ID Validation Alerts</h2>
+        <h2 style="font-size:1.1rem;margin-bottom:12px;">ID &amp; Content Review Alerts</h2>
         <?php if (count($alerts) === 0): ?>
             <p class="empty">No invalid ID submissions yet.</p>
         <?php else: ?>

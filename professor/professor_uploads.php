@@ -96,6 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         .status-msg { font-size: 0.8rem; padding: 15px; margin-bottom: 20px; border-left: 3px solid var(--gold); background: #111; border-radius: 4px; }
         .cancel-btn { display: block; text-align: center; margin-top: 20px; color: #444; text-decoration: none; font-size: 0.7rem; }
     </style>
+    <link rel="stylesheet" href="../assets/back-button.css">
 </head>
 <body>
     <div class="container">
