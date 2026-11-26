@@ -24,6 +24,7 @@ body{font-family:sans-serif;background:#0b0d0b;color:#f4f7f4;padding:20px;}
 .item{border-bottom:1px solid #2a332b;padding:12px 0;}
 .stars{color:#f59e0b;}
 </style>    <link rel="stylesheet" href="../assets/back-button.css">
+    <script src="../assets/display-settings-head.js"></script>
 </head>
 <body>
 <div class="card">

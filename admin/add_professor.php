@@ -623,6 +623,7 @@ select.form-input option { background:var(--card); color:var(--text); }
 }
 </style>
     <link rel="stylesheet" href="../assets/back-button.css">
+    <script src="../assets/display-settings-head.js"></script>
 </head>
 
 <body>

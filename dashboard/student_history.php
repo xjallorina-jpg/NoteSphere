@@ -2209,6 +2209,7 @@ if (!empty($student_name)) {
         .warning-history{border-color:rgba(255,110,180,.35)!important;background:rgba(255,110,180,.08)!important}
         @media (prefers-reduced-motion:reduce){.sh-ambient .blob{animation:none}}
     </style>
+    <script src="../assets/display-settings-head.js"></script>
 </head>
 
 

@@ -501,6 +501,7 @@ $displayName = (string) ($_SESSION['fullname'] ?? 'there');
     <link rel="stylesheet" href="../assets/auth-theme.css">
     <script>try{if(localStorage.getItem("notesphere-theme")==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}</script>
     <link rel="stylesheet" href="../assets/back-button.css">
+    <script src="../assets/display-settings-head.js"></script>
 </head>
 
 <body>

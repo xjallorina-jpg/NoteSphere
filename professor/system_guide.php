@@ -122,6 +122,7 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'student') {
         }
     </style>
     <link rel="stylesheet" href="../assets/back-button.css">
+    <script src="../assets/display-settings-head.js"></script>
 </head>
 <body>
 

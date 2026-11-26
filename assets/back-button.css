@@ -21,14 +21,14 @@ html body .back-link {
     display:inline-grid!important;
     place-items:center!important;
     box-sizing:border-box!important;
-    border:1px solid var(--line-strong, rgba(255,255,255,.2))!important;
+    border:1px solid var(--line, rgba(255,255,255,.1))!important;
     border-radius:50%!important;
-    background:rgba(255,255,255,.05)!important;
+    background:var(--panel-solid, #14112a)!important;
     color:var(--text, #f8f6ff)!important;
     font-size:0!important;
     line-height:1!important;
     text-decoration:none!important;
-    box-shadow:0 8px 24px rgba(4,2,16,.25)!important;
+    box-shadow:0 10px 30px rgba(4,2,16,.3)!important;
     backdrop-filter:blur(12px);
     -webkit-backdrop-filter:blur(12px);
     transition:border-color .2s ease,background .2s ease,transform .2s ease!important;
@@ -83,7 +83,7 @@ html body .back-circle:hover,
 html body .btn-back-fixed .back-circle:hover,
 html body .back-link:hover {
     border-color:#a06bff!important;
-    background:rgba(160,107,255,.14)!important;
+    background:rgba(160,107,255,.12)!important;
     color:var(--text, #f8f6ff)!important;
     transform:scale(1.05)!important;
 }
@@ -101,8 +101,8 @@ html[data-theme="light"] .mobile-close,
 html[data-theme="light"] .back-circle,
 html[data-theme="light"] .btn-back-fixed .back-circle,
 html[data-theme="light"] .back-link {
-    background:rgba(255,255,255,.9)!important;
-    box-shadow:0 8px 24px rgba(70,40,140,.1)!important;
+    background:#ffffff!important;
+    box-shadow:0 10px 30px rgba(70,40,140,.12)!important;
 }
 
 /* Chat header buttons — mobile only */

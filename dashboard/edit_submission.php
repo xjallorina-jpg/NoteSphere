@@ -33,6 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8"><meta charset="UTF-8"><title>Edit Submission</title>    <link rel="stylesheet" href="../assets/dashboard-theme.css">
     <script src="../assets/dashboard-theme-head.js"></script>
     <link rel="stylesheet" href="../assets/back-button.css">
+    <script src="../assets/display-settings-head.js"></script>
 </head><body>
 <form method="POST">
   <textarea name="submission_text"><?= htmlspecialchars($sub['submission_text'] ?? '') ?></textarea>

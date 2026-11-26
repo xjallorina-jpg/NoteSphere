@@ -2213,6 +2213,7 @@ $page_title = 'Manage Notes';
     </style>
 
     <link rel="stylesheet" href="../assets/back-button.css">
+    <script src="../assets/display-settings-head.js"></script>
 </head>
 
 

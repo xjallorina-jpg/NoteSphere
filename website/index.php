@@ -190,6 +190,7 @@ $year = date('Y');
         }
     </style>
     <link rel="stylesheet" href="../assets/back-button.css">
+    <script src="../assets/display-settings-head.js"></script>
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>

@@ -147,13 +147,26 @@ function helpBoardRecordWarning(PDO $conn, int $studentId, string $title, string
 // =========================================================
 $student_name = 'Student';
 $is_banned = false;
+$my_profile_pic = '';
+
+if (!function_exists('ns_hb_avatar_url')) {
+    function ns_hb_avatar_url($value): string
+    {
+        $value = trim((string) $value);
+        if ($value === '' || $value === 'profile') return '';
+        if (strpos($value, 'http') === 0) return $value;
+        if (preg_match('#^(?:assets|uploads)/#', $value)) return '../' . $value;
+        return '../' . ltrim($value, '/');
+    }
+}
 
 try {
-    $stmt = $conn->prepare("SELECT full_name FROM users WHERE user_id = ? LIMIT 1");
+    $stmt = $conn->prepare("SELECT full_name, profile_pic FROM users WHERE user_id = ? LIMIT 1");
     $stmt->execute([$user_id]);
     $student = $stmt->fetch(PDO::FETCH_ASSOC);
     if ($student) {
         $student_name = $student['full_name'] ?? 'Student';
+        $my_profile_pic = ns_hb_avatar_url($student['profile_pic'] ?? '');
     }
 
     // Three warnings trigger a Help Board-only restriction. Warning dismissal
@@ -861,7 +874,8 @@ try {
             q.details,
             q.is_anonymous,
             q.created_at,
-            u.full_name
+            u.full_name,
+            u.profile_pic
         FROM help_questions q
         LEFT JOIN users u
             ON u.user_id = q.student_id
@@ -963,7 +977,8 @@ if (!empty($questions)) {
                     c.user_id,
                     c.comment,
                     c.created_at,
-                    u.full_name
+                    u.full_name,
+                    u.profile_pic
                 FROM help_comments c
                 LEFT JOIN users u
                     ON u.user_id = c.user_id
@@ -3117,7 +3132,9 @@ if (!empty($questions)) {
         .search-btn:hover,.post-btn:hover{filter:brightness(1.08);transform:translateY(-2px)}
 
         .create-top{border-bottom-color:var(--line)!important}
-        .avatar{background:var(--gradient)!important;color:#160a24!important;font-weight:800!important}
+        .avatar{background:var(--gradient)!important;color:#160a24!important;font-weight:800!important;overflow:hidden}
+        .avatar-photo{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
+        .comment-avatar{overflow:hidden}
         .create-name{color:var(--text)!important;font-weight:800!important}
         .create-sub{color:var(--muted)!important;line-height:1.6}
         .post-card{transition:border-color .25s ease,box-shadow .25s ease,transform .25s ease!important}
@@ -3131,6 +3148,7 @@ if (!empty($questions)) {
         @media (prefers-reduced-motion:reduce){.hb-ambient .blob{animation:none}}
     </style>
     <link rel="stylesheet" href="../assets/back-button.css">
+    <script src="../assets/display-settings-head.js"></script>
 </head>
 
 <body>
@@ -3487,19 +3505,27 @@ if (!empty($questions)) {
 
                 <div class="avatar">
 
-                    <?php
+                    <?php if ($my_profile_pic !== ''): ?>
 
-                    echo h(
-                        strtoupper(
-                            mb_substr(
-                                $student_name,
-                                0,
-                                1
+                        <img src="<?php echo h($my_profile_pic); ?>" alt="" class="avatar-photo">
+
+                    <?php else: ?>
+
+                        <?php
+
+                        echo h(
+                            strtoupper(
+                                mb_substr(
+                                    $student_name,
+                                    0,
+                                    1
+                                )
                             )
-                        )
-                    );
+                        );
 
-                    ?>
+                        ?>
+
+                    <?php endif; ?>
 
                 </div>
 
@@ -3675,6 +3701,10 @@ if (!empty($questions)) {
                         )
                     );
 
+                $author_photo = $question['is_anonymous']
+                    ? ''
+                    : ns_hb_avatar_url($question['profile_pic'] ?? '');
+
                 ?>
 
                 <article class="post-card" id="post-<?php echo (int) $question_id; ?>">
@@ -3687,9 +3717,15 @@ if (!empty($questions)) {
 
                             <div class="avatar">
 
-                                <?php
-                                echo h($initial);
-                                ?>
+                                <?php if ($author_photo !== ''): ?>
+
+                                    <img src="<?php echo h($author_photo); ?>" alt="" class="avatar-photo">
+
+                                <?php else: ?>
+
+                                    <?php echo h($initial); ?>
+
+                                <?php endif; ?>
 
                             </div>
 
@@ -3869,19 +3905,26 @@ if (!empty($questions)) {
                                         )
                                     );
 
+                                $comment_photo =
+                                    ns_hb_avatar_url(
+                                        $comment['profile_pic'] ?? ''
+                                    );
+
                                 ?>
 
                                 <div class="comment" id="comment-<?php echo (int) $comment['id']; ?>">
 
                                     <div class="comment-avatar">
 
-                                        <?php
+                                        <?php if ($comment_photo !== ''): ?>
 
-                                        echo h(
-                                            $comment_initial
-                                        );
+                                            <img src="<?php echo h($comment_photo); ?>" alt="" class="avatar-photo">
 
-                                        ?>
+                                        <?php else: ?>
+
+                                            <?php echo h($comment_initial); ?>
+
+                                        <?php endif; ?>
 
                                     </div>
 

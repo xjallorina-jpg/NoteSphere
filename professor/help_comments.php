@@ -216,6 +216,7 @@ $profile_pic = !empty($current_user['profile_pic']) ? $current_user['profile_pic
         .clearfix::after { content: ""; clear: both; display: table; }
     </style>
     <link rel="stylesheet" href="../assets/back-button.css">
+    <script src="../assets/display-settings-head.js"></script>
 </head>
 <body>
     <header class="fb-header">

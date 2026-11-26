@@ -106,6 +106,7 @@ $announcements = $my_announcements->fetchAll(PDO::FETCH_ASSOC);
         }
     </style>
     <link rel="stylesheet" href="../assets/back-button.css">
+    <script src="../assets/display-settings-head.js"></script>
 </head>
 <body>
     <nav class="sidebar">

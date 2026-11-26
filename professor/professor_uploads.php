@@ -97,6 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         .cancel-btn { display: block; text-align: center; margin-top: 20px; color: #444; text-decoration: none; font-size: 0.7rem; }
     </style>
     <link rel="stylesheet" href="../assets/back-button.css">
+    <script src="../assets/display-settings-head.js"></script>
 </head>
 <body>
     <div class="container">

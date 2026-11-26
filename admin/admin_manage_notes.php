@@ -342,6 +342,7 @@ try {
 @media(max-width:600px){.topbar{height:64px}.brand{font-size:17px}.admin-label{display:none}.heading-row{display:block}.page-title{font-size:24px}.stats{grid-template-columns:1fr;gap:10px}.stat-card{padding:14px}.stat-icon{width:42px;height:42px}.filters .filter{flex:1;text-align:center}.search-form{display:flex}.panel-head{align-items:flex-start}.panel-foot{align-items:flex-start;flex-direction:column}.pagination{flex-wrap:wrap}.table-wrap{overflow:visible}table{min-width:0}thead{display:none}tbody tr{display:block;padding:14px 16px;border-top:1px solid var(--border)}tbody td{display:block;border:0;padding:5px 0;overflow-wrap:anywhere}tbody td:before{content:attr(data-label);display:block;color:var(--muted);font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.7px;margin-bottom:4px}.row-actions{padding-top:9px}.note-title,.note-desc{max-width:none}.btn{padding:9px 10px}}
 </style>
     <link rel="stylesheet" href="../assets/back-button.css">
+    <script src="../assets/display-settings-head.js"></script>
 </head>
 <body>
 <header class="topbar">

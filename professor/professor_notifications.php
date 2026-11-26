@@ -282,6 +282,7 @@ foreach ($raw_notifications as $n) {
         .modal-btn-danger:hover { opacity: 0.9; }
     </style>
     <link rel="stylesheet" href="../assets/back-button.css">
+    <script src="../assets/display-settings-head.js"></script>
 </head>
 <body>
     <!-- Dedicated Fixed Background Layer -->

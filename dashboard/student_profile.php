@@ -126,9 +126,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // PROFILE PICTURE UPLOAD
     // =========================================================
     $cloudPic = ns_cloud_upload_from_request('profile_pic');
+
+    if ($cloudPic === null) {
+        $cloudPic = ns_cloud_upload_from_request('profile_pic_camera');
+    }
+
     $localPic = $_FILES['profile_pic'] ?? null;
     $hasLocalPic = is_array($localPic)
         && (int) ($localPic['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+
+    if (!$hasLocalPic) {
+        $localPic = $_FILES['profile_pic_camera'] ?? null;
+        $hasLocalPic = is_array($localPic)
+            && (int) ($localPic['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+    }
 
     if (
         empty($error_msg) &&
@@ -1120,10 +1131,52 @@ if (!empty($user['full_name'])) {
     <link rel="stylesheet" href="../assets/dashboard-theme.css">
     <script src="../assets/dashboard-theme-head.js"></script>
     <link rel="stylesheet" href="../assets/back-button.css">
+
+    <style>
+        /* Profile — same look as the rest of the dashboard */
+        .pf-ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+        .pf-ambient::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,var(--line) 0 1px,transparent 1px 36px),repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 36px);opacity:.35}
+        .pf-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;animation:pfFloat 10s ease-in-out infinite}
+        .pf-ambient .b1{width:420px;height:420px;background:#e33d92;top:-140px;left:8%}
+        .pf-ambient .b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.26}
+        .pf-ambient .b3{width:300px;height:300px;background:#8b5cf6;top:45%;left:52%;animation-delay:5s;opacity:.2}
+        @keyframes pfFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
+
+        body > .container{position:relative;z-index:1}
+        .card{
+            background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.12),transparent 58%),var(--card)!important;
+            border:1px solid rgba(160,107,255,.3)!important;border-radius:24px!important;
+            box-shadow:0 24px 60px rgba(4,2,16,.45)!important;backdrop-filter:blur(16px);
+        }
+        .header h2{background:var(--gradient)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;font-weight:800!important;letter-spacing:-.03em}
+        .header{border-bottom-color:var(--line)!important}
+        .close-btn-card{display:grid!important;place-items:center!important;padding:0!important;line-height:1!important}
+        .close-btn-card::before{display:block!important;margin:auto!important;line-height:1!important;text-align:center!important;font-size:24px!important}
+        .form-control,.form-group input,.form-group select{background:rgba(255,255,255,.05)!important;border:1px solid var(--line-strong)!important;border-radius:11px!important;color:var(--text)!important}
+        [data-theme="light"] .form-control,[data-theme="light"] .form-group input{background:rgba(255,255,255,.9)!important}
+        input::placeholder{color:var(--muted)!important}
+        input:focus{border-color:var(--violet)!important;box-shadow:0 0 0 3px rgba(160,107,255,.14)!important}
+        .btn-save{background:var(--gradient)!important;color:#160a24!important;border:0!important;border-radius:11px!important;font-weight:800!important;box-shadow:0 12px 30px var(--glow)}
+        .btn-save:hover{filter:brightness(1.08);transform:translateY(-2px)}
+        .alert-success,.alert-error{border-radius:11px!important}
+
+        .profile-photo-section{display:flex;align-items:center;gap:18px;margin-bottom:22px;padding:18px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.03)}
+        .profile-photo-preview{width:84px;height:84px;flex-shrink:0;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--gradient)!important;color:#160a24!important;font-size:2rem;font-weight:800;border:2px solid rgba(160,107,255,.45);box-shadow:0 10px 28px var(--glow)}
+        .profile-photo-preview img{width:100%;height:100%;object-fit:cover}
+        .profile-photo-actions{display:flex;flex-direction:column;gap:8px}
+        .photo-btn{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:7px 13px;border:1px solid var(--line-strong);border-radius:10px;background:rgba(255,255,255,.04);color:var(--text)!important;font-size:.76rem;font-weight:700;cursor:pointer}
+        .photo-btn:hover{border-color:var(--violet);background:rgba(160,107,255,.12)}
+        .photo-take{border-color:rgba(255,110,180,.4)}
+        .hint{color:var(--muted)!important;font-size:.74rem;line-height:1.6}
+        @media (prefers-reduced-motion:reduce){.pf-ambient .blob{animation:none}}
+    </style>
+    <script src="../assets/display-settings-head.js"></script>
 </head>
 
 
 <body>
+
+<div class="pf-ambient" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
 
 <div class="container">
 
@@ -1223,6 +1276,48 @@ if (!empty($user['full_name'])) {
         >
 
             <!-- =============================================
+                 PROFILE PHOTO
+            ============================================== -->
+
+            <div class="profile-photo-section">
+
+                <div class="profile-photo-preview" id="profilePreview">
+
+                    <?php if ($profile_pic !== ''): ?>
+
+                        <img src="<?php echo h($profile_pic); ?>" alt="Your profile photo">
+
+                    <?php else: ?>
+
+                        <span><?php echo h(strtoupper(mb_substr((string)$user['full_name'], 0, 1))); ?></span>
+
+                    <?php endif; ?>
+
+                </div>
+
+                <div class="profile-photo-actions">
+
+                    <label class="photo-btn" for="profile_pic_input">Choose Photo</label>
+
+                    <label class="photo-btn photo-take">Take Photo
+                        <input type="file" id="profile_camera" name="profile_pic_camera" accept="image/*" capture="environment" hidden>
+                    </label>
+
+                    <input
+                        type="file"
+                        id="profile_pic_input"
+                        name="profile_pic"
+                        accept="image/jpeg,image/png,image/webp"
+                        hidden
+                    >
+
+                    <p class="hint">JPG, PNG or WEBP. Max 5 MB. Your photo will appear on your Help Board posts.</p>
+
+                </div>
+
+            </div>
+
+            <!-- =============================================
                  FULL NAME
             ============================================== -->
 
@@ -1290,5 +1385,33 @@ if (!empty($user['full_name'])) {
 </div>
 <script src="../assets/cloudinary_upload.js"></script>
     <script src="../assets/dashboard-theme-body.js" defer></script>
+    <script>
+    (function () {
+        'use strict';
+
+        const mainInput = document.getElementById('profile_pic_input');
+        const cameraInput = document.getElementById('profile_camera');
+        const preview = document.getElementById('profilePreview');
+
+        if (!mainInput || !cameraInput || !preview) return;
+
+        function showImage(file) {
+            if (!file) return;
+            preview.innerHTML = '';
+            const img = document.createElement('img');
+            img.alt = 'Your profile photo';
+            img.src = URL.createObjectURL(file);
+            preview.appendChild(img);
+        }
+
+        mainInput.addEventListener('change', function () {
+            showImage(mainInput.files[0]);
+        });
+
+        cameraInput.addEventListener('change', function () {
+            showImage(cameraInput.files[0]);
+        });
+    })();
+    </script>
 </body>
 </html>

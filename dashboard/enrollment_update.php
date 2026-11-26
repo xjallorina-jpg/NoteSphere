@@ -1073,20 +1073,58 @@ textarea {
     <link rel="stylesheet" href="../assets/dashboard-theme.css">
     <script src="../assets/dashboard-theme-head.js"></script>
     <link rel="stylesheet" href="../assets/back-button.css">
+    <script src="../assets/display-settings-head.js"></script>
+
+    <style>
+        /* Same look as the student home dashboard */
+        .eu-ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+        .eu-ambient::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,var(--line) 0 1px,transparent 1px 36px),repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 36px);opacity:.35}
+        .eu-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;animation:euFloat 10s ease-in-out infinite}
+        .eu-ambient .b1{width:420px;height:420px;background:#e33d92;top:-140px;left:8%}
+        .eu-ambient .b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.26}
+        .eu-ambient .b3{width:300px;height:300px;background:#8b5cf6;top:45%;left:52%;animation-delay:5s;opacity:.2}
+        @keyframes euFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
+        body > .top-bar,body > .container{position:relative;z-index:1}
+
+        .welcome-box{
+            background:radial-gradient(circle at 12% 10%,rgba(255,110,180,.14),transparent 45%),radial-gradient(circle at 88% 90%,rgba(76,201,255,.14),transparent 45%),var(--card)!important;
+            border:1px solid rgba(160,107,255,.32)!important;border-radius:24px!important;padding:32px!important;
+            box-shadow:0 24px 60px rgba(4,2,16,.45)!important;backdrop-filter:blur(16px);
+        }
+        .welcome-box::before{content:'ACADEMIC PROFILE';display:inline-block;margin-bottom:12px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.04);color:var(--muted-strong);font-size:.64rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+        .welcome-box h1{font-size:clamp(1.8rem,3.6vw,2.6rem)!important;font-weight:800!important;letter-spacing:-.045em;line-height:1.1}
+        .welcome-box p{color:var(--muted)!important;line-height:1.7}
+        .semester-badge{background:var(--gradient)!important;color:#160a24!important;border:0!important;border-radius:999px!important;font-weight:800!important;box-shadow:0 10px 28px var(--glow)}
+        .status-open{background:rgba(76,201,255,.14)!important;color:#4cc9ff!important;border-color:rgba(76,201,255,.35)!important;border-radius:999px!important;font-weight:800!important}
+        .status-locked{background:rgba(255,110,180,.14)!important;color:#ff6eb4!important;border-color:rgba(255,110,180,.35)!important;border-radius:999px!important;font-weight:800!important}
+
+        .section-header{padding:16px 20px!important;border:1px solid var(--line)!important;border-radius:16px!important;background:var(--card)!important}
+        .section-header h2{font-size:1.15rem!important;font-weight:800!important;letter-spacing:-.02em}
+        .section-header p,.hint{color:var(--muted)!important;line-height:1.65}
+        .card{background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.1),transparent 58%),var(--card)!important;border:1px solid var(--line)!important;border-radius:20px!important;box-shadow:0 18px 44px rgba(4,2,16,.3);backdrop-filter:blur(14px)}
+        .card-title{color:var(--text)!important;font-weight:800!important;border-bottom-color:var(--line)!important}
+        input,select{background:rgba(255,255,255,.05)!important;border:1px solid var(--line-strong)!important;border-radius:10px!important;color:var(--text)!important}
+        [data-theme="light"] input,[data-theme="light"] select{background:rgba(255,255,255,.9)!important}
+        input:focus,select:focus{border-color:var(--violet)!important;box-shadow:0 0 0 3px rgba(160,107,255,.14)!important}
+        .add-section-btn,.save-btn{background:var(--gradient)!important;color:#160a24!important;border:0!important;border-radius:10px!important;font-weight:800!important;box-shadow:0 10px 28px var(--glow)}
+        .remove-section{background:rgba(255,110,180,.12)!important;border-color:rgba(255,110,180,.35)!important;color:var(--pink)!important;border-radius:9px!important}
+        @media (prefers-reduced-motion:reduce){.eu-ambient .blob{animation:none}}
+    </style>
 </head>
 
 <body>
 
+<div class="eu-ambient" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
+
 <!-- TOP BAR: CLOSE BUTTON ONLY -->
 <div class="top-bar">
     <div class="top-actions">
-        <button
-            type="button"
-            class="close-btn"
-            onclick="goBack()"
-            title="Back"
-            aria-label="Back"
-        >×</button>
+        <a
+            class="close-button"
+            href="system_settings.php"
+            title="Back to System Settings"
+            aria-label="Back to System Settings"
+        >&times;</a>
     </div>
 </div>
 
@@ -1445,15 +1483,6 @@ textarea {
 
 
 <script>
-// =========================================================
-// BACK / CLOSE
-// =========================================================
-
-function goBack() {
-    window.location.href = 'student_home.php';
-}
-
-
 // =========================================================
 // MULTIPLE SECTION INPUT
 // =========================================================

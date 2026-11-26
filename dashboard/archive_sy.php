@@ -1262,11 +1262,46 @@ function getInitial(int $professor_id)
     <link rel="stylesheet" href="../assets/dashboard-theme.css">
     <script src="../assets/dashboard-theme-head.js"></script>
     <link rel="stylesheet" href="../assets/back-button.css">
+    <script src="../assets/display-settings-head.js"></script>
+
+    <style>
+        /* Same look as the student home dashboard */
+        .as-ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+        .as-ambient::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,var(--line) 0 1px,transparent 1px 36px),repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 36px);opacity:.35}
+        .as-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;animation:asFloat 10s ease-in-out infinite}
+        .as-ambient .b1{width:420px;height:420px;background:#e33d92;top:-140px;left:8%}
+        .as-ambient .b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.26}
+        .as-ambient .b3{width:300px;height:300px;background:#8b5cf6;top:45%;left:52%;animation-delay:5s;opacity:.2}
+        @keyframes asFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
+        body > main{position:relative;z-index:1}
+        .mobile-header,.sidebar{background:rgba(20,17,42,.86)!important;border-color:var(--line)!important;backdrop-filter:blur(16px)}
+        [data-theme="light"] .mobile-header,[data-theme="light"] .sidebar{background:rgba(255,255,255,.92)!important}
+        .sidebar-brand strong,.mobile-header .brand strong{background:var(--gradient)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
+        .menu a.active,.nav-item.active{background:rgba(160,107,255,.16)!important;border-color:var(--violet)!important;color:var(--text)!important}
+
+        .class-banner{
+            background:radial-gradient(circle at 12% 10%,rgba(255,110,180,.14),transparent 45%),radial-gradient(circle at 88% 90%,rgba(76,201,255,.14),transparent 45%),var(--card)!important;
+            border:1px solid rgba(160,107,255,.32)!important;border-radius:24px!important;
+            box-shadow:0 24px 60px rgba(4,2,16,.45)!important;backdrop-filter:blur(16px);
+        }
+        .class-banner::before{content:'ACADEMIC ARCHIVE';display:inline-block;margin-bottom:12px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.04);color:var(--muted-strong);font-size:.64rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+        .class-banner h1,.class-banner h2{font-size:clamp(1.8rem,3.6vw,2.6rem)!important;font-weight:800!important;letter-spacing:-.045em;line-height:1.1}
+        .class-banner p{color:var(--muted)!important;line-height:1.7}
+
+        .g-card{background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.1),transparent 58%),var(--card)!important;border:1px solid var(--line)!important;border-radius:18px!important;box-shadow:0 18px 44px rgba(4,2,16,.3);backdrop-filter:blur(14px)}
+        .g-card-header{color:var(--text)!important;border-bottom-color:var(--line)!important;font-weight:800!important}
+        .ann-content,.section-title{color:var(--muted)!important;line-height:1.65}
+        .outline-btn{border:1px solid var(--line-strong)!important;background:rgba(255,255,255,.04)!important;color:var(--text)!important;border-radius:10px!important}
+        .outline-btn:hover{border-color:var(--violet)!important;background:rgba(160,107,255,.12)!important}
+        .delete-btn{color:var(--pink)!important;border-color:rgba(255,110,180,.35)!important}
+        @media (prefers-reduced-motion:reduce){.as-ambient .blob{animation:none}}
+    </style>
 </head>
 
 
 <body>
 
+<div class="as-ambient" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
 
 <!-- =========================================
      MOBILE HEADER
@@ -1310,10 +1345,10 @@ function getInitial(int $professor_id)
     <div class="header-nav">
 
         <a
-            href="student_home.php"
+            href="system_settings.php"
             class="back-circle-btn"
-            title="Back to Dashboard"
-            aria-label="Back to Dashboard"
+            title="Back to System Settings"
+            aria-label="Back to System Settings"
         >&times;</a>
 
     </div>

@@ -28,6 +28,7 @@ $students = $pdo->query("SELECT user_id, full_name FROM users WHERE role='studen
 ?>
 <!DOCTYPE html><html><head>
     <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8"><meta charset="UTF-8"><title>Create Group</title>    <link rel="stylesheet" href="../assets/back-button.css">
+    <script src="../assets/display-settings-head.js"></script>
 </head><body>
 <h1>Create Group Chat</h1>
 <form method="POST">

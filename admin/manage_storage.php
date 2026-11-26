@@ -984,6 +984,7 @@ if (isset($_SESSION['settings_error'])) {
     </style>
 
     <link rel="stylesheet" href="../assets/back-button.css">
+    <script src="../assets/display-settings-head.js"></script>
 </head>
 
 <body>

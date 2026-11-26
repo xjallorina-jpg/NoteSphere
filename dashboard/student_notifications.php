@@ -215,6 +215,7 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--text);min-height:100vh;b
         .notification-message,.notification-time,.notification-post,.empty p{color:var(--muted)!important;line-height:1.65}
         @media (prefers-reduced-motion:reduce){.sn-ambient .blob{animation:none}}
     </style>
+    <script src="../assets/display-settings-head.js"></script>
 </head>
 <body>
 <div class="sn-ambient" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>

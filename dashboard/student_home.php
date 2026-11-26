@@ -528,8 +528,9 @@ try {
             box-shadow:0 10px 28px var(--glow);
         }
 
-        .section-header h2{font-size:clamp(1.5rem,3vw,2.1rem)!important;font-weight:800!important;letter-spacing:-.035em}
-        .section-header p{font-size:.92rem!important}
+        .section-header{margin:10px 0 18px!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+        .section-header h2{font-size:clamp(1.6rem,3.4vw,2.3rem)!important;font-weight:800!important;letter-spacing:-.04em;line-height:1.15}
+        .section-header p{font-size:1rem!important;line-height:1.6;color:var(--muted)!important;margin-top:6px!important}
 
         .prof-grid{gap:18px!important}
         .prof-card{
@@ -558,6 +559,7 @@ try {
         }
     </style>
     <link rel="stylesheet" href="../assets/back-button.css">
+    <script src="../assets/display-settings-head.js"></script>
 </head>
 <body>
 
@@ -613,14 +615,9 @@ try {
                 </button>
 
                 <div id="moreSubmenu" class="submenu-container" style="display: none;">
-                    <a href="archive_sy.php">
-                        <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-                        <span>Archive SY</span>
-                    </a>
-
-                    <a href="enrollment_update.php">
-                        <svg viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"></path><path d="M6 12v5c3 3 9 3 12 0v-5"></path></svg>
-                        <span>Academic Info Update</span>
+                    <a href="system_settings.php">
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"></path></svg>
+                        <span>System Settings</span>
                     </a>
                 </div>
             </div>
@@ -628,12 +625,8 @@ try {
     </div>
 
     <div class="sidebar-footer">
-        <button type="button" onclick="enableStudentNotifications()" class="theme-toggle-btn" id="studentNotificationBtn">
-            <span id="studentNotificationIcon">🔔</span> <span id="studentNotificationText">Enable Notifications</span>
-        </button>
-        <button onclick="toggleGlobalTheme()" class="theme-toggle-btn" id="globalThemeBtn">
-            <span id="themeIcon">🌞</span> <span id="themeText">Light Mode</span>
-        </button>
+        
+        
         <a href="javascript:void(0)" onclick="confirmLogout()" class="theme-toggle-btn" style="color: #ff4d4d; border-color: rgba(255, 77, 77, 0.3);">
             <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; fill: none;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline></svg>
             <span>Logout</span>
@@ -709,89 +702,7 @@ try {
         }
     }
 
-    const currentUserId = <?php echo (int)$user_id; ?>;
-
-    function urlBase64ToUint8Array(base64String) {
-        const padding = '='.repeat((4 - base64String.length % 4) % 4);
-        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-        const rawData = window.atob(base64);
-        const outputArray = new Uint8Array(rawData.length);
-        for (let i = 0; i < rawData.length; i++) outputArray[i] = rawData.charCodeAt(i);
-        return outputArray;
-    }
-
-    function updateStudentNotificationButton() {
-        const button = document.getElementById('studentNotificationBtn');
-        const text = document.getElementById('studentNotificationText');
-        if (!button || !text) return;
-        if (!('Notification' in window)) {
-            text.textContent = 'Notifications Not Supported';
-            button.disabled = true;
-            return;
-        }
-        if (Notification.permission === 'granted') {
-            text.textContent = 'Notifications Enabled';
-        } else if (Notification.permission === 'denied') {
-            text.textContent = 'Notifications Blocked';
-        } else {
-            text.textContent = 'Enable Notifications';
-        }
-    }
-
-    async function enableStudentNotifications() {
-        if (!('Notification' in window)) {
-            if (window.Swal) Swal.fire({icon:'info',title:'Not Supported',text:'This browser does not support device notifications.'});
-            return;
-        }
-        try {
-            const permission = await Notification.requestPermission();
-            updateStudentNotificationButton();
-            if (permission === 'granted') {
-                try {
-                    const registration = await navigator.serviceWorker.ready;
-                    const vapidResponse = await fetch('../api/push_proxy.php?endpoint=vapid-public', { cache: 'no-store' });
-                    const vapid = await vapidResponse.json();
-                    if (vapid && vapid.publicKey) {
-                        const subscription = await registration.pushManager.subscribe({
-                            userVisibleOnly: true,
-                            applicationServerKey: urlBase64ToUint8Array(vapid.publicKey)
-                        });
-                        await fetch('../api/push_proxy.php?endpoint=subscribe', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                            body: JSON.stringify({ subscription: subscription, user: currentUserId })
-                        });
-                    }
-                } catch (pushError) {
-                    console.warn('Push subscription could not be completed.', pushError);
-                }
-                if (window.Swal) Swal.fire({icon:'success',title:'Notifications Enabled',text:'You will receive NoteSphere notifications on this device.'});
-            } else if (permission === 'denied') {
-                if (window.Swal) Swal.fire({icon:'warning',title:'Permission Blocked',text:'Allow notifications for NoteSphere in your browser/device settings.'});
-            }
-        } catch (error) {
-            console.error('Unable to request notification permission:', error);
-        }
-    }
-    updateStudentNotificationButton();
-
-    function toggleGlobalTheme() {
-        document.body.classList.toggle('light-mode');
-        const isLight = document.body.classList.contains('light-mode');
-        localStorage.setItem('notesphere_theme', isLight ? 'light' : 'dark');
-        updateThemeButton(isLight);
-    }
-    
-    function updateThemeButton(isLight) {
-        document.getElementById('themeIcon').textContent = isLight ? '🌙' : '🌞';
-        document.getElementById('themeText').textContent = isLight ? 'Dark Mode' : 'Light Mode';
-    }
-
-    if (localStorage.getItem('notesphere_theme') === 'light') {
-        document.body.classList.add('light-mode');
-        updateThemeButton(true);
-    }
-
+    // Theme and notification controls now live in system_settings.php.
     function confirmLogout() {
         Swal.fire({
             title: 'Logout?',
