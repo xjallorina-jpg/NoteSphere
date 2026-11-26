@@ -64,6 +64,68 @@ tbody tr:hover{background:rgba(160,107,255,.06)!important}
 .swal2-confirm{background:var(--gradient)!important;color:#160a24!important;border-radius:10px!important;font-family:inherit!important;font-weight:800!important}
 .swal2-cancel{background:transparent!important;color:var(--text)!important;border:1px solid var(--line-strong)!important}
 
+/* One consistent back/close button across every dashboard page */
+html body .close-button,
+html body .back-btn,
+html body .back-circle-btn,
+html body .btn-back,
+html body .close-btn-card,
+html body .mobile-back {
+    width:40px!important;
+    height:40px!important;
+    min-width:40px!important;
+    padding:0!important;
+    display:inline-grid!important;
+    place-items:center!important;
+    border:1px solid var(--line-strong)!important;
+    border-radius:50%!important;
+    background:rgba(255,255,255,.05)!important;
+    color:var(--text)!important;
+    font-size:0!important;
+    line-height:1!important;
+    text-decoration:none!important;
+    box-shadow:0 8px 24px rgba(4,2,16,.25)!important;
+    backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);
+    transition:border-color .2s ease,background .2s ease,transform .2s ease!important;
+}
+html body .close-button > *,
+html body .back-btn > *,
+html body .back-circle-btn > *,
+html body .btn-back > *,
+html body .close-btn-card > *,
+html body .mobile-back > * {display:none!important}
+html body .close-button::before,
+html body .back-btn::before,
+html body .back-circle-btn::before,
+html body .btn-back::before,
+html body .close-btn-card::before,
+html body .mobile-back::before {
+    content:'×';
+    text-decoration:none!important;
+    font-family:'Plus Jakarta Sans',sans-serif!important;
+    font-size:23px!important;
+    font-weight:400!important;
+    line-height:1!important;
+}
+html body .close-button:hover,
+html body .back-btn:hover,
+html body .back-circle-btn:hover,
+html body .btn-back:hover,
+html body .close-btn-card:hover,
+html body .mobile-back:hover {
+    border-color:var(--violet)!important;
+    background:rgba(160,107,255,.14)!important;
+    color:var(--text)!important;
+    transform:scale(1.05)!important;
+}
+[data-theme="light"] .close-button,
+[data-theme="light"] .back-btn,
+[data-theme="light"] .back-circle-btn,
+[data-theme="light"] .btn-back,
+[data-theme="light"] .close-btn-card,
+[data-theme="light"] .mobile-back{background:rgba(255,255,255,.9)!important;box-shadow:0 8px 24px rgba(70,40,140,.1)!important}
+
 @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }

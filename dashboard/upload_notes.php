@@ -35,8 +35,8 @@ function getInstituteBackUrl(): string {
     return in_array($origin, $allowed, true) ? 'view_notes.php?institute=' . rawurlencode($origin) : $fallback;
 }
 $backUrl = getInstituteBackUrl();
-function h($v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
-function formatBytes($bytes): string {
+function h(mixed $v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
+function formatBytes(mixed $bytes): string {
     $bytes = max(0,(float)$bytes);
     if ($bytes >= 1099511627776) return number_format($bytes/1099511627776,2).' TB';
     if ($bytes >= 1073741824) return number_format($bytes/1073741824,2).' GB';
@@ -265,8 +265,55 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
 </style>
     <link rel="stylesheet" href="../assets/dashboard-theme.css">
     <script src="../assets/dashboard-theme-head.js"></script>
+
+    <style>
+        /* Same look as the View Notes / NoteHub pages */
+        .up-ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+        .up-ambient::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,var(--line) 0 1px,transparent 1px 36px),repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 36px);opacity:.35;mask-image:linear-gradient(to bottom,#000,transparent 85%)}
+        .up-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;animation:upFloat 10s ease-in-out infinite}
+        .up-ambient .b1{width:420px;height:420px;background:#e33d92;top:-140px;left:8%}
+        .up-ambient .b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.26}
+        .up-ambient .b3{width:300px;height:300px;background:#8b5cf6;top:45%;left:52%;animation-delay:5s;opacity:.2}
+        @keyframes upFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
+
+        .page{position:relative;z-index:1}
+        .page-heading h1{
+            background:var(--gradient)!important;-webkit-background-clip:text!important;
+            background-clip:text!important;color:transparent!important;
+            font-size:clamp(2rem,4.5vw,3rem)!important;letter-spacing:-.045em;
+        }
+        .page-heading .eyebrow{border-color:rgba(160,107,255,.32)!important;background:rgba(160,107,255,.1)!important;color:var(--muted-strong)!important}
+        .page-heading .eyebrow::before{background:var(--pink)!important;box-shadow:0 0 0 4px rgba(255,110,180,.14)!important;content:'';display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px}
+        .subtitle,.help-text,.section-heading p{color:var(--muted)!important;line-height:1.7}
+
+        .form-card,.storage-card{
+            background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.1),transparent 55%),var(--card)!important;
+            border:1px solid var(--line)!important;border-radius:24px!important;
+            box-shadow:0 24px 60px rgba(4,2,16,.45)!important;backdrop-filter:blur(16px);
+        }
+        .section-heading h2{color:var(--text)!important;font-weight:800!important;letter-spacing:-.02em}
+
+        .method-card{background:rgba(255,255,255,.04)!important;border:1px solid var(--line)!important;border-radius:16px!important;transition:border-color .2s ease,background .2s ease,transform .2s ease!important}
+        .method-card:hover{border-color:rgba(160,107,255,.45)!important;transform:translateY(-2px)!important}
+        .method-option:has(input:checked) .method-card{border-color:var(--violet)!important;background:rgba(160,107,255,.12)!important;box-shadow:0 0 0 3px rgba(160,107,255,.12)!important}
+        .method-icon{background:linear-gradient(140deg,rgba(255,110,180,.16),rgba(76,201,255,.12))!important;border:1px solid rgba(255,110,180,.28)!important;color:var(--pink)!important}
+        .method-card h3{color:var(--text)!important}
+        .method-card p{color:var(--muted)!important}
+
+        .file-drop{border-color:rgba(160,107,255,.4)!important;background:rgba(160,107,255,.06)!important;border-radius:14px!important}
+        .file-drop:hover{border-color:var(--violet)!important;background:rgba(160,107,255,.12)!important}
+        .photo-btn{border:1px solid var(--line-strong)!important;border-radius:10px!important;background:rgba(255,255,255,.04)!important;color:var(--text)!important;font-weight:700!important}
+        .photo-btn:hover{border-color:var(--violet)!important;background:rgba(160,107,255,.12)!important}
+        .btn-primary{background:var(--gradient)!important;color:#160a24!important;border:0!important;border-radius:11px!important;font-weight:800!important;box-shadow:0 12px 30px var(--glow)}
+        .btn-secondary{background:transparent!important;border:1px solid var(--line-strong)!important;color:var(--text)!important;border-radius:11px!important}
+        .notice{background:rgba(160,107,255,.08)!important;border:1px solid rgba(160,107,255,.25)!important;border-radius:14px!important;color:var(--muted-strong)!important}
+        .alert{border-radius:12px!important}
+
+        @media (prefers-reduced-motion:reduce){.up-ambient .blob{animation:none}}
+    </style>
 </head>
 <body>
+<div class="up-ambient" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
 <a class="close-button" href="view_notes_institutes.php?institute=<?=h($institute)?>" aria-label="Return to institute" title="Back to Institute">&times;</a>
 <main class="page">
  <div class="page-heading"><div class="eyebrow">Student Workspace</div><h1>Share Your Knowledge</h1><p class="subtitle">Upload your existing academic files or create your own notes directly in NoteSphere.</p></div>

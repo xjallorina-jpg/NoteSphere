@@ -253,7 +253,6 @@ if (!defined('NOTESPHERE_CLOUDINARY_LOADED')) {
         $response = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $error = curl_error($ch);
-        curl_close($ch);
 
         if ($response === false || $error !== '') {
             error_log('NoteSphere Cloudinary upload failed: ' . $error);

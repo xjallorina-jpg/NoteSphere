@@ -329,7 +329,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (function_exists('finfo_open')) {
                 $finfo = finfo_open(FILEINFO_MIME_TYPE);
                 $mime = (string) finfo_file($finfo, $tmp);
-                finfo_close($finfo);
             }
 
             $allowedMimes = [

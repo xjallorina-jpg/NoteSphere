@@ -22,7 +22,17 @@
         }
     }
 
-    applyTheme(readTheme());
+    const initialTheme = readTheme();
+    applyTheme(initialTheme);
+
+    // Make both keys agree on first load too, so older pages that read only
+    // one of them still follow a theme chosen on the website or auth pages.
+    try {
+        localStorage.setItem('notesphere-theme', initialTheme);
+        localStorage.setItem('notesphere_theme', initialTheme);
+    } catch (error) {
+        // Storage may be blocked; the applied data-theme still works.
+    }
 
     // Mirror the two legacy keys so the website, auth pages and dashboards
     // always share one theme choice.

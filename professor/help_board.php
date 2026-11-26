@@ -291,7 +291,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 1);
                             curl_setopt($ch, CURLOPT_TIMEOUT, 2);
                             curl_exec($ch);
-                            curl_close($ch);
                         }
                     }
                 } catch (PDOException $notification_error) {

@@ -452,7 +452,6 @@ if (isset($mimeMap[$extension])) {
             $mimeType = $detected;
         }
 
-        finfo_close($finfo);
     }
 }
 

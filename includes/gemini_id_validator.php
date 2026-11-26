@@ -104,7 +104,6 @@ function ns_gemini_id_validate(string $frontPath, string $backPath): array
         $response = curl_exec($ch);
         $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $error = curl_error($ch);
-        curl_close($ch);
 
         // Model unavailable for this key/project — try the next one.
         if ($httpCode === 404) {

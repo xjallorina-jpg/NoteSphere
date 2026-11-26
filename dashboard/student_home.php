@@ -31,7 +31,7 @@ unset($_SESSION['help_board_banned_message']);
 
 // HTML escaping helper.
 if (!function_exists('ns_home_escape')) {
-    function ns_home_escape($value): string {
+    function ns_home_escape(mixed $value): string {
         return htmlspecialchars((string)($value ?? ''), ENT_QUOTES, 'UTF-8');
     }
 }
@@ -194,7 +194,7 @@ if (!function_exists('ns_home_resolve_storage_file')) {
 }
 
 if (!function_exists('ns_home_format_storage_bytes')) {
-    function ns_home_format_storage_bytes($bytes): string {
+    function ns_home_format_storage_bytes(mixed $bytes): string {
         $bytes = max(0, (float)$bytes);
         if ($bytes >= 1099511627776) return number_format($bytes / 1099511627776, 2) . ' TB';
         if ($bytes >= 1073741824) return number_format($bytes / 1073741824, 2) . ' GB';

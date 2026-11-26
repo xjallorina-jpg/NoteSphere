@@ -1182,9 +1182,77 @@ html.light-mode .primary-button { color: #fff; }
 </style>
     <link rel="stylesheet" href="../assets/dashboard-theme.css">
     <script src="../assets/dashboard-theme-head.js"></script>
+
+    <style>
+        /* Aligned with the NoteSphere dashboard / landing page */
+        :root,html.light-mode,html.dark-mode{
+            --accent:#a06bff;
+            --accent-soft:rgba(160,107,255,.14);
+            --surface-hover:rgba(160,107,255,.08);
+        }
+        html.light-mode{--accent:#7c3aed;--accent-soft:rgba(124,58,237,.1);--surface-hover:rgba(124,58,237,.06)}
+
+        .ns-ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+        .ns-ambient::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,var(--border) 0 1px,transparent 1px 36px),repeating-linear-gradient(90deg,var(--border) 0 1px,transparent 1px 36px);opacity:.4;mask-image:linear-gradient(to bottom,#000,transparent 85%)}
+        .ns-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;animation:nsFloat 10s ease-in-out infinite}
+        .ns-ambient .b1{width:420px;height:420px;background:#e33d92;top:-140px;left:8%}
+        .ns-ambient .b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.26}
+        .ns-ambient .b3{width:300px;height:300px;background:#8b5cf6;top:45%;left:52%;animation-delay:5s;opacity:.2}
+        @keyframes nsFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
+
+        .page{position:relative;z-index:1}
+        .close-button{background:var(--panel-solid)!important;border-color:rgba(160,107,255,.35)!important}
+        .close-button:hover{background:rgba(160,107,255,.14)!important;border-color:var(--accent)!important;transform:scale(1.05)}
+
+        .hero h1{font-size:clamp(2.1rem,5vw,3.4rem)!important;letter-spacing:-.05em;line-height:1.05;font-weight:800!important}
+        .hero h1 span{background:var(--gradient)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
+        .hero p{color:var(--muted)!important;line-height:1.75}
+        .eyebrow-dot{background:var(--pink)!important;box-shadow:0 0 0 4px rgba(255,110,180,.14)!important}
+
+        .content-panel{
+            background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.1),transparent 55%),var(--panel)!important;
+            border:1px solid var(--line)!important;border-radius:24px!important;
+            box-shadow:0 24px 60px rgba(4,2,16,.45)!important;backdrop-filter:blur(16px);
+        }
+        .toolbar,.section-heading h2{color:var(--text)!important}
+        .primary-button{
+            background:var(--gradient)!important;color:#160a24!important;border:0!important;
+            border-radius:11px!important;font-weight:800!important;box-shadow:0 12px 30px var(--glow);
+        }
+        .primary-button:hover{filter:brightness(1.08);transform:translateY(-2px)}
+
+        .tabs{background:rgba(255,255,255,.04)!important;border:1px solid var(--line)!important;border-radius:12px!important;padding:4px!important}
+        .tab{border-radius:9px!important;font-weight:700!important}
+        .tab.active{background:var(--gradient)!important;color:#160a24!important;box-shadow:0 8px 22px var(--glow)}
+
+        .search-input{background:rgba(255,255,255,.05)!important;border:1px solid var(--line-strong)!important;color:var(--text)!important;border-radius:11px!important}
+        html.light-mode .search-input{background:rgba(255,255,255,.9)!important}
+        input::placeholder{color:var(--muted)!important}
+
+        .notes-grid{gap:18px!important}
+        .note-card{
+            background:rgba(255,255,255,.04)!important;border:1px solid var(--line)!important;
+            border-radius:18px!important;backdrop-filter:blur(14px);
+            transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease!important;
+        }
+        .note-card:hover{
+            transform:translateY(-4px)!important;border-color:rgba(160,107,255,.5)!important;
+            box-shadow:0 18px 44px rgba(160,107,255,.16)!important;
+        }
+        .note-title{color:var(--text)!important;font-weight:800!important}
+        .note-description,.note-meta{color:var(--muted)!important}
+        .status{border-radius:999px!important;font-weight:700!important}
+        .status-approved{background:rgba(76,201,255,.13)!important;color:#4cc9ff!important}
+        .status-pending{background:rgba(255,110,180,.14)!important;color:#ff6eb4!important}
+        .bottom-note{background:rgba(160,107,255,.08)!important;border:1px solid rgba(160,107,255,.25)!important;border-radius:14px!important;color:var(--muted-strong)!important}
+
+        @media (prefers-reduced-motion:reduce){.ns-ambient .blob{animation:none}}
+    </style>
 </head>
 
 <body>
+
+<div class="ns-ambient" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
 
 <a class="close-button"
    href="view_notes.php"

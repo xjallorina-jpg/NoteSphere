@@ -907,9 +907,94 @@ if (
 </style>
     <link rel="stylesheet" href="../assets/dashboard-theme.css">
     <script src="../assets/dashboard-theme-head.js"></script>
+
+    <style>
+        /* NoteHub — aligned with the landing page + student dashboard */
+        .notes-ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+        .notes-ambient::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,var(--line) 0 1px,transparent 1px 36px),repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 36px);opacity:.35;mask-image:linear-gradient(to bottom,#000,transparent 85%)}
+        .notes-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;animation:nsFloat 10s ease-in-out infinite}
+        .notes-ambient .b1{width:420px;height:420px;background:#e33d92;top:-140px;left:8%}
+        .notes-ambient .b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.26}
+        .notes-ambient .b3{width:300px;height:300px;background:#8b5cf6;top:45%;left:52%;animation-delay:5s;opacity:.2}
+        @keyframes nsFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
+
+        html.dark-mode,html.light-mode{--neon:var(--violet)!important;--neon-glow:rgba(160,107,255,.14)!important}
+        html.light-mode{--neon:#7c3aed!important;--neon-glow:rgba(124,58,237,.12)!important}
+
+        body > main{position:relative;z-index:1}
+
+        .eyebrow{border-color:rgba(160,107,255,.32)!important;background:rgba(160,107,255,.1)!important;color:var(--muted-strong)!important}
+
+        .close-button{
+            background:var(--panel-solid)!important;border:1px solid var(--line)!important;
+            color:var(--text)!important;border-radius:50%!important;
+            box-shadow:0 10px 30px rgba(4,2,16,.3);
+        }
+        .close-button:hover{border-color:var(--violet)!important;background:rgba(160,107,255,.12)!important}
+
+        .hero h1{font-size:clamp(2.2rem,5vw,3.6rem)!important;letter-spacing:-.05em;line-height:1.05}
+        .hero h1 span,.hero h1 strong{background:var(--gradient)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
+        .hero p{color:var(--muted)!important;line-height:1.75}
+        .eyebrow-dot{background:var(--pink)!important;box-shadow:0 0 0 4px rgba(255,110,180,.14)!important}
+
+        .section-heading h2{font-size:clamp(1.5rem,3vw,2.1rem)!important;font-weight:800!important;letter-spacing:-.035em}
+        .section-heading p{color:var(--muted)!important}
+
+        .institute-grid{gap:18px!important}
+        .institute-card{
+            background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.1),transparent 58%),var(--card)!important;
+            border:1px solid var(--line)!important;border-radius:20px!important;
+            padding:26px!important;backdrop-filter:blur(14px);
+            transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease!important;
+        }
+        .institute-card:hover{
+            transform:translateY(-4px)!important;
+            border-color:rgba(160,107,255,.5)!important;
+            box-shadow:0 18px 44px rgba(160,107,255,.18)!important;
+        }
+        .institute-icon{background:linear-gradient(140deg,rgba(255,110,180,.14),rgba(76,201,255,.1))!important;border-color:rgba(255,110,180,.28)!important}
+        .institute-icon svg{stroke:var(--pink)!important}
+        .institute-code{background:var(--gradient)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;font-weight:800!important}
+        .institute-description{color:var(--muted)!important;line-height:1.7}
+        .card-footer{border-top-color:var(--line)!important}
+        .explore-label,.arrow{color:var(--violet)!important}
+        .arrow{background:rgba(160,107,255,.12)!important;border-color:var(--violet)!important}
+        [data-theme="light"] .explore-label,[data-theme="light"] .arrow{color:#7c3aed!important}
+
+        /* Institute-card loading screen — same look as the rest */
+        .transition-screen{background:rgba(8,7,19,.94)!important;backdrop-filter:blur(20px)!important;-webkit-backdrop-filter:blur(20px)!important}
+        .transition-content{
+            width:min(100%,420px)!important;padding:38px 32px!important;
+            background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.14),transparent 58%),var(--panel-solid)!important;
+            border:1px solid rgba(160,107,255,.35)!important;border-radius:24px!important;
+            box-shadow:0 24px 60px rgba(4,2,16,.5)!important;
+        }
+        html.light-mode .transition-screen{background:rgba(247,245,255,.94)!important}
+        html.light-mode .transition-content{background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.1),transparent 58%),#ffffff!important}
+        .transition-logo{
+            color:var(--pink)!important;
+            background:linear-gradient(140deg,rgba(255,110,180,.16),rgba(76,201,255,.12))!important;
+            border-color:rgba(255,110,180,.35)!important;
+            box-shadow:0 10px 32px var(--glow)!important;
+        }
+        .transition-brand{background:var(--gradient)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
+        .transition-title{color:var(--text)!important}
+        .transition-description,.transition-status{color:var(--muted)!important}
+        .transition-loader{background:rgba(255,255,255,.12)!important}
+        html.light-mode .transition-loader{background:rgba(27,21,51,.1)!important}
+        .transition-loader span{background:var(--gradient)!important;box-shadow:0 0 16px var(--glow)!important}
+        @keyframes transitionPulse{
+            0%,100%{transform:scale(1);box-shadow:0 10px 32px rgba(160,107,255,.2)}
+            50%{transform:scale(1.05);box-shadow:0 14px 44px rgba(160,107,255,.34)}
+        }
+
+        @media (prefers-reduced-motion:reduce){.notes-ambient .blob{animation:none}}
+    </style>
 </head>
 
 <body>
+
+<div class="notes-ambient" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
 
     <script>
     (function () {
