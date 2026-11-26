@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/db_config.php';
+session_name('NOTESPHERESESSID');
 session_start();
 if (empty($_SESSION['user_id'])) { http_response_code(401); exit; }
 $q = trim($_GET['q'] ?? '');

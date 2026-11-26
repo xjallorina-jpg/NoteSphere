@@ -5,10 +5,20 @@ use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception as MailException;
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_name('NOTESPHERESESSID');
     session_start();
 }
 
 require_once __DIR__ . '/../includes/db_config.php';
+require_once __DIR__ . '/../includes/signup_settings.php';
+require_once __DIR__ . '/../includes/gemini_id_validator.php';
+require_once __DIR__ . '/../includes/id_alert.php';
+
+/** @var PDO $conn */
+if (!ns_signup_enabled($conn)) {
+    http_response_code(403);
+    exit('Registration is currently closed by the administrator. Please try again later.');
+}
 
 require_once __DIR__ . '/../includes/PHPMailer-master/PHPMailer-master/src/Exception.php';
 require_once __DIR__ . '/../includes/PHPMailer-master/PHPMailer-master/src/PHPMailer.php';
@@ -18,12 +28,16 @@ require_once __DIR__ . '/../includes/PHPMailer-master/PHPMailer-master/src/SMTP.
 
 $error = '';
 
+$firstName = '';
+$lastName = '';
 $fullName = '';
 $email = '';
 $course = '';
 $studentStatus = '';
 $yearLevel = '';
 $section = '';
+$regularOther = '';
+$irregularOther = '';
 $subjects = '';
 
 /* =========================================================
@@ -78,11 +92,16 @@ function isValidSubjectCode(string $code): bool
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    $fullName = postValue('full_name');
+    $firstName = postValue('first_name');
+    $lastName = postValue('last_name');
+    $fullName = trim($firstName . ' ' . $lastName);
     $email = strtolower(postValue('email'));
     $course = postValue('course');
     $studentStatus = postValue('student_status');
     $yearLevel = postValue('year_level');
+
+    $regularOther = strtoupper(postValue('regular_other_section'));
+    $irregularOther = strtoupper(postValue('irregular_other'));
 
     $section = strtoupper(
         postValue(
@@ -91,6 +110,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 : 'regular_section'
         )
     );
+
+    if ($studentStatus === 'Regular' && $section === 'OTHERS') {
+        $section = $regularOther;
+    }
 
     $subjects = strtoupper(postValue('enrolled_subjects'));
 
@@ -117,7 +140,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
         }
 
-        /* 2. FULL NAME */
+        /* 2. FIRST / LAST NAME */
+
+        if ($firstName === '' || $lastName === '') {
+            throw new RuntimeException(
+                'Please enter both your first name and last name.'
+            );
+        }
 
         if (textLength($fullName) > 150) {
             throw new RuntimeException(
@@ -151,7 +180,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'BSE',
             'BECE',
             'BEE',
-            'BTLE'
+            'BTLE',
+            'BSEnt'
         ];
 
         if (!in_array($course, $allowedCourses, true)) {
@@ -197,10 +227,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (
             $studentStatus === 'Regular' &&
-            !in_array($section, ['A', 'B', 'C', 'D', 'E'], true)
+            !in_array($section, ['A', 'B', 'C', 'D'], true) &&
+            ($section === '' || textLength($section) > 50)
         ) {
             throw new RuntimeException(
-                'Please select a valid regular section.'
+                'Please select or enter a valid section.'
             );
         }
 
@@ -260,6 +291,107 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new RuntimeException(
                 'The subject list is too long.'
             );
+        }
+
+        /* 9B. STUDENT ID VERIFICATION (GEMINI) */
+
+        $idUploadDir = dirname(__DIR__) . '/uploads/ids';
+
+        if (!is_dir($idUploadDir)) {
+            @mkdir($idUploadDir, 0755, true);
+        }
+
+        $uploadedIds = [];
+
+        foreach (['front' => 'id_front', 'back' => 'id_back'] as $side => $field) {
+
+            if (
+                !isset($_FILES[$field]) ||
+                !is_array($_FILES[$field]) ||
+                ($_FILES[$field]['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
+            ) {
+                throw new RuntimeException(
+                    'Please upload both the front and back photos of your CDM ID.'
+                );
+            }
+
+            $tmp = (string) $_FILES[$field]['tmp_name'];
+            $size = (int) ($_FILES[$field]['size'] ?? 0);
+
+            if ($size < 1000 || $size > 8 * 1024 * 1024) {
+                throw new RuntimeException(
+                    'Each ID image must be between 1 KB and 8 MB.'
+                );
+            }
+
+            $mime = 'image/jpeg';
+
+            if (function_exists('finfo_open')) {
+                $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                $mime = (string) finfo_file($finfo, $tmp);
+                finfo_close($finfo);
+            }
+
+            $allowedMimes = [
+                'image/jpeg' => 'jpg',
+                'image/png' => 'png',
+                'image/webp' => 'webp'
+            ];
+
+            if (!isset($allowedMimes[$mime])) {
+                throw new RuntimeException(
+                    'ID images must be JPG, PNG, or WEBP files.'
+                );
+            }
+
+            $fileName = 'id_' . $side . '_'
+                . bin2hex(random_bytes(10)) . '.'
+                . $allowedMimes[$mime];
+
+            $destination = $idUploadDir . DIRECTORY_SEPARATOR . $fileName;
+
+            if (!move_uploaded_file($tmp, $destination)) {
+                throw new RuntimeException(
+                    'Could not save your ID image. Please try again.'
+                );
+            }
+
+            $uploadedIds[$side] = $destination;
+
+        }
+
+        $idCheck = ns_gemini_id_validate(
+            $uploadedIds['front'],
+            $uploadedIds['back']
+        );
+
+        if (!$idCheck['valid']) {
+
+            ns_notify_admins_invalid_id(
+                $conn,
+                $fullName,
+                $email,
+                (string) ($idCheck['reason'] ?? 'ID did not match the CDM design.')
+            );
+
+            throw new RuntimeException(
+                'Your ID was not recognized as a valid CDM student ID. '
+                . ($idCheck['reason'] !== ''
+                    ? $idCheck['reason']
+                    : 'Please upload clear photos of the front and back of your CDM ID.')
+            );
+
+        }
+
+        if (!empty($idCheck['skipped'])) {
+
+            ns_notify_admins_invalid_id(
+                $conn,
+                $fullName,
+                $email,
+                'AI validation unavailable; manual ID review required.'
+            );
+
         }
 
         /* 10. ADMIN-CONFIGURED USER LIMIT */
@@ -479,6 +611,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'year_level' => $yearLevel,
             'section' => $section,
             'enrolled_subjects' => $subjects,
+            'id_front_path' => str_replace(
+                dirname(__DIR__) . DIRECTORY_SEPARATOR,
+                '',
+                $uploadedIds['front']
+            ),
+            'id_back_path' => str_replace(
+                dirname(__DIR__) . DIRECTORY_SEPARATOR,
+                '',
+                $uploadedIds['back']
+            ),
             'password' => password_hash(
                 $password,
                 PASSWORD_DEFAULT
@@ -540,6 +682,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 
     <meta charset="UTF-8">
 
@@ -554,7 +697,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="NoteSphere">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
-    <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="../assets/icon-512-maskable.png?v=8">
 
     <title>Student Registration | NoteSphere</title>
 
@@ -1005,6 +1148,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     </style>
 
+    <link rel="stylesheet" href="../assets/auth-theme.css">
+    <script>try{if(localStorage.getItem("notesphere-theme")==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}</script>
 </head>
 
 <body>
@@ -1034,6 +1179,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         method="POST"
         action=""
         autocomplete="on"
+        enctype="multipart/form-data"
     >
 
         <!-- PERSONAL INFORMATION -->
@@ -1042,18 +1188,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <div class="form-grid">
 
-            <div class="field full">
+            <div class="field">
 
-                <label for="full_name">Full Name</label>
+                <label for="first_name">First Name</label>
 
                 <input
                     type="text"
-                    id="full_name"
-                    name="full_name"
-                    maxlength="150"
-                    placeholder="Enter your complete name"
-                    value="<?= safeOutput($fullName) ?>"
-                    autocomplete="name"
+                    id="first_name"
+                    name="first_name"
+                    maxlength="80"
+                    placeholder="Enter your first name"
+                    value="<?= safeOutput($firstName) ?>"
+                    autocomplete="given-name"
+                    required
+                >
+
+            </div>
+
+            <div class="field">
+
+                <label for="last_name">Last Name</label>
+
+                <input
+                    type="text"
+                    id="last_name"
+                    name="last_name"
+                    maxlength="80"
+                    placeholder="Enter your last name"
+                    value="<?= safeOutput($lastName) ?>"
+                    autocomplete="family-name"
                     required
                 >
 
@@ -1097,7 +1260,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <option value="">Select Course</option>
 
                     <?php foreach (
-                        ['BSIT', 'BSCpE', 'BSBA', 'BSE', 'BECE', 'BEE', 'BTLE']
+                        ['BSIT', 'BSCpE', 'BSBA', 'BSE', 'BECE', 'BEE', 'BTLE', 'BSEnt']
                         as $item
                     ): ?>
 
@@ -1169,7 +1332,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     <option value="">Select Section</option>
 
-                    <?php foreach (['A', 'B', 'C', 'D', 'E'] as $item): ?>
+                    <?php foreach (['A', 'B', 'C', 'D'] as $item): ?>
 
                         <option
                             value="<?= $item ?>"
@@ -1180,49 +1343,104 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     <?php endforeach; ?>
 
+                    <option
+                        value="Others"
+                        <?= $studentStatus === 'Regular' &&
+                            !in_array($section, ['A', 'B', 'C', 'D'], true) &&
+                            $section !== ''
+                            ? 'selected'
+                            : '' ?>
+                    >Others</option>
+
                 </select>
 
             </div>
 
             <div
                 class="field"
+                id="regularOtherField"
+                style="display:none;"
+            >
+
+                <label for="regular_other_section">Specify Section</label>
+
+                <input
+                    type="text"
+                    id="regular_other_section"
+                    name="regular_other_section"
+                    maxlength="50"
+                    placeholder="Enter your section"
+                    value="<?= safeOutput($regularOther) ?>"
+                >
+
+            </div>
+
+            <div
+                class="field full"
                 id="irregularSectionField"
                 style="display:none;"
             >
 
-                <label for="irregular_section">Section / Block</label>
+                <label>Sections / Blocks (select any)</label>
+
+                <div class="section-chips" id="irregularSectionChips">
+                    <?php foreach (['A', 'B', 'C', 'D'] as $item): ?>
+                        <label class="subject-chip">
+                            <input type="checkbox" class="irregular-section-option" value="<?= $item ?>">
+                            <?= $item ?>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
 
                 <input
-                    type="text"
+                    type="hidden"
                     id="irregular_section"
                     name="irregular_section"
-                    maxlength="50"
-                    placeholder="Enter your section or block"
                     value="<?= $studentStatus === 'Irregular'
                         ? safeOutput($section)
                         : '' ?>"
                 >
 
+                <label for="irregular_other" style="margin-top:10px;">Others (type if not listed)</label>
+
+                <input
+                    type="text"
+                    id="irregular_other"
+                    maxlength="50"
+                    placeholder="ex: 1A,2B,3C, NIGHT"
+                    value="<?= $studentStatus === 'Irregular'
+                        ? safeOutput($irregularOther)
+                        : '' ?>"
+                >
+
+                <p class="hint">
+                    Select any number of sections, or type custom ones separated by comma.
+                </p>
+
             </div>
 
             <div class="field full">
 
-                <label for="enrolled_subjects">Enrolled Subject Codes</label>
+                <label>
+                    Enrolled Subject Codes
+                    <span class="subject-count" id="subjectCount">0 selected</span>
+                </label>
+
+                <div
+                    class="subject-picker"
+                    id="subjectPicker"
+                    aria-describedby="subjectHint subjectStatus"
+                ></div>
 
                 <input
-                    type="text"
+                    type="hidden"
                     id="enrolled_subjects"
                     name="enrolled_subjects"
-                    maxlength="1000"
-                    placeholder="Example: IT101, MATH101, GE 1"
                     value="<?= safeOutput($subjects) ?>"
-                    aria-describedby="subjectHint subjectStatus"
-                    required
                 >
 
                 <p class="hint" id="subjectHint">
-                    Separate each subject code with a comma.
-                    Example: IT101, MATH101, GE 1.
+                    Select the subjects you are currently enrolled in.
                 </p>
 
                 <span
@@ -1233,6 +1451,73 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             </div>
 
+        </div>
+
+        <!-- STUDENT ID VERIFICATION -->
+
+        <h2 class="section-title">Student ID Verification</h2>
+
+        <div class="form-grid">
+
+            <div class="field">
+
+                <label>ID Front</label>
+
+                <div class="photo-actions">
+                    <label class="photo-btn" for="id_front">Choose Photo</label>
+                    <label class="photo-btn photo-take">Take Photo
+                        <input type="file" id="id_front_camera" accept="image/*" capture="environment" hidden>
+                    </label>
+                </div>
+
+                <input
+                    type="file"
+                    id="id_front"
+                    name="id_front"
+                    accept="image/jpeg,image/png,image/webp"
+                    hidden
+                >
+
+                <p class="photo-name" id="id_front_name">No photo selected</p>
+                <img class="photo-preview" id="id_front_preview" alt="ID front preview" hidden>
+
+            </div>
+
+            <div class="field">
+
+                <label>ID Back</label>
+
+                <div class="photo-actions">
+                    <label class="photo-btn" for="id_back">Choose Photo</label>
+                    <label class="photo-btn photo-take">Take Photo
+                        <input type="file" id="id_back_camera" accept="image/*" capture="environment" hidden>
+                    </label>
+                </div>
+
+                <input
+                    type="file"
+                    id="id_back"
+                    name="id_back"
+                    accept="image/jpeg,image/png,image/webp"
+                    hidden
+                >
+
+                <p class="photo-name" id="id_back_name">No photo selected</p>
+                <img class="photo-preview" id="id_back_preview" alt="ID back preview" hidden>
+
+            </div>
+
+        </div>
+
+        <p class="hint">
+            Take a clear photo on the spot or choose one from your device. Upload both sides of your CDM ID.
+        </p>
+
+        <div class="verify-note" role="note">
+            <strong>Please wait for your login to be processed.</strong>
+            Your submitted ID is still being verified to confirm
+            that the details are correct and that you are genuinely from the CDM campus.
+            You will be notified once your account is approved.
         </div>
 
         <!-- ACCOUNT SECURITY -->
@@ -1309,12 +1594,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <p class="login-link">
             Already have an account?
-            <a href="login.php">Log in</a>
+            <a href="login.php">Sign in</a>
         </p>
 
     </form>
 
 </main>
+
+<script src="../assets/curriculum.js"></script>
 
 <script>
 
@@ -1333,6 +1620,89 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     const irregularSection =
         document.getElementById('irregular_section');
 
+    const regularOtherField =
+        document.getElementById('regularOtherField');
+
+    const regularOther =
+        document.getElementById('regular_other_section');
+
+    const irregularOther =
+        document.getElementById('irregular_other');
+
+    const irregularOptions =
+        document.querySelectorAll('.irregular-section-option');
+
+    function upperCaseWhileTyping(input) {
+        if (!input) {
+            return;
+        }
+        input.addEventListener('input', function () {
+            const cursor = this.selectionStart;
+            this.value = this.value.toUpperCase();
+            try {
+                this.setSelectionRange(cursor, cursor);
+            } catch (error) {
+                // Some browsers do not expose selection on this input type.
+            }
+        });
+    }
+
+    upperCaseWhileTyping(regularOther);
+    upperCaseWhileTyping(irregularOther);
+
+    function syncIrregularSections() {
+
+        if (!irregularSection) {
+            return;
+        }
+
+        const values = [];
+
+        irregularOptions.forEach(function (option) {
+            if (option.checked) {
+                values.push(option.value);
+            }
+        });
+
+        const custom = irregularOther
+            ? irregularOther.value.trim().toUpperCase()
+            : '';
+
+        if (custom !== '') {
+            custom.split(',').forEach(function (part) {
+                const value = part.trim();
+                if (value !== '') {
+                    values.push(value);
+                }
+            });
+        }
+
+        irregularSection.value = Array.from(new Set(values)).join(', ');
+
+    }
+
+    irregularOptions.forEach(function (option) {
+        option.addEventListener('change', syncIrregularSections);
+    });
+
+    if (irregularOther) {
+        irregularOther.addEventListener('input', syncIrregularSections);
+    }
+
+    if (regularSection) {
+        regularSection.addEventListener('change', function () {
+            const showOther = regularSection.value === 'Others';
+
+            if (regularOtherField) {
+                regularOtherField.style.display = showOther ? 'flex' : 'none';
+            }
+
+            if (!showOther && regularOther) {
+                regularOther.value = '';
+            }
+        });
+    }
+
     const form =
         document.getElementById('registerForm');
 
@@ -1344,6 +1714,308 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     const subjectStatus =
         document.getElementById('subjectStatus');
+
+    const courseSelect =
+        document.getElementById('course');
+
+    const yearSelect =
+        document.getElementById('year_level');
+
+    const subjectPicker =
+        document.getElementById('subjectPicker');
+
+    const subjectCount =
+        document.getElementById('subjectCount');
+
+    const curriculum =
+        window.NoteSphereCurriculum || {};
+
+    /* =====================================================
+       ID PHOTO - CHOOSE OR TAKE
+    ===================================================== */
+
+    function setupIdPhoto(inputId, cameraId, nameId, previewId) {
+
+        const main = document.getElementById(inputId);
+        const camera = document.getElementById(cameraId);
+        const nameEl = document.getElementById(nameId);
+        const preview = document.getElementById(previewId);
+
+        if (!main || !camera) {
+            return;
+        }
+
+        // Compress locally before upload so the AI check receives a small
+        // image instead of a full-size phone photo.
+        function compressPhoto(file, done) {
+
+            if (!file || file.type.indexOf('image/') !== 0 || typeof Image === 'undefined') {
+                done(file);
+                return;
+            }
+
+            const url = URL.createObjectURL(file);
+            const image = new Image();
+
+            image.onload = function () {
+
+                const maxSide = 1000;
+                const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+                const width = Math.max(1, Math.round(image.width * scale));
+                const height = Math.max(1, Math.round(image.height * scale));
+
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+
+                const context = canvas.getContext('2d');
+                context.drawImage(image, 0, 0, width, height);
+
+                canvas.toBlob(function (blob) {
+                    URL.revokeObjectURL(url);
+
+                    if (!blob) {
+                        done(file);
+                        return;
+                    }
+
+                    const safeName = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+                    done(new File([blob], safeName, {
+                        type: 'image/jpeg',
+                        lastModified: Date.now()
+                    }));
+
+                }, 'image/jpeg', 0.78);
+
+            };
+
+            image.onerror = function () {
+                URL.revokeObjectURL(url);
+                done(file);
+            };
+
+            image.src = url;
+
+        }
+
+        function showPhoto(file) {
+
+            if (!file) {
+                return;
+            }
+
+            if (nameEl) {
+                nameEl.textContent = 'Preparing photo...';
+            }
+
+            compressPhoto(file, function (compressed) {
+
+                const transfer = new DataTransfer();
+                transfer.items.add(compressed);
+                main.files = transfer.files;
+
+                if (nameEl) {
+                    nameEl.textContent = file.name + ' (optimized)';
+                    nameEl.classList.add('has-photo');
+                }
+
+                if (preview) {
+                    preview.src = URL.createObjectURL(compressed);
+                    preview.hidden = false;
+                }
+
+            });
+
+        }
+
+        main.addEventListener('change', function () {
+            showPhoto(main.files[0]);
+        });
+
+        camera.addEventListener('change', function () {
+            showPhoto(camera.files[0]);
+            camera.value = '';
+        });
+
+    }
+
+    setupIdPhoto('id_front', 'id_front_camera', 'id_front_name', 'id_front_preview');
+    setupIdPhoto('id_back', 'id_back_camera', 'id_back_name', 'id_back_preview');
+
+    /* =====================================================
+       COURSE-BASED SUBJECT PICKER
+    ===================================================== */
+
+    Object.keys(curriculum).forEach(function (code) {
+
+        const option = courseSelect.querySelector(
+            'option[value="' + code + '"]'
+        );
+
+        if (option && curriculum[code].label) {
+            option.textContent =
+                code + ' — ' + curriculum[code].label;
+        }
+
+    });
+
+    function selectedSubjectCodes() {
+
+        return subjectInput.value
+            .split(',')
+            .map(code => code.trim())
+            .filter(code => code.length > 0);
+
+    }
+
+    function updateSubjectCount(codes) {
+
+        if (!subjectCount) {
+            return;
+        }
+
+        subjectCount.textContent =
+            codes.length + (codes.length === 1 ? ' subject' : ' subjects');
+
+        subjectCount.classList.toggle('has-selection', codes.length > 0);
+
+    }
+
+    function setSelectedSubjectCodes(codes) {
+
+        subjectInput.value = codes.join(', ');
+        updateSubjectCount(codes);
+        checkSubjectCodes(false);
+
+    }
+
+    function toggleSubjectCode(code, checked) {
+
+        const codes = selectedSubjectCodes()
+            .filter(item => item !== code);
+
+        if (checked) {
+            codes.push(code);
+        }
+
+        setSelectedSubjectCodes(codes);
+
+    }
+
+    function renderSubjectPicker() {
+
+        const program = curriculum[courseSelect.value];
+        const isIrregular = studentStatusSelect.value === 'Irregular';
+        const yearsToRender = {};
+
+        if (program) {
+            if (isIrregular) {
+                Object.assign(yearsToRender, program.years);
+            } else if (program.years[yearSelect.value]) {
+                yearsToRender[yearSelect.value] =
+                    program.years[yearSelect.value];
+            }
+        }
+
+        subjectPicker.innerHTML = '';
+
+        const hint = document.getElementById('subjectHint');
+
+        if (hint) {
+            hint.textContent = isIrregular
+                ? 'Irregular students may select subjects from any year level, including back subjects.'
+                : 'Select the subjects you are currently enrolled in.';
+        }
+
+        if (!program || Object.keys(yearsToRender).length === 0) {
+
+            subjectPicker.classList.add('is-empty');
+            subjectPicker.innerHTML =
+                '<p class="hint">Choose your course and year level above to see available subjects.</p>';
+
+            setSelectedSubjectCodes([]);
+            return;
+
+        }
+
+        subjectPicker.classList.remove('is-empty');
+
+        const allowed = new Set();
+
+        Object.keys(yearsToRender).forEach(function (yearName) {
+            Object.keys(yearsToRender[yearName]).forEach(function (semester) {
+                yearsToRender[yearName][semester].forEach(function (code) {
+                    allowed.add(code);
+                });
+            });
+        });
+
+        const selected = selectedSubjectCodes();
+        const kept = selected.filter(code => allowed.has(code));
+
+        if (kept.length !== selected.length) {
+            setSelectedSubjectCodes(kept);
+        } else {
+            updateSubjectCount(kept);
+        }
+
+        Object.keys(yearsToRender).forEach(function (yearName) {
+
+            Object.keys(yearsToRender[yearName]).forEach(function (semester) {
+
+                const group = document.createElement('div');
+                group.className = 'subject-group';
+
+                const title = document.createElement('div');
+                title.className = 'subject-group-title';
+                title.textContent = isIrregular
+                    ? yearName + ' · ' + semester
+                    : semester;
+
+                const grid = document.createElement('div');
+                grid.className = 'subject-grid';
+
+                yearsToRender[yearName][semester].forEach(function (code) {
+
+                    const label = document.createElement('label');
+                    label.className = 'subject-chip';
+
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.value = code;
+                    checkbox.checked = kept.includes(code);
+
+                    checkbox.addEventListener('change', function () {
+                        toggleSubjectCode(code, checkbox.checked);
+                    });
+
+                    const text = document.createElement('span');
+                    text.textContent = code;
+
+                    label.appendChild(checkbox);
+                    label.appendChild(text);
+                    grid.appendChild(label);
+
+                });
+
+                group.appendChild(title);
+                group.appendChild(grid);
+                subjectPicker.appendChild(group);
+
+            });
+
+        });
+
+        checkSubjectCodes(false);
+
+    }
+
+    courseSelect.addEventListener('change', renderSubjectPicker);
+    yearSelect.addEventListener('change', renderSubjectPicker);
+    studentStatusSelect.addEventListener('change', renderSubjectPicker);
+
+    updateSection();
+    renderSubjectPicker();
 
     /* =====================================================
        SWEETALERT THEME
@@ -1385,23 +2057,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         const isIrregular =
             studentStatusSelect.value === 'Irregular';
 
+        // Keep the regular section visible by default so students can see it
+        // even before choosing a status.
         regularSectionField.style.display =
-            isRegular ? 'flex' : 'none';
+            isIrregular ? 'none' : 'flex';
 
         irregularSectionField.style.display =
             isIrregular ? 'flex' : 'none';
 
-        regularSection.disabled = !isRegular;
-        regularSection.required = isRegular;
+        regularSection.disabled = isIrregular;
+        regularSection.required = false;
 
-        irregularSection.disabled = !isIrregular;
-        irregularSection.required = isIrregular;
+        irregularSection.disabled = false;
+        irregularSection.required = false;
 
-        if (!isRegular) {
+        if (isIrregular) {
             regularSection.value = '';
-        }
 
-        if (!isIrregular) {
+            if (regularOtherField) {
+                regularOtherField.style.display = 'none';
+            }
+
+            syncIrregularSections();
+        } else {
             irregularSection.value = '';
         }
     }
@@ -1536,6 +2214,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         event.preventDefault();
 
+        const idFront = document.getElementById('id_front');
+        const idBack = document.getElementById('id_back');
+
+        if (!idFront.files.length || !idBack.files.length) {
+
+            Swal.fire({
+                ...alertTheme,
+                icon: 'warning',
+                title: 'ID Photos Required',
+                text: 'Please take or choose photos of both sides of your CDM ID.'
+            });
+
+            return;
+
+        }
+
         const password =
             document.getElementById('password').value;
 
@@ -1543,9 +2237,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             document.getElementById('confirm_password').value;
 
         const selectedSection =
-            studentStatusSelect.value === 'Regular'
-                ? regularSection.value
-                : irregularSection.value.trim();
+            studentStatusSelect.value === 'Irregular'
+                ? irregularSection.value.trim()
+                : (regularSection.value === 'Others' && regularOther
+                    ? regularOther.value.trim()
+                    : regularSection.value);
 
         if (!selectedSection) {
 
@@ -1607,7 +2303,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 text: 'Please correct the subject-code format before continuing.',
                 confirmButtonText: 'Review Subjects'
             }).then(() => {
-                subjectInput.focus();
+                subjectPicker.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center'
+                });
             });
 
             return;
@@ -1634,7 +2333,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 submitBtn.disabled = true;
 
                 submitBtn.textContent =
-                    'SENDING VERIFICATION CODE...';
+                    'VALIDATING ID...';
+
+                Swal.fire({
+                    ...alertTheme,
+                    icon: 'info',
+                    title: 'Validating your ID',
+                    text: 'Checking your Information. This usually takes a few seconds.',
+                    allowOutsideClick: false,
+                    didOpen: function () {
+                        Swal.showLoading();
+                    }
+                });
 
                 // Submit through the native form method.
                 HTMLFormElement.prototype.submit.call(form);
@@ -1677,6 +2387,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php endif; ?>
 
 </script>
+    <script src="../assets/auth-theme.js" defer></script>
 </body>
 </html>
 

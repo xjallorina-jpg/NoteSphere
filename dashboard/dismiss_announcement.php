@@ -1,4 +1,5 @@
 <?php
+session_name('NOTESPHERESESSID');
 session_start();
 include('../includes/db_config.php'); 
 /** @var PDO $conn */

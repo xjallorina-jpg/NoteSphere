@@ -1,5 +1,7 @@
 <?php
+session_name('NOTESPHERESESSID');
 session_start();
+require_once __DIR__ . '/../includes/db_config.php';
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'student') {
     header("Location: ../auth/login.php");
     exit();
@@ -8,6 +10,7 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'student') {
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>System Guide | NoteSphere</title>

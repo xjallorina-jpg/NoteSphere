@@ -1,11 +1,11 @@
 
-const CACHE_NAME = 'notesphere-v2';
+const CACHE_NAME = 'notesphere-v7';
 
-// Derive the base from where sw.js is served so ngrok/tunnel subpaths work too.
+// Derive the base from where sw.js is served so subfolders and custom domains work too.
 const BASE = self.location.pathname.replace(/sw\.js$/, '') || '/';
 
 const STATIC_ASSETS = [
-    BASE + 'assets/logo.png'
+    BASE + 'assets/icon-512-maskable.png?v=8'
 ];
 
 // Install service worker
@@ -54,7 +54,7 @@ self.addEventListener('fetch', (event) => {
     }
 
     // Cache-first for the explicitly cached static assets only.
-    if (STATIC_ASSETS.includes(url.pathname) || url.pathname.endsWith('/assets/logo.png')) {
+    if (STATIC_ASSETS.includes(url.pathname)) {
         event.respondWith(
             caches.match(request).then((cachedResponse) => {
                 return cachedResponse || fetch(request);
@@ -80,8 +80,8 @@ self.addEventListener('push', (event) => {
     const title = data.title || 'NoteSphere';
     const options = {
         body: data.body || 'You have a new notification.',
-        icon: BASE + 'assets/logo.png',
-        badge: BASE + 'assets/logo.png',
+        icon: BASE + 'assets/icon-512-maskable.png?v=8',
+        badge: BASE + 'assets/icon-512-maskable.png?v=8',
         tag: data.tag || 'notesphere-notification',
         data: {
             url: data.url || BASE + 'auth/login.php'

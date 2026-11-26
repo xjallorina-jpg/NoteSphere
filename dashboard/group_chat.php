@@ -1,5 +1,7 @@
 <?php
+session_name('NOTESPHERESESSID');
 session_start();
+require_once __DIR__ . '/../includes/db_config.php';
 if (!isset($_SESSION['user_id'])) { header("Location: ../auth/login.php"); exit(); }
 require_once __DIR__ . '/../includes/db_config.php';
 $pdo = $conn;
@@ -9,10 +11,14 @@ $groups = $pdo->prepare("SELECT g.* FROM chat_groups g JOIN chat_group_members m
 $groups->execute([$uid]);
 $groups = $groups->fetchAll(PDO::FETCH_ASSOC);
 ?>
-<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Group Chat</title></head><body>
+<!DOCTYPE html><html><head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8"><meta charset="UTF-8"><title>Group Chat</title>    <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <script src="../assets/dashboard-theme-head.js"></script>
+</head><body>
 <h1>Group Chat</h1>
 <?php foreach ($groups as $g): ?>
   <div><a href="group_chat_view.php?group_id=<?= (int)$g['id'] ?>"><?= htmlspecialchars($g['name']) ?></a></div>
 <?php endforeach; ?>
+    <script src="../assets/dashboard-theme-body.js" defer></script>
 </body></html>
 

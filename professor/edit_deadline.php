@@ -1,4 +1,5 @@
 <?php
+session_name('NOTESPHERESESSID');
 session_start();
 require_once('../includes/db_config.php');
 /** @var PDO $conn */
@@ -29,6 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         <!DOCTYPE html>
         <html lang='en'>
         <head>
+    <link rel='icon' type='image/png' href='../assets/icon-512-maskable.png?v=8'>
             <script src='https://cdn.jsdelivr.net/npm/sweetalert2@11'></script>
         </head>
         <body style='background: #050505;'>
@@ -65,6 +67,7 @@ if (!$announcement) {
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Edit Deadline | NoteSphere</title>

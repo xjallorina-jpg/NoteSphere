@@ -43,7 +43,9 @@ if (!defined('NOTESPHERE_DB_CONFIG_LOADED')) {
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,
-        PDO::ATTR_PERSISTENT => false,
+        // Reuse the TLS connection between requests on traditional hosting.
+        // Serverless functions are short-lived, so keep it off there.
+        PDO::ATTR_PERSISTENT => !ns_is_vercel(),
         PDO::ATTR_TIMEOUT => ns_env_int('DB_TIMEOUT', 15),
     ];
 

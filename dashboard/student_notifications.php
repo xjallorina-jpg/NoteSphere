@@ -4,6 +4,7 @@
  * Upgrade: show the commenter and comment preview, and open the related
  * Help Board comment when a matching comment anchor exists.
  */
+session_name('NOTESPHERESESSID');
 session_start();
 date_default_timezone_set('Asia/Manila');
 require_once __DIR__ . '/../includes/db_config.php';
@@ -123,6 +124,7 @@ if (trim($student_name) !== '') {
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Notifications | NoteSphere</title>
@@ -160,6 +162,8 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--text);min-height:100vh;b
             }
         }
 </style>
+    <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <script src="../assets/dashboard-theme-head.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -223,7 +227,7 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--text);min-height:100vh;b
     </div>
 
     <?php if ($notifications_load_error): ?>
-        <div class="empty"><div class="empty-icon">⚠️</div><h3>Unable to load notifications</h3><p>The notification query failed. Check <strong>C:\xampp\apache\logs\error.log</strong> for the database error. Your announcements and comments have not been deleted.</p></div>
+        <div class="empty"><div class="empty-icon">⚠️</div><h3>Unable to load notifications</h3><p>The notification query failed. Check your server's error log for the database error. Your announcements and comments have not been deleted.</p></div>
     <?php elseif (!empty($notifications)): ?>
         <?php foreach ($notifications as $notification):
             $is_comment = strtolower((string)($notification['type'] ?? '')) === 'comment' || !empty($notification['comment_id']);
@@ -280,6 +284,7 @@ window.addEventListener('storage', function(event){
     if(event.key === 'notesphere_theme' || event.key === 'theme') syncStudentTheme();
 });
 </script>
+    <script src="../assets/dashboard-theme-body.js" defer></script>
 </body>
 </html>
 

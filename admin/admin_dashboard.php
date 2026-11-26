@@ -4,6 +4,7 @@
 // NoteSphere - Admin Dashboard
 // =========================================================
 
+session_name('NOTESPHERESESSID');
 session_start();
 
 require_once __DIR__ . '/../includes/db_config.php';
@@ -1293,6 +1294,7 @@ if ($clean_admin_name !== '') {
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 
     <meta charset="UTF-8">
 
@@ -2530,7 +2532,7 @@ if ($clean_admin_name !== '') {
 
         <div class="logo-section">
 
-            <img src="../assets/cdmlogo.png" alt="CDM Logo" style="width:48px;height:auto;">
+            <img src="../assets/icon-512-maskable.png?v=8" alt="CDM Logo" style="width:48px;height:auto;">
 
             <div class="logo-text">
                 NoteSphere
@@ -4307,7 +4309,7 @@ if ($clean_admin_name !== '') {
                 const notice = new Notification('NoteSphere Security Warning', {
                     body: 'Third failed attempt with unregistered email: ' + alert.email_attempted,
                     tag: 'notesphere-security-' + alert.id,
-                    icon: '../assets/logo.png'
+                    icon: '../assets/icon-512-maskable.png?v=8'
                 });
                 notice.onclick = function () {
                     window.focus();

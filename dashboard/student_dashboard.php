@@ -187,6 +187,7 @@ foreach ($professors as $prof) {
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 
     <meta charset="UTF-8">
 
@@ -1025,6 +1026,8 @@ foreach ($professors as $prof) {
         }
 </style>
 
+    <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <script src="../assets/dashboard-theme-head.js"></script>
 </head>
 
 <body>
@@ -1044,7 +1047,7 @@ foreach ($professors as $prof) {
     >
 
         <img
-            src="../assets/cdmlogo.png"
+            src="../assets/icon-512-maskable.png?v=8"
             alt="Logo"
             style="
                 width:30px;
@@ -1123,7 +1126,7 @@ foreach ($professors as $prof) {
         <div class="sidebar-brand">
 
             <img
-                src="../assets/cdmlogo.png"
+                src="../assets/icon-512-maskable.png?v=8"
                 alt="Logo"
             >
 
@@ -1717,5 +1720,6 @@ if (window.innerWidth <= 900) {
 }
 </script>
 </script>
+    <script src="../assets/dashboard-theme-body.js" defer></script>
 </body>
 </html>

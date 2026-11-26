@@ -4,7 +4,9 @@
 // NoteSphere - NoteHub Institute Selection
 // =========================================================
 
+session_name('NOTESPHERESESSID');
 session_start();
+require_once __DIR__ . '/../includes/db_config.php';
 
 // =========================================================
 // SECURITY CHECK
@@ -74,6 +76,7 @@ if (
 <html lang="en" class="dark-mode">
 
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0b0b0b" id="themeColor">
@@ -902,6 +905,8 @@ if (
             }
         }
 </style>
+    <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <script src="../assets/dashboard-theme-head.js"></script>
 </head>
 
 <body>
@@ -1242,5 +1247,6 @@ if (
 })();
 </script>
 
+    <script src="../assets/dashboard-theme-body.js" defer></script>
 </body>
 </html>

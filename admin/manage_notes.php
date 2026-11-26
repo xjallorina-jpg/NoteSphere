@@ -5,6 +5,7 @@
 // NoteSphere - Admin Manage Notes
 // =========================================================
 
+session_name('NOTESPHERESESSID');
 session_start();
 
 require_once __DIR__ . '/../includes/db_config.php';
@@ -647,6 +648,7 @@ $page_title = 'Manage Notes';
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 
     <meta charset="UTF-8">
 

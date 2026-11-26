@@ -84,6 +84,7 @@ try {
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Submission History | NoteSphere</title>
@@ -201,6 +202,8 @@ try {
             window.addEventListener('DOMContentLoaded', () => document.body.classList.add('light-mode'));
         }
     </script>
+    <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <script src="../assets/dashboard-theme-head.js"></script>
 </head>
 <body>
 
@@ -213,7 +216,7 @@ try {
 <nav class="sidebar" id="sidebar">
     <div class="sidebar-top">
         <div class="sidebar-brand">
-            <img src="../assets/cdmlogo.png" alt="Logo">
+            <img src="../assets/icon-512-maskable.png?v=8" alt="Logo">
             <h2>NoteSphere</h2>
         </div>
         <div class="menu">
@@ -385,5 +388,6 @@ try {
         updateThemeButton(true);
     }
 </script>
+    <script src="../assets/dashboard-theme-body.js" defer></script>
 </body>
 </html>

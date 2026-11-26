@@ -2,10 +2,10 @@
 /**
  * NoteSphere - same-origin proxy for the local push notification server.
  *
- * This lets phones using an ngrok/tunnel URL reach the push server without a
- * separate tunnel or browser CORS problems. The push server itself still runs
- * at PUSH_SERVER_URL (default http://127.0.0.1:4000 locally). On Vercel the
- * push server must be deployed separately and its public URL configured.
+ * This lets the browser reach the push server from the same origin without
+ * CORS problems. The push server itself runs at PUSH_SERVER_URL (default
+ * http://127.0.0.1:4000 locally). When deployed, its public URL must be
+ * configured separately.
  */
 declare(strict_types=1);
 require_once __DIR__ . '/../includes/env.php';

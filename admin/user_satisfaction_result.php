@@ -1,5 +1,7 @@
 <?php
+session_name('NOTESPHERESESSID');
 session_start();
+require_once __DIR__ . '/../includes/db_config.php';
 if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') { header('Location: ../auth/login.php'); exit(); }
 require_once __DIR__ . '/../includes/db_config.php';
 $rows = []; $avg = 0; $count = 0;
@@ -11,7 +13,8 @@ try {
 } catch (Throwable $e) { $rows = []; }
 ?>
 <!DOCTYPE html>
-<html><head><meta charset="UTF-8"><title>Satisfaction Results</title>
+<html><head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8"><meta charset="UTF-8"><title>Satisfaction Results</title>
 <style>
 body{font-family:sans-serif;background:#0b0d0b;color:#f4f7f4;padding:20px;}
 .card{background:#121512;border:1px solid #2a332b;border-radius:12px;padding:20px;max-width:700px;margin:0 auto;}

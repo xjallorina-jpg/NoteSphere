@@ -148,6 +148,7 @@ $my_uploads = $history_stmt->fetchAll();
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NoteSphere - View Notes Hub</title>
@@ -380,7 +381,7 @@ $my_uploads = $history_stmt->fetchAll();
 <!-- Mobile Header -->
 <header class="mobile-header">
     <div style="display: flex; align-items: center; gap: 10px;">
-        <img src="../assets/cdmlogo.png" alt="Logo" style="width: 30px; height: auto;">
+        <img src="../assets/icon-512-maskable.png?v=8" alt="Logo" style="width: 30px; height: auto;">
         <h2 style="font-size: 1.2rem; color: var(--neon);">NoteSphere</h2>
     </div>
     <button class="sidebar-toggle-btn" onclick="toggleMobileSidebar()" aria-label="Toggle Sidebar">
@@ -393,7 +394,7 @@ $my_uploads = $history_stmt->fetchAll();
 <nav class="sidebar" id="sidebar">
     <div class="sidebar-top">
         <div class="sidebar-brand">
-            <img src="../assets/cdmlogo.png" alt="Logo">
+            <img src="../assets/icon-512-maskable.png?v=8" alt="Logo">
             <h2>NoteSphere</h2>
         </div>
 

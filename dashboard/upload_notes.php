@@ -1,4 +1,5 @@
 <?php
+session_name('NOTESPHERESESSID');
 session_start();
 require_once __DIR__ . '/../includes/db_config.php';
 
@@ -235,6 +236,7 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#0b0b0b" id="themeColorMeta">
 <title>Upload or Create Note | NoteSphere</title>
 <script>(function(){try{if(localStorage.getItem('notesphere_theme')==='light')document.documentElement.classList.add('light-mode');}catch(e){}})();</script>
@@ -261,6 +263,8 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
             }
         }
 </style>
+    <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <script src="../assets/dashboard-theme-head.js"></script>
 </head>
 <body>
 <a class="close-button" href="view_notes_institutes.php?institute=<?=h($institute)?>" aria-label="Return to institute" title="Back to Institute">&times;</a>
@@ -340,5 +344,6 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
  updateMethod();updateCount();renderPhotos();
 })();
 </script>
+    <script src="../assets/dashboard-theme-body.js" defer></script>
 </body></html>
 

@@ -1,4 +1,5 @@
 <?php
+session_name('NOTESPHERESESSID');
 session_start();
 require_once '../includes/db_config.php';
 /** @var PDO $conn */
@@ -116,6 +117,7 @@ $profile_pic = get_profile_picture($current_user['profile_pic'] ?? '', $current_
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>View Post - NoteSphere</title>
@@ -253,6 +255,8 @@ $profile_pic = get_profile_picture($current_user['profile_pic'] ?? '', $current_
             }
         }
 </style>
+    <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <script src="../assets/dashboard-theme-head.js"></script>
 </head>
 <body>
     <div class="fb-container">
@@ -350,5 +354,6 @@ $profile_pic = get_profile_picture($current_user['profile_pic'] ?? '', $current_
             }
         });
     </script>
+    <script src="../assets/dashboard-theme-body.js" defer></script>
 </body>
 </html>

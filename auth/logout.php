@@ -5,6 +5,7 @@
 // =========================================================
 
 if (session_status() === PHP_SESSION_NONE) {
+    session_name('NOTESPHERESESSID');
     session_start();
 }
 
@@ -303,6 +304,7 @@ $displayName = (string) ($_SESSION['fullname'] ?? 'there');
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
@@ -496,12 +498,14 @@ $displayName = (string) ($_SESSION['fullname'] ?? 'there');
             }
         }
     </style>
+    <link rel="stylesheet" href="../assets/auth-theme.css">
+    <script>try{if(localStorage.getItem("notesphere-theme")==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}</script>
 </head>
 
 <body>
     <main class="rating-card">
         <div class="brand">
-            <img src="../assets/cdmlogo.png" alt="Colegio de Montalban">
+            <img src="../assets/icon-512-maskable.png?v=8" alt="Colegio de Montalban">
             <span>NoteSphere</span>
         </div>
 
@@ -717,6 +721,7 @@ $displayName = (string) ($_SESSION['fullname'] ?? 'there');
             }
         });
     </script>
+    <script src="../assets/auth-theme.js" defer></script>
 </body>
 </html>
 

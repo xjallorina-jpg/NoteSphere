@@ -1,5 +1,6 @@
 <?php
 
+session_name('NOTESPHERESESSID');
 session_start();
 
 require_once '../includes/db_config.php';
@@ -246,6 +247,7 @@ unset($_SESSION['error_message']);
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 
     <meta charset="UTF-8">
 
@@ -401,7 +403,7 @@ unset($_SESSION['error_message']);
             z-index: -2;
 
             background-image:
-                url("../assets/cdmlogo.png");
+                url("../assets/icon-512-maskable.png?v=8");
 
             background-repeat: no-repeat;
 

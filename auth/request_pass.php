@@ -1,5 +1,6 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) {
+    session_name('NOTESPHERESESSID');
     session_start();
 }
 
@@ -109,6 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_temp_pass'])) {
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#05070d">
@@ -117,7 +119,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_temp_pass'])) {
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="NoteSphere">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
-    <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="../assets/icon-512-maskable.png?v=8">
     <title>Request Access | NoteSphere</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -248,6 +250,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_temp_pass'])) {
             input, select, textarea { font-size: 16px; }
         }
     </style>
+    <link rel="stylesheet" href="../assets/auth-theme.css">
+    <script>try{if(localStorage.getItem("notesphere-theme")==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}</script>
 </head>
 <body>
     <div class="card">
@@ -265,5 +269,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_temp_pass'])) {
     <script>
         <?php echo $swl_script; ?>
     </script>
+    <script src="../assets/auth-theme.js" defer></script>
 </body>
 </html>

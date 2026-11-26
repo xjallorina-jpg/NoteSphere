@@ -205,6 +205,7 @@ function getInitial(int $professor_id)
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 
     <meta charset="UTF-8">
 
@@ -1258,6 +1259,8 @@ function getInitial(int $professor_id)
         }
 </style>
 
+    <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <script src="../assets/dashboard-theme-head.js"></script>
 </head>
 
 
@@ -1273,7 +1276,7 @@ function getInitial(int $professor_id)
     <div style="display:flex;align-items:center;gap:9px;">
 
         <img
-            src="../assets/cdmlogo.png"
+            src="../assets/icon-512-maskable.png?v=8"
             alt="Logo"
             style="width:30px;height:auto;"
         >
@@ -1994,6 +1997,7 @@ else if (status === 'error') {
 }
 
 </script>
+    <script src="../assets/dashboard-theme-body.js" defer></script>
 </body>
 </html>
 

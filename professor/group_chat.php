@@ -1,5 +1,7 @@
 <?php
+session_name('NOTESPHERESESSID');
 session_start();
+require_once __DIR__ . '/../includes/db_config.php';
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'professor') { header("Location: ../auth/login.php"); exit(); }
 require_once __DIR__ . '/../includes/db_config.php';
 $pdo = $conn;
@@ -8,7 +10,8 @@ $groups = $pdo->prepare("SELECT g.* FROM chat_groups g JOIN chat_group_members m
 $groups->execute([$uid]);
 $groups = $groups->fetchAll(PDO::FETCH_ASSOC);
 ?>
-<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Group Chat</title></head><body>
+<!DOCTYPE html><html><head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8"><meta charset="UTF-8"><title>Group Chat</title></head><body>
 <h1>Group Chat</h1>
 <a href="create_group.php">Create Group</a>
 <?php foreach ($groups as $g): ?>

@@ -5,6 +5,7 @@
 // Admin Theme
 // =========================================================
 
+session_name('NOTESPHERESESSID');
 session_start();
 
 require_once __DIR__ . '/../includes/db_config.php';
@@ -527,7 +528,13 @@ if (
 
         'C:\\Program Files\\LibreOffice\\program\\soffice.exe',
 
-        'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe'
+        'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe',
+
+        '/usr/bin/soffice',
+
+        '/usr/lib/libreoffice/program/soffice',
+
+        '/opt/libreoffice/program/soffice'
 
     ];
 
@@ -951,6 +958,7 @@ $back_url =
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 
     <meta charset="UTF-8">
 

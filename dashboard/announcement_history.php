@@ -46,6 +46,7 @@ try {
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Read History & Grades - NoteSphere</title>
@@ -117,12 +118,14 @@ try {
             main { margin-left: 0; max-width: 100vw; padding: 20px; padding-top: 90px; }
         }
     </style>
+    <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <script src="../assets/dashboard-theme-head.js"></script>
 </head>
 <body>
 
 <div class="mobile-header">
     <div style="display: flex; align-items: center; gap: 10px;">
-        <img src="../assets/cdmlogo.png" alt="Logo" style="width: 28px; height: auto;">
+        <img src="../assets/icon-512-maskable.png?v=8" alt="Logo" style="width: 28px; height: auto;">
         <h2 style="font-size: 1.2rem; color: var(--neon);">NoteSphere</h2>
     </div>
     <button class="menu-toggle-btn" onclick="toggleSidebar()">
@@ -135,7 +138,7 @@ try {
 <nav class="sidebar" id="sidebar">
     <div class="sidebar-top">
         <div class="sidebar-brand">
-            <img src="../assets/cdmlogo.png" alt="Logo">
+            <img src="../assets/icon-512-maskable.png?v=8" alt="Logo">
             <h2>NoteSphere</h2>
         </div>
         <div class="menu">
@@ -249,5 +252,6 @@ try {
         updateThemeButton(true);
     }
 </script>
+    <script src="../assets/dashboard-theme-body.js" defer></script>
 </body>
 </html>

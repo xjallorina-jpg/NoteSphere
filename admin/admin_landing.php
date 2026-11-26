@@ -4,10 +4,10 @@
 // NoteSphere - Admin Landing Page
 // =========================================================
 
-$logoFile = dirname(__DIR__) . '/assets/cdmlogo.png';
+$logoFile = dirname(__DIR__) . '/assets/icon-512-maskable.png';
 $backgroundFile = dirname(__DIR__) . '/assets/bg.jpg';
 
-$logoPath = '../assets/cdmlogo.png';
+$logoPath = '../assets/icon-512-maskable.png?v=8';
 $backgroundPath = '../assets/bg.jpg';
 $dashboardPath = 'admin_dashboard.php';
 
@@ -23,6 +23,7 @@ if ($backgroundExists) {
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#152b3a">
@@ -401,6 +402,12 @@ if ($backgroundExists) {
             <a class="dashboard-button"
                href="<?= htmlspecialchars($dashboardPath, ENT_QUOTES, 'UTF-8') ?>">
                 Open Admin Dashboard <span aria-hidden="true">→</span>
+            </a>
+
+            <a class="dashboard-button"
+               href="signup_control.php"
+               style="margin-top:12px;">
+                Sign-up Control &amp; ID Alerts <span aria-hidden="true">→</span>
             </a>
         </section>
     </main>

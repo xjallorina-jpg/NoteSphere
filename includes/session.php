@@ -156,6 +156,11 @@ if (!defined('NOTESPHERE_SESSION_LOADED')) {
         if ($useDb && session_status() === PHP_SESSION_ACTIVE) {
             $preserved = is_array($_SESSION ?? null) ? $_SESSION : [];
             @session_write_close();
+
+            // Some legacy pages call session_start() before this helper runs.
+            // Clear that temporary session id so the next session_start() reads
+            // the real NOTESPHERESESSID cookie instead of reusing the old id.
+            session_id('');
         }
 
         if ($useDb && ns_ensure_session_table($pdo)) {
@@ -185,6 +190,14 @@ if (!defined('NOTESPHERE_SESSION_LOADED')) {
             ]);
 
             session_name('NOTESPHERESESSID');
+
+            // Explicitly adopt the real session cookie id. Calling session_id('')
+            // above is not enough once PHP has already handled a session in this
+            // request, and a fresh id would silently lose the logged-in user.
+            $cookieId = $_COOKIE['NOTESPHERESESSID'] ?? '';
+            if (is_string($cookieId) && preg_match('/^[a-zA-Z0-9,-]+$/', $cookieId)) {
+                session_id($cookieId);
+            }
 
             if (!@session_start()) {
                 error_log('NoteSphere session_start() failed.');

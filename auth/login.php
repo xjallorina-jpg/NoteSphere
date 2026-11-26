@@ -4,18 +4,9 @@
  * Save as: C:\\xampp_new\\htdocs\\NoteSphere\\auth\\login.php
  */
 
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    $isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off');
-    session_set_cookie_params([
-        'httponly' => true,
-        'secure' => $isHttps,
-        'samesite' => 'Lax',
-        'path' => '/'
-    ]);
-    ini_set('session.use_strict_mode', '1');
-    session_start();
-}
-
+// Let db_config.php start the single, correct DB-backed session. Starting a
+// temporary session here would emit duplicate session cookies and browsers
+// can keep the wrong one, which looks like an automatic logout.
 require_once __DIR__ . '/../includes/db_config.php';
 /** @var PDO $conn */
 
@@ -192,8 +183,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         curl_close($ch);
                     }
                 }
-                $error = 'Incorrect email or password.';
-                $errorType = 'Login Failed';
+                $error = 'No account found for this email. Please sign up first.';
+                $errorType = 'Account Not Found';
             } elseif (!password_verify($password, (string)$user['password'])) {
                 $error = 'Incorrect email or password.';
                 $errorType = 'Login Failed';
@@ -207,6 +198,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = 'Admin login is only available on a desktop or laptop. Please use a computer to access the Admin Dashboard.';
                 $errorType = 'Desktop Access Required';
             } else {
+                // Drop the pre-regeneration cookie so the browser keeps only
+                // the fresh, authenticated session id.
+                if (function_exists('header_remove')) {
+                    header_remove('Set-Cookie');
+                }
                 session_regenerate_id(true);
                 $_SESSION['user_id'] = (int)$user['user_id'];
                 $_SESSION['role'] = (string)$user['role'];
@@ -250,6 +246,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#05070d">
@@ -258,7 +255,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="NoteSphere">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
-    <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="../assets/icon-512-maskable.png?v=8">
     <title>Login | NoteSphere</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -309,6 +306,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         @supports (-webkit-touch-callout: none) { input, select, textarea { font-size:16px; } }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration:.01ms !important; } }
     </style>
+    <link rel="stylesheet" href="../assets/auth-theme.css">
+    <script>try{if(localStorage.getItem("notesphere-theme")==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}</script>
 </head>
 <body>
     <a href="../portal.php" class="btn-back-fixed" aria-label="Back to portal" title="Back to portal">
@@ -338,7 +337,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="forgot"><a href="forgot_password.php">Forgot Password?</a></div>
             <button type="submit" id="loginButton">Login</button>
         </form>
-        <a class="back-to-site" href="../website/index.php">Back to the NoteSphere website</a>
+        <a class="back-to-site" href="../register.php">Don't have an account? Sign up</a>
     </main>
     <script>
         const form = document.getElementById('loginForm');
@@ -380,9 +379,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <script>Swal.fire({icon:'warning',title:'Security Warning',text:'Multiple unsuccessful login attempts have been detected. This attempt has been recorded for security review.',confirmButtonText:'Understood',confirmButtonColor:'#39FF14',background:'#0a0a0a',color:'#fff',allowOutsideClick:false});</script>
     <?php elseif (($loginLocked || $clientIpBlocked) && $_SERVER['REQUEST_METHOD'] !== 'POST'): ?>
         <script>Swal.fire({icon:'warning',title:<?= json_encode($clientIpBlocked ? 'Access Temporarily Blocked' : 'Login Temporarily Locked', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,text:<?= json_encode($clientIpBlocked ? 'Sign-in from this network has been blocked by the administrator after suspicious activity.' : $loginLockReason, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,confirmButtonText:'I Understand',confirmButtonColor:'#dc2626',background:'#0a0a0a',color:'#fff',allowOutsideClick:false});</script>
+    <?php elseif ($errorType === 'Account Not Found'): ?>
+        <script>
+        Swal.fire({
+            icon: 'info',
+            title: 'Account Not Found',
+            text: <?= json_encode($error, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,
+            showCancelButton: true,
+            confirmButtonText: 'Sign up',
+            cancelButtonText: 'Try again',
+            confirmButtonColor: '#a06bff',
+            cancelButtonColor: '#4b5563',
+            background: '#0a0a0a',
+            color: '#fff'
+        }).then(function (result) {
+            if (result.isConfirmed) {
+                window.location.href = 'register.php';
+            }
+        });
+        </script>
     <?php elseif ($error !== ''): ?>
         <script>Swal.fire({icon:'error',title:<?= json_encode($errorType, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,text:<?= json_encode($error, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,confirmButtonColor:'#39FF14',background:'#0a0a0a',color:'#fff'});</script>
     <?php endif; ?>
+    <script src="../assets/auth-theme.js" defer></script>
 </body>
 </html>
 

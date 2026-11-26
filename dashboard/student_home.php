@@ -4,7 +4,9 @@
 // Existing UI preserved; announcement badge counts are cleared
 // once the student marks an announcement as read or submits work.
 // =========================================================
+session_name('NOTESPHERESESSID');
 session_start();
+require_once __DIR__ . '/../includes/db_config.php';
 date_default_timezone_set('Asia/Manila');
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'student') {
@@ -12,7 +14,6 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'student') {
     exit();
 }
 
-require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/notification_counts.php';
 /** @var PDO $conn */
 $pdo = $conn;
@@ -313,6 +314,7 @@ try {
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>NoteSphere - Student Dashboard</title>
@@ -418,7 +420,7 @@ try {
 
         .section-header { margin-bottom: 20px; margin-top: 10px; }
         .section-header h2 { font-size: 1.3rem; font-weight: 700; color: var(--text); opacity: 1 !important; visibility: visible !important; }
-        .section-header p { color: var(--sub-text); font-size: 0.88rem; margin-top: 4px; opacity: 1 !important; visibility: visible !important; }
+        .section-header p { color: var(--sub-text); font-size: 0.85rem; margin-top: 4px; opacity: 1 !important; visibility: visible !important; }
         body.light-mode .section-header h2, body.light-mode .section-header p { color: #000000 !important; }
 
         .prof-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; width: 100%; }
@@ -465,14 +467,106 @@ try {
             input, select, textarea { font-size: 16px; }
         }
     </style>
+    <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <script src="../assets/dashboard-theme-head.js"></script>
+
+    <style>
+        /* Landing-page look for the student home dashboard */
+        .dash-ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+        .dash-ambient::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,var(--line) 0 1px,transparent 1px 36px),repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 36px);opacity:.35;mask-image:linear-gradient(to bottom,#000,transparent 85%)}
+        .dash-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.32;animation:nsFloat 10s ease-in-out infinite}
+        .dash-ambient .b1{width:420px;height:420px;background:#e33d92;top:-140px;left:8%}
+        .dash-ambient .b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.28}
+        .dash-ambient .b3{width:300px;height:300px;background:#8b5cf6;top:45%;left:52%;animation-delay:5s;opacity:.22}
+        @keyframes nsFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
+
+        body{min-height:100vh}
+        body > main{position:relative;z-index:1}
+
+        .sidebar{
+            background:
+                linear-gradient(165deg,rgba(255,110,180,.22) 0%,rgba(160,107,255,.18) 48%,rgba(76,201,255,.16) 100%),
+                var(--panel-solid)!important;
+            border-right:1px solid rgba(160,107,255,.3)!important;
+            box-shadow:10px 0 40px rgba(4,2,16,.4);
+        }
+        [data-theme="light"] .sidebar{
+            background:
+                linear-gradient(165deg,rgba(255,110,180,.12) 0%,rgba(160,107,255,.1) 48%,rgba(76,201,255,.12) 100%),
+                #ffffff!important;
+            border-right-color:rgba(160,107,255,.25)!important;
+            box-shadow:10px 0 40px rgba(70,40,140,.08);
+        }
+        .sidebar .menu a.active{background:rgba(160,107,255,.18)!important;color:#e9d5ff!important}
+        [data-theme="light"] .sidebar .menu a.active{color:#6d28d9!important}
+
+        .welcome-box{
+            position:relative;overflow:hidden;
+            background:radial-gradient(circle at 12% 10%,rgba(255,110,180,.14),transparent 45%),radial-gradient(circle at 88% 90%,rgba(76,201,255,.14),transparent 45%),var(--card)!important;
+            border:1px solid rgba(160,107,255,.32)!important;
+            border-radius:24px!important;padding:38px 34px!important;
+            box-shadow:0 24px 60px rgba(4,2,16,.4)!important;
+            backdrop-filter:blur(16px);
+        }
+        .welcome-box::before{
+            content:'ACADEMIC WORKSPACE';
+            display:inline-block;margin-bottom:14px;padding:6px 12px;
+            border:1px solid var(--line);border-radius:999px;
+            background:rgba(255,255,255,.04);color:var(--muted-strong);
+            font-size:.64rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+        }
+        .welcome-box h1{
+            font-size:clamp(1.9rem,4vw,2.8rem)!important;font-weight:800!important;
+            letter-spacing:-.045em;line-height:1.1;
+        }
+        .welcome-box p{color:var(--muted)!important;font-size:.94rem!important;line-height:1.7}
+
+        .semester-badge{
+            background:var(--gradient)!important;color:#160a24!important;
+            border:0!important;border-radius:999px!important;
+            padding:8px 16px!important;font-size:.78rem!important;font-weight:800!important;
+            box-shadow:0 10px 28px var(--glow);
+        }
+
+        .section-header h2{font-size:clamp(1.5rem,3vw,2.1rem)!important;font-weight:800!important;letter-spacing:-.035em}
+        .section-header p{font-size:.92rem!important}
+
+        .prof-grid{gap:18px!important}
+        .prof-card{
+            background:var(--card)!important;border:1px solid var(--line)!important;
+            border-radius:20px!important;padding:26px!important;
+            backdrop-filter:blur(14px);
+        }
+        .prof-card:hover{
+            border-color:rgba(160,107,255,.5)!important;transform:translateY(-4px)!important;
+            box-shadow:0 18px 44px rgba(160,107,255,.18)!important;
+        }
+        .prof-card h3{font-size:1.1rem!important;font-weight:800!important;letter-spacing:-.02em}
+        .badge{
+            background:rgba(160,107,255,.14)!important;color:#c4b5fd!important;
+            border:1px solid rgba(160,107,255,.35)!important;border-radius:999px!important;
+            font-weight:700!important;
+        }
+        [data-theme="light"] .badge{color:#6d28d9!important}
+        .menu a.active{border-color:rgba(160,107,255,.45)!important}
+
+        @media (max-width:768px){
+            .welcome-box{padding:28px 22px!important;border-radius:20px!important}
+        }
+        @media (prefers-reduced-motion:reduce){
+            .dash-ambient .blob{animation:none}
+        }
+    </style>
 </head>
 <body>
+
+<div class="dash-ambient" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
 
 <!-- Mobile Header with Hamburger -->
 <header class="mobile-header">
     <div style="display: flex; align-items: center; gap: 10px;">
 
-        <img src="../assets/icon-192.png" alt="NoteSphere" style="width: 30px; height: auto;">
+        <img src="../assets/icon-512-maskable.png?v=8" alt="NoteSphere" style="width: 30px; height: auto;">
         <h2 style="font-size: 1.2rem; color: var(--neon);">NoteSphere</h2>
     </div>
     <button class="sidebar-toggle-btn" onclick="toggleMobileSidebar()" aria-label="Toggle Sidebar">
@@ -487,7 +581,7 @@ try {
 <nav class="sidebar" id="sidebar">
     <div class="sidebar-top">
         <div class="sidebar-brand">
-            <img src="../assets/icon-192.png" alt="NoteSphere" style="width: 35px; height: auto;">
+            <img src="../assets/icon-512-maskable.png?v=8" alt="NoteSphere" style="width: 35px; height: auto;">
             <h2>NoteSphere</h2>
         </div>
 
@@ -559,7 +653,7 @@ try {
 
     <div class="section-header">
         <h2>Professors<?php if ($total_unread > 0): ?>
-            <span style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;color:#ff4d4d;font-size:0.75rem;vertical-align:middle;">🔔 <?php echo $total_unread; ?> unread</span>
+            <span style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;color:#ff4d4d;font-size:0.50rem;vertical-align:middle;">🔔 <?php echo $total_unread; ?> unread</span>
         <?php endif; ?></h2>
         <p>Tap a professor's name to view current announcements, assignments, modules, and updates.</p>
     </div>
@@ -738,6 +832,7 @@ if ('serviceWorker' in navigator) {
     });
 }
 </script>
+    <script src="../assets/dashboard-theme-body.js" defer></script>
 </body>
 </html>
 

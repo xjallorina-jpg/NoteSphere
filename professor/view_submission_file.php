@@ -28,6 +28,7 @@
 // - Prevents arbitrary file access
 // =========================================================
 
+session_name('NOTESPHERESESSID');
 session_start();
 
 require_once __DIR__ . '/../includes/db_config.php';
@@ -51,6 +52,7 @@ function sendErrorPage($title, $message, $backUrl = 'javascript:history.back()')
     <!DOCTYPE html>
     <html lang="en">
     <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
@@ -680,7 +682,13 @@ if (in_array($fileExtension, $officeExtensions, true)) {
 
         'C:\\Program Files\\LibreOffice\\program\\soffice.com',
 
-        'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.com'
+        'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.com',
+
+        '/usr/bin/soffice',
+
+        '/usr/lib/libreoffice/program/soffice',
+
+        '/opt/libreoffice/program/soffice'
     ];
 
     $soffice = null;
@@ -704,6 +712,7 @@ if (in_array($fileExtension, $officeExtensions, true)) {
         <!DOCTYPE html>
         <html lang="en">
         <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 
             <meta charset="UTF-8">
 
@@ -1119,6 +1128,7 @@ if (in_array($fileExtension, $officeExtensions, true)) {
         <html lang="en">
 
         <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 
             <meta charset="UTF-8">
 
@@ -1433,6 +1443,7 @@ if (in_array($fileExtension, $textExtensions, true)) {
     <html lang="en">
 
     <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 
         <meta charset="UTF-8">
 
@@ -1757,6 +1768,7 @@ $isProject =
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 
     <meta charset="UTF-8">
 

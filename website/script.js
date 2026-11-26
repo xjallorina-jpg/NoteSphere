@@ -45,7 +45,7 @@
         }
 
         if (themeColorMeta) {
-            themeColorMeta.setAttribute('content', isLight ? '#f4f7f2' : '#05070d');
+            themeColorMeta.setAttribute('content', isLight ? '#f7f5ff' : '#080713');
         }
 
         if (persist) {
@@ -57,7 +57,13 @@
         }
     }
 
-    applyTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
+    let savedTheme = 'dark';
+    try {
+        savedTheme = localStorage.getItem('notesphere-theme') === 'light' ? 'light' : 'dark';
+    } catch (error) {
+        // Storage may be blocked; the page still works with the default dark theme.
+    }
+    applyTheme(savedTheme);
 
     themeToggle?.addEventListener('click', () => {
         const currentTheme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
@@ -178,25 +184,6 @@
         }
     }
 
-    function showIosInstallHelp() {
-        setInstallStatus('In Safari, tap the Share button, scroll down, then choose Add to Home Screen.', true);
-
-        const iosCard = document.getElementById('iosInstallCard');
-        if (!iosCard) {
-            return;
-        }
-
-        iosCard.classList.add('is-highlighted');
-        iosCard.scrollIntoView({
-            behavior: prefersReducedMotion ? 'auto' : 'smooth',
-            block: 'center'
-        });
-
-        window.setTimeout(() => {
-            iosCard.classList.remove('is-highlighted');
-        }, 4500);
-    }
-
     function updateInstalledState() {
         if (!installButton) {
             return;
@@ -211,22 +198,12 @@
 
         if (isIOS) {
             setInstallButtonLabel('Add to Home Screen');
-            setInstallStatus('On iPhone or iPad, open this page in Safari, tap Share, then choose Add to Home Screen.');
+            setInstallStatus('Install NoteSphere from Safari when you are ready.');
         }
     }
 
     function fallbackInstallMessage() {
-        if (isIOS) {
-            setInstallStatus('In Safari, tap the Share button, scroll down, then choose Add to Home Screen.');
-            return;
-        }
-
-        if (/Android/i.test(window.navigator.userAgent || '')) {
-            setInstallStatus('In Chrome, open the browser menu, then choose Install app or Add to Home screen.');
-            return;
-        }
-
-        setInstallStatus('Use your browser menu or the install icon in the address bar, then choose Install NoteSphere.');
+        setInstallStatus(isIOS ? 'Installation opens in Safari.' : 'Installation is not available in this browser.');
     }
 
     updateInstalledState();
@@ -260,17 +237,8 @@
                 return;
             }
 
-            if (isIOS) {
-                showIosInstallHelp();
-                return;
-            }
-
             if (!deferredPrompt) {
                 fallbackInstallMessage();
-                document.getElementById('install-steps')?.scrollIntoView({
-                    behavior: prefersReducedMotion ? 'auto' : 'smooth',
-                    block: 'center'
-                });
                 return;
             }
 
@@ -303,10 +271,14 @@
        ---------------------------------------------------------------------- */
 
     if ('serviceWorker' in navigator && window.isSecureContext) {
+        // Resolve the app root from this script's URL (works at any base path).
+        const scriptSrc = document.currentScript?.src || new URL('script.js', document.baseURI).href;
+        const basePath = new URL('../', new URL(scriptSrc, document.baseURI)).pathname;
+
         window.addEventListener('load', async () => {
             try {
-                await navigator.serviceWorker.register('/NoteSphere/sw.js', {
-                    scope: '/NoteSphere/'
+                await navigator.serviceWorker.register(basePath + 'sw.js', {
+                    scope: basePath
                 });
             } catch (error) {
                 console.info('NoteSphere service worker was not registered:', error);
@@ -314,5 +286,4 @@
         });
     }
 })();
- 
- 
+

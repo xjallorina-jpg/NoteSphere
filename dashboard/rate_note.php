@@ -1,4 +1,5 @@
 <?php
+session_name('NOTESPHERESESSID');
 session_start();
 include('../includes/db_config.php');
 
@@ -32,6 +33,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Rate Note | NoteSphere</title>
@@ -67,6 +69,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             }
         }
 </style>
+    <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <script src="../assets/dashboard-theme-head.js"></script>
 </head>
 <body>
     <div class="rate-card">
@@ -91,5 +95,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         document.body.classList.add('light-mode');
     }
 </script>
+    <script src="../assets/dashboard-theme-body.js" defer></script>
 </body>
 </html>

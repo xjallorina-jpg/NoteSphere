@@ -6,6 +6,7 @@
  * file_path, file_type and created_at. No ns_conversation_messages tables are used.
  */
 declare(strict_types=1);
+session_name('NOTESPHERESESSID');
 session_start();
 require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/notification_counts.php';
@@ -667,6 +668,7 @@ $initial = static function(string $name): string {
 <!doctype html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0f172a">
@@ -713,6 +715,8 @@ html.ns-messenger-dark .messages-area.theme-sand{--chat-bg:#29251a;--bubble-out:
 .chat-panel { min-height: 0; overflow: hidden; }
 .messages-area { min-height: 0; }
 </style>
+    <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <script src="../assets/dashboard-theme-head.js"></script>
 </head>
 
 <div class="app">
@@ -1192,6 +1196,7 @@ html.ns-messenger-dark .messages-area.theme-sand{--chat-bg:#29251a;--bubble-out:
 })();
 </script>
 <script src="../assets/cloudinary_upload.js"></script>
+    <script src="../assets/dashboard-theme-body.js" defer></script>
 </body>
 </html>
 

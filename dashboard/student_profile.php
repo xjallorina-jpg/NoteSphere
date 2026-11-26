@@ -421,6 +421,7 @@ if (!empty($user['full_name'])) {
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 
     <meta charset="UTF-8">
 
@@ -1116,6 +1117,8 @@ if (!empty($user['full_name'])) {
         }
 </style>
 
+    <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <script src="../assets/dashboard-theme-head.js"></script>
 </head>
 
 
@@ -1285,5 +1288,6 @@ if (!empty($user['full_name'])) {
 
 </div>
 <script src="../assets/cloudinary_upload.js"></script>
+    <script src="../assets/dashboard-theme-body.js" defer></script>
 </body>
 </html>

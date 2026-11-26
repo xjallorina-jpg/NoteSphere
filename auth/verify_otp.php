@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_name('NOTESPHERESESSID');
     session_start();
 }
 
@@ -205,7 +206,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'BSE',
             'BECE',
             'BEE',
-            'BTLE'
+            'BTLE',
+            'BSEnt'
         ];
 
         $allowedYears = [
@@ -235,11 +237,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (
             $studentStatus === 'Regular' &&
-            !in_array(
-                $section,
-                ['A', 'B', 'C', 'D', 'E'],
-                true
-            )
+            $section !== '' &&
+            !in_array($section, ['A', 'B', 'C', 'D'], true) &&
+            strlen($section) > 50
         ) {
             $validData = false;
         }
@@ -544,6 +544,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <!DOCTYPE html>
                             <html lang="en">
                             <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
                                 <meta charset="UTF-8">
                                 <meta
                                     name="viewport"
@@ -683,6 +684,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <meta charset="UTF-8">
 
     <meta
@@ -903,6 +905,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     </style>
+    <link rel="stylesheet" href="../assets/auth-theme.css">
+    <script>try{if(localStorage.getItem("notesphere-theme")==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}</script>
 </head>
 
 <body>
@@ -1023,6 +1027,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         });
         <?php endif; ?>
     </script>
+    <script src="../assets/auth-theme.js" defer></script>
 </body>
 </html>
 

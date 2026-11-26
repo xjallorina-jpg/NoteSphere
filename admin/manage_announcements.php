@@ -5,6 +5,7 @@
 // NoteSphere - Professor Announcements Management
 // =========================================================
 
+session_name('NOTESPHERESESSID');
 session_start();
 
 require_once __DIR__ . '/../includes/db_config.php';
@@ -399,6 +400,7 @@ $professor_count = count($announcements);
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 

@@ -1,5 +1,6 @@
 <?php
 
+session_name('NOTESPHERESESSID');
 session_start();
 
 require_once __DIR__ . '/../includes/db_config.php';
@@ -1532,6 +1533,7 @@ if (isset($_GET['edit'])) {
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 
     <meta charset="UTF-8">
 
@@ -2747,7 +2749,7 @@ if (isset($_GET['edit'])) {
     >
 
         <img
-            src="../assets/icon-192.png"
+            src="../assets/icon-512-maskable.png?v=8"
             alt="Logo"
             style="
                 width:30px;
@@ -2822,7 +2824,7 @@ if (isset($_GET['edit'])) {
         <div class="sidebar-brand">
 
             <img
-                src="../assets/icon-192.png"
+                src="../assets/icon-512-maskable.png?v=8"
                 alt="Logo"
             >
 

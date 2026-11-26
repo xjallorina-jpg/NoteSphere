@@ -4,6 +4,7 @@
  * Schema-aware version: detects common legacy column names without changing
  * the existing database structure or removing the approve/delete workflow.
  */
+session_name('NOTESPHERESESSID');
 session_start();
 require_once __DIR__ . '/../includes/db_config.php';
 
@@ -325,6 +326,7 @@ try {
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Manage Notes | NoteSphere Admin</title>

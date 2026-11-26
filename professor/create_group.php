@@ -1,5 +1,7 @@
 <?php
+session_name('NOTESPHERESESSID');
 session_start();
+require_once __DIR__ . '/../includes/db_config.php';
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'professor') { header("Location: ../auth/login.php"); exit(); }
 require_once __DIR__ . '/../includes/db_config.php';
 $pdo = $conn;
@@ -24,7 +26,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 $students = $pdo->query("SELECT user_id, full_name FROM users WHERE role='student' ORDER BY full_name")->fetchAll(PDO::FETCH_ASSOC);
 ?>
-<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Create Group</title></head><body>
+<!DOCTYPE html><html><head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8"><meta charset="UTF-8"><title>Create Group</title></head><body>
 <h1>Create Group Chat</h1>
 <form method="POST">
   <input type="text" name="name" placeholder="Group name" required><br>

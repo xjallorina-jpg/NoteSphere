@@ -1,5 +1,7 @@
 <?php
+session_name('NOTESPHERESESSID');
 session_start();
+require_once __DIR__ . '/../includes/db_config.php';
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'student') {
     header("Location: ../auth/login.php"); exit();
 }
@@ -27,11 +29,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header("Location: submission_history.php?prof_id=0"); exit();
 }
 ?>
-<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Edit Submission</title></head><body>
+<!DOCTYPE html><html><head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8"><meta charset="UTF-8"><title>Edit Submission</title>    <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <script src="../assets/dashboard-theme-head.js"></script>
+</head><body>
 <form method="POST">
   <textarea name="submission_text"><?= htmlspecialchars($sub['submission_text'] ?? '') ?></textarea>
   <textarea name="student_note"><?= htmlspecialchars($sub['student_note'] ?? '') ?></textarea>
   <button type="submit">Save</button>
 </form>
+    <script src="../assets/dashboard-theme-body.js" defer></script>
 </body></html>
 

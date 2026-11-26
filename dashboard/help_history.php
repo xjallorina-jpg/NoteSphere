@@ -1,6 +1,7 @@
 
 <?php
 
+session_name('NOTESPHERESESSID');
 session_start();
 
 require_once '../includes/db_config.php';
@@ -173,6 +174,7 @@ $my_questions = $stmt->fetchAll(PDO::FETCH_ASSOC);
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 
     <meta charset="UTF-8">
 
@@ -800,6 +802,8 @@ $my_questions = $stmt->fetchAll(PDO::FETCH_ASSOC);
         }
 </style>
 
+    <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <script src="../assets/dashboard-theme-head.js"></script>
 </head>
 
 
@@ -1521,6 +1525,7 @@ $my_questions = $stmt->fetchAll(PDO::FETCH_ASSOC);
         }
 
     </script>
+    <script src="../assets/dashboard-theme-body.js" defer></script>
 </body>
 
 </html>

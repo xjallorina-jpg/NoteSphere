@@ -1,4 +1,5 @@
 <?php
+session_name('NOTESPHERESESSID');
 session_start();
 require_once '../includes/db_config.php';
 
@@ -45,6 +46,7 @@ $total_unread = $unread_notifications_count + $announcement_count;
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- ANTI-CACHE HEADERS: Para iwas ERR_FAILED at cache issues -->
@@ -224,6 +226,8 @@ $total_unread = $unread_notifications_count + $announcement_count;
             }
         }
 </style>
+    <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <script src="../assets/dashboard-theme-head.js"></script>
 </head>
 <body>
 
@@ -339,5 +343,6 @@ $total_unread = $unread_notifications_count + $announcement_count;
             }
         });
     </script>
+    <script src="../assets/dashboard-theme-body.js" defer></script>
 </body>
 </html>

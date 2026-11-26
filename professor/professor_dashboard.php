@@ -4,6 +4,7 @@
 // PROFESSOR DASHBOARD
 // =========================================================
 
+session_name('NOTESPHERESESSID');
 session_start();
 
 require_once __DIR__ . '/../includes/db_config.php';
@@ -394,6 +395,7 @@ try {
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 
     <meta charset="UTF-8">
 
@@ -1843,7 +1845,7 @@ try {
     <div class="mobile-brand">
 
         <img
-            src="../assets/icon-192.png"
+            src="../assets/icon-512-maskable.png?v=8"
             alt="Colegio de Montalban Logo"
         >
 
@@ -1914,7 +1916,7 @@ try {
         <div class="sidebar-brand">
 
             <img
-                src="../assets/icon-192.png"
+                src="../assets/icon-512-maskable.png?v=8"
                 alt="Colegio de Montalban Logo"
             >
 

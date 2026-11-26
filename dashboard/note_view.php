@@ -1,5 +1,7 @@
 <?php
+session_name('NOTESPHERESESSID');
 if (session_status() === PHP_SESSION_NONE) session_start();
+require_once __DIR__ . '/../includes/db_config.php';
 if (!isset($_SESSION['user_id'])) { header('Location: ../auth/login.php'); exit; }
 require_once __DIR__ . '/../includes/db_config.php';
 $pdo = $conn;
@@ -20,7 +22,8 @@ foreach ($attachments as $a) {
 ?>
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="UTF-8"><title><?=htmlspecialchars($note['title'])?></title>
+<head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8"><meta charset="UTF-8"><title><?=htmlspecialchars($note['title'])?></title>
 <style>
 body{font-family:sans-serif;padding:20px;background:#111;color:#fff;}
 .gallery{position:relative;max-width:600px;margin:20px auto;}
@@ -31,6 +34,8 @@ body{font-family:sans-serif;padding:20px;background:#111;color:#fff;}
 .thumbs img{width:60px;height:60px;object-fit:cover;border-radius:6px;cursor:pointer;border:2px solid transparent;}
 .thumbs img.active{border-color:#39FF14;}
 </style>
+    <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <script src="../assets/dashboard-theme-head.js"></script>
 </head>
 <body style="position:relative;">
 <a href="view_notes_institutes.php" style="position:fixed;top:20px;right:20px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.1);color:#fff;border-radius:12px;text-decoration:none;font-size:26px;z-index:1000;">&times;</a>
@@ -69,5 +74,6 @@ function prev(){ show((idx-1+imgs.length)%imgs.length); }
 <p>No attached photos.</p>
 <?php endif; ?>
 
+    <script src="../assets/dashboard-theme-body.js" defer></script>
 </body>
 </html>

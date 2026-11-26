@@ -529,6 +529,7 @@ try {
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 <meta charset="UTF-8">
 
 <meta
@@ -1069,6 +1070,8 @@ textarea {
             }
         }
 </style>
+    <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <script src="../assets/dashboard-theme-head.js"></script>
 </head>
 
 <body>
@@ -1570,6 +1573,7 @@ window.addEventListener('storage', function (event) {
     }
 });
 </script>
+    <script src="../assets/dashboard-theme-body.js" defer></script>
 </body>
 </html>
 

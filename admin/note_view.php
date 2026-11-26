@@ -1,5 +1,7 @@
 <?php
+session_name('NOTESPHERESESSID');
 if (session_status() === PHP_SESSION_NONE) session_start();
+require_once __DIR__ . '/../includes/db_config.php';
 if (!isset($_SESSION['user_id'])) { header('Location: ../auth/login.php'); exit; }
 require_once __DIR__ . '/../includes/db_config.php';
 $pdo = $conn;
@@ -20,7 +22,8 @@ foreach ($attachments as $a) {
 ?>
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="UTF-8"><title><?=htmlspecialchars($note['title'])?></title>
+<head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8"><meta charset="UTF-8"><title><?=htmlspecialchars($note['title'])?></title>
 <style>
 body{font-family:sans-serif;padding:20px;background:#111;color:#fff;}
 .gallery{position:relative;max-width:600px;margin:20px auto;}

@@ -309,6 +309,7 @@ if (isset($_GET['preview_attachment'])) {
         <!DOCTYPE html>
         <html lang="en">
         <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <title><?= $escapedPreviewName ?> | NoteSphere Preview</title>
@@ -997,6 +998,7 @@ $announcements = $stmt_ann->fetchAll();
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 
     <meta charset="UTF-8">
 
@@ -2075,6 +2077,8 @@ $announcements = $stmt_ann->fetchAll();
         }
 </style>
 
+    <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <script src="../assets/dashboard-theme-head.js"></script>
 </head>
 
 <body>
@@ -2954,6 +2958,7 @@ function closeAnnPreview(){var m=document.getElementById('annPreviewModal');docu
 
 </script>
 <script src="../assets/cloudinary_upload.js"></script>
+    <script src="../assets/dashboard-theme-body.js" defer></script>
 </body>
 
 </html>

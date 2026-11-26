@@ -1,4 +1,5 @@
 <?php
+session_name('NOTESPHERESESSID');
 session_start();
 require_once('../includes/db_config.php');
 /** @var PDO $conn */
@@ -47,6 +48,7 @@ $announcements = $my_announcements->fetchAll(PDO::FETCH_ASSOC);
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Post Announcement & LMS Tools | NoteSphere</title>
@@ -108,7 +110,7 @@ $announcements = $my_announcements->fetchAll(PDO::FETCH_ASSOC);
     <nav class="sidebar">
         <div class="sidebar-top">
             <div class="sidebar-brand">
-                <img src="../assets/cdmlogo.png" alt="CDM">
+                <img src="../assets/icon-512-maskable.png?v=8" alt="CDM">
                 <h2>NoteSphere</h2>
             </div>
             <div class="menu">

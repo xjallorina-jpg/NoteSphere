@@ -1,4 +1,5 @@
 <?php
+session_name('NOTESPHERESESSID');
 session_start();
 include('../includes/db_config.php'); 
 /** @var PDO $conn */
@@ -25,6 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_grade'])) {
         <!DOCTYPE html>
         <html lang='en'>
         <head>
+    <link rel='icon' type='image/png' href='../assets/icon-512-maskable.png?v=8'>
             <meta charset='UTF-8'>
             <title>Success | NoteSphere</title>
             <script src='https://cdn.jsdelivr.net/npm/sweetalert2@11'></script>
@@ -86,6 +88,7 @@ $total_sections = count($grouped_submissions);
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Faculty Submissions | NoteSphere</title>
@@ -298,7 +301,7 @@ $total_sections = count($grouped_submissions);
 <body>
     <nav class="sidebar">
         <div class="logo-area">
-            <img src="../assets/cdmlogo.png" alt="CDM">
+            <img src="../assets/icon-512-maskable.png?v=8" alt="CDM">
             <h2 style="color:var(--gold); font-size: 1.2rem;">NOTESPHERE</h2>
         </div>
         <a href="professor_dashboard.php" class="btn-main" style="background: #111; color: #fff; border: 1px solid #333;">DASHBOARD</a>

@@ -1,6 +1,7 @@
 
 <?php
 
+session_name('NOTESPHERESESSID');
 session_start();
 
 require_once '../includes/db_config.php';
@@ -76,6 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 echo '<!DOCTYPE html>
                 <html lang="en">
                 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
                     <meta charset="UTF-8">
                     <meta name="viewport" content="width=device-width, initial-scale=1.0">
                     <title>Password Updated | NoteSphere</title>
@@ -120,6 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="en">
 
 <head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 
     <meta charset="UTF-8">
 
@@ -134,7 +137,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="NoteSphere">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
-    <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="../assets/icon-512-maskable.png?v=8">
 
     <title>Reset Password | NoteSphere</title>
 
@@ -370,6 +373,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     </style>
 
+    <link rel="stylesheet" href="../assets/auth-theme.css">
+    <script>try{if(localStorage.getItem("notesphere-theme")==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}</script>
 </head>
 
 <body>
@@ -660,6 +665,7 @@ Swal.fire({
 </script>
 
 <?php endif; ?>
+    <script src="../assets/auth-theme.js" defer></script>
 </body>
 
 </html>
