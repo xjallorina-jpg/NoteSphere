@@ -245,6 +245,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <title>Create Account | NoteSphere</title>
 
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
 <style>
 :root {
     --primary:#233961;
@@ -274,9 +278,6 @@ body.dark {
 body {
     font-family:Arial,Helvetica,sans-serif;
     background:var(--bg);
-    background-image:url('../assets/Untitled design.png');
-    background-size:cover;
-    background-attachment:fixed;
     color:var(--text);
     min-height:100vh;
     transition:background .25s,color .25s;
@@ -621,22 +622,73 @@ select.form-input option { background:var(--card); color:var(--text); }
     .topbar { height:70px; padding:0 14px 0 65px; }
     .form-card-head { padding:18px 20px; }
 }
+
+/* =====================================================
+   WEBSITE-MATCHED ADMIN FORM UI (no sidebar)
+====================================================== */
+:root {
+    --primary:#a06bff;
+    --primary-light:#ff6eb4;
+    --pink:#ff6eb4; --violet:#a06bff; --blue:#4cc9ff;
+    --gradient:linear-gradient(105deg,#ff6eb4 0%,#a06bff 50%,#4cc9ff 100%);
+    --glow:rgba(160,107,255,.35);
+    --bg:#f7f5ff; --card:rgba(255,255,255,.74);
+    --text:#1b1533; --muted:#66617f;
+    --border:rgba(27,21,51,.11);
+    --shadow:0 20px 50px rgba(70,40,140,.12);
+}
+body.dark {
+    --bg:#080713; --card:rgba(255,255,255,.035);
+    --text:#f8f6ff; --muted:#a7a2c3;
+    --border:rgba(255,255,255,.10);
+    --shadow:0 24px 60px rgba(4,2,16,.45);
+}
+
+body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+
+/* Icon-only back button */
+.ns-back-btn {
+    position:fixed; top:18px; left:20px; z-index:2000;
+    width:40px; height:40px; padding:0;
+    display:grid; place-items:center;
+    border:1px solid var(--border); border-radius:50%;
+    background:var(--card); color:var(--text);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    font-family:inherit; cursor:pointer; transition:all .2s ease; box-shadow:var(--shadow);
+}
+.ns-back-btn svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.ns-back-btn:hover { border-color:var(--violet); background:rgba(160,107,255,.12); color:var(--violet); }
+
+.topbar { background:var(--card); border-bottom:1px solid var(--border); backdrop-filter:blur(18px); padding-left:78px; }
+.page-heading h1 { font-size:1.4rem; font-weight:800; letter-spacing:-.04em; }
+.form-card { background:var(--card); border:1px solid var(--border); border-radius:20px; box-shadow:var(--shadow); backdrop-filter:blur(14px); }
+.form-card-icon { background:linear-gradient(140deg,rgba(255,110,180,.16),rgba(76,201,255,.12)); color:var(--pink); }
+.form-card-head h2 { font-weight:800; letter-spacing:-.03em; }
+.section-heading h3 { color:var(--violet); }
+.form-input { border-color:var(--border); background:rgba(255,255,255,.05); color:var(--text); border-radius:10px; }
+.form-input:focus { border-color:var(--violet); box-shadow:0 0 0 3px rgba(160,107,255,.12); }
+.btn-save { border:0!important; background:var(--gradient)!important; color:#160a24!important; box-shadow:0 14px 38px var(--glow); }
+.btn-cancel { border:1px solid var(--border)!important; background:var(--card)!important; color:var(--text)!important; }
+
+@media(max-width:520px) {
+    .ns-back-btn { top:15px; left:15px; width:38px; height:38px; }
+    .topbar { padding-left:65px; }
+}
 </style>
+    <link rel="stylesheet" href="admin_dark_controls.css">
     <link rel="stylesheet" href="../assets/back-button.css">
     <script src="../assets/display-settings-head.js"></script>
 </head>
 
 <body>
 
-<button type="button" class="back-btn"
+<button type="button" class="ns-back-btn"
         onclick="goBack()"
         title="Back to Manage Users"
         aria-label="Back to Manage Users">
-    <svg viewBox="0 0 24 24" fill="none"
-         stroke="currentColor" stroke-width="2"
-         stroke-linecap="round" stroke-linejoin="round">
-        <path d="M18 6L6 18"></path>
-        <path d="M6 6l12 12"></path>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M19 12H5"></path>
+        <polyline points="12 19 5 12 12 5"></polyline>
     </svg>
 </button>
 

@@ -436,25 +436,38 @@ try {
 
         :root {
 
-            --neon: #39FF14;
+            /* Dashboard / website-matched palette */
+            --pink: #ff6eb4;
+            --violet: #a06bff;
+            --blue: #4cc9ff;
+            --gradient:
+                linear-gradient(
+                    105deg,
+                    #ff6eb4 0%,
+                    #a06bff 50%,
+                    #4cc9ff 100%
+                );
+            --glow: rgba(160, 107, 255, .35);
+
+            --neon: #a06bff;
 
             --neon-glow:
-                rgba(57, 255, 20, 0.12);
+                rgba(160, 107, 255, 0.16);
 
             --card-bg:
-                #0c0c0c;
+                #14112a;
 
             --bg:
-                #080808;
+                #080713;
 
             --text:
-                #f8fafc;
+                #f8f6ff;
 
             --sub-text:
-                #94a3b8;
+                #a7a2c3;
 
             --border:
-                #1f293d;
+                rgba(255, 255, 255, 0.10);
 
             --sidebar-width:
                 260px;
@@ -470,25 +483,25 @@ try {
         body.light-mode {
 
             --card-bg:
-                #f5efe6;
+                #ffffff;
 
             --bg:
-                #f0e6d8;
+                #f7f5ff;
 
             --text:
-                #3b2f2f;
+                #1b1533;
 
             --border:
-                #d9c9b4;
+                rgba(27, 21, 51, 0.11);
 
             --sub-text:
-                #6b5a4a;
+                #66617f;
 
             --neon:
-                #8b6f47;
+                #a06bff;
 
             --neon-glow:
-                rgba(139, 111, 71, 0.15);
+                rgba(160, 107, 255, 0.10);
         }
 
         /* =====================================================
@@ -549,14 +562,7 @@ try {
 
         body.light-mode::before {
 
-            background:
-                
-                url('../assets/Untitled design.png')
-                no-repeat
-                center
-                center;
-
-            background-size: cover;
+            content: none;
         }
 
         /* =====================================================
@@ -631,7 +637,7 @@ try {
             font-weight: 800;
 
             color:
-                #2ecc71;
+                #a06bff;
 
             font-size:
                 1.4rem;
@@ -715,7 +721,7 @@ try {
 
             border:
                 1px solid
-                rgba(57, 255, 20, 0.2);
+                rgba(160, 107, 255, 0.28);
         }
 
 
@@ -852,7 +858,7 @@ try {
                 1.15rem;
 
             color:
-                #2ecc71;
+                #a06bff;
         }
 
         .sidebar-toggle-btn {
@@ -980,16 +986,16 @@ try {
                     135deg,
                     var(--card-bg),
                     rgba(
-                        57,
+                        160,
+                        107,
                         255,
-                        20,
-                        0.03
+                        0.06
                     )
                 );
 
             border:
                 1px solid
-                #2ecc71;
+                #a06bff;
 
             border-radius:
                 20px;
@@ -1349,7 +1355,7 @@ try {
 
             border:
                 1px solid
-                #2ecc71;
+                #a06bff;
 
             border-radius:
                 12px;
@@ -1828,6 +1834,98 @@ try {
                 font-size:
                     0.78rem;
             }
+        }
+
+        /* =====================================================
+           DASHBOARD-MATCHED COMPONENTS
+        ====================================================== */
+
+        .sidebar {
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+        }
+
+        .sidebar-brand h2,
+        .mobile-brand h2 {
+            font-weight: 800;
+            letter-spacing: -.03em;
+            color: var(--neon);
+        }
+
+        .menu a:hover {
+            background: rgba(160, 107, 255, .10);
+            color: var(--violet);
+        }
+
+        .menu a.active {
+            background: linear-gradient(
+                105deg,
+                rgba(255, 110, 180, .18),
+                rgba(160, 107, 255, .28)
+            );
+            border-color: rgba(160, 107, 255, .35);
+            color: var(--text);
+        }
+
+        .welcome-box {
+            border-color: rgba(160, 107, 255, .35);
+            border-radius: 22px;
+            background:
+                radial-gradient(
+                    circle at 12% 10%,
+                    rgba(255, 110, 180, .15),
+                    transparent 45%
+                ),
+                radial-gradient(
+                    circle at 88% 90%,
+                    rgba(76, 201, 255, .15),
+                    transparent 45%
+                ),
+                var(--card-bg);
+            box-shadow: 0 20px 50px rgba(70, 40, 140, .12);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+        }
+
+        .welcome-box h1 {
+            font-weight: 800;
+            letter-spacing: -.04em;
+        }
+
+        .semester-badge,
+        .live-badge {
+            border: 1px solid rgba(160, 107, 255, .35);
+        }
+
+        .icon-action-btn {
+            background: var(--gradient);
+            border-color: transparent;
+            color: #160a24;
+            box-shadow: 0 10px 28px var(--glow);
+        }
+
+        .icon-action-btn:hover {
+            background: var(--gradient);
+            color: #160a24;
+            box-shadow: 0 14px 34px var(--glow);
+        }
+
+        .consultation-card,
+        .msg-item {
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(70, 40, 140, .10);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+        }
+
+        .msg-item:hover {
+            background: rgba(160, 107, 255, .08);
+            border-color: rgba(160, 107, 255, .45);
+        }
+
+        ::selection {
+            background: rgba(160, 107, 255, .38);
+            color: #ffffff;
         }
 
     </style>
@@ -2581,5 +2679,7 @@ if ('serviceWorker' in navigator) {
     });
 }
 </script>
+
+<?php include __DIR__ . '/professor_guide.php'; ?>
 </body>
 </html>

@@ -19,4 +19,5 @@ $groups = $groups->fetchAll(PDO::FETCH_ASSOC);
 <?php foreach ($groups as $g): ?>
   <div><a href="../dashboard/group_chat_view.php?group_id=<?= (int)$g['id'] ?>"><?= htmlspecialchars($g['name']) ?></a></div>
 <?php endforeach; ?>
+<?php include __DIR__ . '/professor_guide.php'; ?>
 </body></html>

@@ -46,6 +46,8 @@ try {
 
     $settings_stmt = $conn->prepare("
         SELECT
+            current_academic_year,
+            current_semester,
             current_sy,
             current_sem,
             allow_student_update
@@ -59,13 +61,44 @@ try {
 
     if ($settings) {
 
-        $current_academic_year = !empty($settings['current_sy'])
-            ? $settings['current_sy']
+        $yearNew = trim((string) ($settings['current_academic_year'] ?? ''));
+        $semNew = trim((string) ($settings['current_semester'] ?? ''));
+        $yearLegacy = trim((string) ($settings['current_sy'] ?? ''));
+        $semLegacy = trim((string) ($settings['current_sem'] ?? ''));
+
+        // Academic Settings is the source of truth; legacy columns are a fallback.
+        $resolvedYear = $yearNew !== ''
+            ? $yearNew
+            : ($yearLegacy !== '' ? $yearLegacy : '');
+
+        $resolvedSem = $semNew !== ''
+            ? $semNew
+            : ($semLegacy !== '' ? $semLegacy : '');
+
+        $current_academic_year = $resolvedYear !== ''
+            ? $resolvedYear
             : 'Not Set';
 
-        $current_semester = !empty($settings['current_sem'])
-            ? $settings['current_sem']
+        $current_semester = $resolvedSem !== ''
+            ? $resolvedSem
             : 'Not Set';
+
+        // Keep both column pairs in sync so every page reads the same period.
+        $syncStmt = $conn->prepare("
+            UPDATE system_settings
+            SET
+                current_academic_year = ?,
+                current_semester = ?,
+                current_sy = ?,
+                current_sem = ?
+            WHERE id = 1
+        ");
+        $syncStmt->execute([
+            $resolvedYear,
+            $resolvedSem,
+            $resolvedYear,
+            $resolvedSem
+        ]);
 
         $allow_student_update = (int) (
             $settings['allow_student_update'] ?? 0
@@ -168,6 +201,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $insert_stmt = $conn->prepare("
                 INSERT INTO system_settings
                 (
+                    current_academic_year,
+                    current_semester,
                     current_sy,
                     current_sem,
                     allow_student_update
@@ -176,13 +211,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 (
                     ?,
                     ?,
+                    ?,
+                    ?,
                     ?
                 )
             ");
 
             $insert_stmt->execute([
-                '',
-                '',
+                '2026-2027',
+                '1st Semester',
+                '2026-2027',
+                '1st Semester',
                 $new_status
             ]);
         }
@@ -1557,6 +1596,7 @@ unset($_SESSION['error_message']);
 
     </style>
 
+    <link rel="stylesheet" href="admin_dark_controls.css">
     <link rel="stylesheet" href="../assets/back-button.css">
     <script src="../assets/display-settings-head.js"></script>
 </head>

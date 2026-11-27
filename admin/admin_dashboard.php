@@ -8,6 +8,7 @@ session_name('NOTESPHERESESSID');
 session_start();
 
 require_once __DIR__ . '/../includes/db_config.php';
+require_once __DIR__ . '/../includes/admin_approval_notifications.php';
 
 /** @var PDO $conn */
 
@@ -103,6 +104,24 @@ if (isset($_GET['security_status_json']) && $_GET['security_status_json'] === '1
         $lockRow = $lockStmt->fetch(PDO::FETCH_ASSOC) ?: ['login_locked' => 0, 'lock_reason' => null];
         echo json_encode(['ok' => true, 'login_locked' => (bool)$lockRow['login_locked'], 'lock_reason' => $lockRow['lock_reason']]);
     } catch (PDOException $e) {
+        http_response_code(500);
+        echo json_encode(['ok' => false]);
+    }
+    exit();
+}
+
+// Lightweight polling endpoint for pending-approval notifications.
+if (isset($_GET['approval_counts_json']) && $_GET['approval_counts_json'] === '1') {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+
+    try {
+        echo json_encode([
+            'ok' => true,
+            'counts' => ns_admin_approval_counts($conn)
+        ]);
+    } catch (Throwable $e) {
+        error_log('NoteSphere approval counts polling error: ' . $e->getMessage());
         http_response_code(500);
         echo json_encode(['ok' => false]);
     }
@@ -274,6 +293,8 @@ try {
 // =========================================================
 // INITIAL VALUES
 // =========================================================
+
+$approval_counts = ns_admin_approval_counts($conn);
 
 $total_users = 0;
 $total_announcements = 0;
@@ -1307,6 +1328,10 @@ if ($clean_admin_name !== '') {
         NoteSphere - Admin Dashboard
     </title>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
     <script>
         (function () {
 
@@ -1382,9 +1407,6 @@ if ($clean_admin_name !== '') {
                 sans-serif;
 
             background: var(--background);
-            background-image: url('../assets/Untitled design.png');
-            background-size: cover;
-            background-attachment: fixed;
             color: var(--text);
 
             min-height: 100vh;
@@ -1670,6 +1692,164 @@ if ($clean_admin_name !== '') {
 
             background:
                 rgba(61, 139, 255, 0.08);
+        }
+
+        /* =====================================================
+           APPROVAL NOTIFICATION BELL
+        ====================================================== */
+
+        .approval-wrap {
+            position: relative;
+        }
+
+        .approval-bell {
+            position: relative;
+            width: 38px;
+            height: 38px;
+            border: 1px solid var(--border);
+            background: var(--card);
+            color: var(--text);
+            border-radius: 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: 0.2s ease;
+        }
+
+        .approval-bell:hover {
+            background: rgba(160, 107, 255, 0.10);
+            border-color: rgba(160, 107, 255, 0.45);
+            color: var(--violet, #a06bff);
+        }
+
+        .approval-bell svg {
+            width: 19px;
+            height: 19px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .approval-badge {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 4px;
+            border-radius: 999px;
+            background: linear-gradient(105deg, #ff6eb4, #a06bff);
+            color: #160a24;
+            font-size: 10px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(160, 107, 255, 0.4);
+        }
+
+        .approval-badge[hidden],
+        .approval-panel[hidden] {
+            display: none !important;
+        }
+
+        .approval-panel {
+            position: absolute;
+            top: 48px;
+            right: 0;
+            width: 300px;
+            max-width: calc(100vw - 32px);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            background: var(--card);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            overflow: hidden;
+            z-index: 200;
+        }
+
+        .approval-panel-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text);
+            font-size: 13px;
+        }
+
+        .approval-panel-head span {
+            min-width: 22px;
+            height: 22px;
+            padding: 0 6px;
+            border-radius: 999px;
+            background: rgba(160, 107, 255, 0.14);
+            color: #a06bff;
+            font-size: 11px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .approval-item {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            text-decoration: none;
+            color: var(--text);
+            transition: background 0.2s ease;
+        }
+
+        .approval-item:hover {
+            background: rgba(160, 107, 255, 0.08);
+        }
+
+        .approval-item-icon {
+            width: 34px;
+            height: 34px;
+            flex: 0 0 34px;
+            border-radius: 10px;
+            background: rgba(160, 107, 255, 0.10);
+            display: grid;
+            place-items: center;
+            font-size: 16px;
+        }
+
+        .approval-item-copy {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .approval-item-copy strong {
+            display: block;
+            font-size: 12px;
+        }
+
+        .approval-item-copy small {
+            display: block;
+            margin-top: 2px;
+            color: var(--muted);
+            font-size: 10px;
+        }
+
+        .approval-item-count {
+            font-size: 13px;
+            font-weight: 800;
+            color: #a06bff;
+        }
+
+        .approval-panel-foot {
+            padding: 11px 16px;
+            color: var(--muted);
+            font-size: 10px;
         }
 
         .admin-profile {
@@ -2518,6 +2698,161 @@ if ($clean_admin_name !== '') {
 
     </style>
 
+    <style>
+        /* =====================================================
+           WEBSITE-MATCHED ADMIN THEME
+           Same palette/components as the public site, while the
+           original dashboard markup and behaviour stay untouched.
+        ====================================================== */
+        :root {
+            --primary: #a06bff;
+            --primary-light: #ff6eb4;
+            --pink: #ff6eb4;
+            --violet: #a06bff;
+            --blue: #4cc9ff;
+            --gradient: linear-gradient(105deg, #ff6eb4 0%, #a06bff 50%, #4cc9ff 100%);
+            --glow: rgba(160, 107, 255, .35);
+
+            --background: #f7f5ff;
+            --card: rgba(255, 255, 255, .74);
+            --text: #1b1533;
+            --muted: #66617f;
+            --border: rgba(27, 21, 51, .11);
+            --sidebar: #ffffff;
+            --shadow: 0 20px 50px rgba(70, 40, 140, .12);
+        }
+
+        html.dark-mode {
+            --background: #080713;
+            --card: rgba(255, 255, 255, .035);
+            --text: #f8f6ff;
+            --muted: #a7a2c3;
+            --border: rgba(255, 255, 255, .10);
+            --sidebar: rgba(20, 17, 42, .88);
+            --shadow: 0 24px 60px rgba(4, 2, 16, .45);
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .sidebar {
+            background: var(--sidebar);
+            border-right: 1px solid var(--border);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+        }
+
+        .logo-section { border-bottom-color: var(--border); }
+
+        .sidebar-link:hover {
+            background: rgba(160, 107, 255, .1);
+            color: var(--violet);
+        }
+
+        .sidebar-link.active {
+            background: linear-gradient(105deg, rgba(255, 110, 180, .18), rgba(160, 107, 255, .28));
+            color: var(--text);
+        }
+
+        .topbar {
+            background: var(--card);
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+        }
+
+        .page-title h1 {
+            font-size: 1.5rem;
+            font-weight: 800;
+            letter-spacing: -.04em;
+        }
+
+        .theme-button {
+            border-radius: 11px;
+            border-color: var(--border);
+            color: var(--violet);
+        }
+        .theme-button:hover { background: rgba(160, 107, 255, .12); }
+
+        .stat-card,
+        .dashboard-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 22px;
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+        }
+
+        .stat-icon {
+            border-radius: 13px;
+            background: linear-gradient(140deg, rgba(255, 110, 180, .16), rgba(76, 201, 255, .12));
+            color: var(--pink);
+        }
+
+        .stat-icon svg {
+            width: 18px;
+            height: 18px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .stat-number { font-weight: 800; letter-spacing: -.04em; }
+        .card-header h2 { font-weight: 800; letter-spacing: -.03em; }
+
+        /* Satisfaction analytics */
+        .sat-card .card-body { padding-top: 22px; }
+        .sat-wrap { display: grid; grid-template-columns: 168px 1fr; gap: 22px; align-items: center; }
+        .sat-donut {
+            position: relative; width: 150px; height: 150px; margin: 0 auto;
+            border-radius: 50%; display: grid; place-items: center;
+            background: conic-gradient(var(--pink) 0 var(--sat-pct), rgba(160, 107, 255, .14) var(--sat-pct) 100%);
+            box-shadow: 0 12px 34px var(--glow);
+        }
+        .sat-donut::after {
+            content: ''; position: absolute; inset: 13px; border-radius: 50%;
+            background: var(--card); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+        }
+        .sat-donut-inner { position: relative; z-index: 1; text-align: center; }
+        .sat-donut-inner strong { display: block; font-size: 2rem; font-weight: 800; letter-spacing: -.05em; line-height: 1; }
+        .sat-donut-inner span { display: block; margin-top: 5px; color: var(--muted); font-size: .66rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+        .sat-summary h3 { margin: 0 0 6px; font-size: 1.15rem; font-weight: 800; letter-spacing: -.03em; }
+        .sat-summary p { margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.65; }
+        .sat-pill {
+            display: inline-flex; align-items: center; margin-top: 11px;
+            padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px;
+            background: var(--panel); font-size: .66rem; font-weight: 800;
+            letter-spacing: .09em; text-transform: uppercase;
+        }
+        .sat-stars { display: flex; gap: 5px; margin-top: 10px; }
+        .sat-stars svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+        .sat-stars .is-filled svg { fill: #fbbf24; stroke: #fbbf24; }
+        .sat-bars { display: grid; gap: 8px; margin-top: 20px; }
+        .sat-bar-row { display: grid; grid-template-columns: 20px 1fr 26px; gap: 10px; align-items: center; color: var(--muted); font-size: .72rem; font-weight: 700; }
+        .sat-track { height: 7px; border-radius: 999px; background: rgba(160, 107, 255, .13); overflow: hidden; }
+        .sat-fill { display: block; height: 100%; border-radius: 999px; background: var(--gradient); }
+        .sat-bar-row b { text-align: right; color: var(--text); font-weight: 800; }
+        .sat-comments { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+        .sat-comment { padding: 9px 0; border-bottom: 1px solid var(--border); color: var(--text); font-size: .8rem; line-height: 1.6; }
+        .sat-comment:last-child { border-bottom: 0; }
+        .sat-comment small { color: var(--muted); font-size: .68rem; }
+        .sat-role {
+            display: inline-block; margin-right: 8px; padding: 3px 8px;
+            border: 1px solid rgba(160, 107, 255, .35); border-radius: 999px;
+            background: rgba(160, 107, 255, .12); color: var(--violet);
+            font-size: .6rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+        }
+        @media (max-width: 640px) {
+            .sat-wrap { grid-template-columns: 1fr; }
+        }
+    </style>
+
+    <link rel="stylesheet" href="admin_dark_controls.css">
     <link rel="stylesheet" href="../assets/back-button.css">
     <script src="../assets/display-settings-head.js"></script>
 </head>
@@ -2808,6 +3143,82 @@ if ($clean_admin_name !== '') {
 
             <div class="topbar-right">
 
+                <div class="approval-wrap">
+
+                    <button
+                        type="button"
+                        class="approval-bell"
+                        id="approvalBell"
+                        aria-label="Approval notifications"
+                        aria-expanded="false"
+                        title="Pending approvals"
+                    >
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path>
+                            <path d="M10 21h4"></path>
+                        </svg>
+
+                        <span
+                            class="approval-badge"
+                            id="approvalBadge"
+                            <?php echo $approval_counts['total'] > 0 ? '' : 'hidden'; ?>
+                        >
+                            <?php echo (int) $approval_counts['total']; ?>
+                        </span>
+
+                    </button>
+
+                    <div
+                        class="approval-panel"
+                        id="approvalPanel"
+                        hidden
+                    >
+                        <div class="approval-panel-head">
+                            <strong>Pending approvals</strong>
+                            <span id="approvalPanelTotal">
+                                <?php echo (int) $approval_counts['total']; ?>
+                            </span>
+                        </div>
+
+                        <a
+                            href="manage_notes.php?filter=pending"
+                            class="approval-item"
+                        >
+                            <span class="approval-item-icon">📝</span>
+                            <span class="approval-item-copy">
+                                <strong>Shared notes</strong>
+                                <small>Waiting for your approval</small>
+                            </span>
+                            <span class="approval-item-count" id="approvalNotesCount">
+                                <?php echo (int) $approval_counts['notes']; ?>
+                            </span>
+                        </a>
+
+                        <a
+                            href="manage_helpboard.php?status=pending"
+                            class="approval-item"
+                        >
+                            <span class="approval-item-icon">💬</span>
+                            <span class="approval-item-copy">
+                                <strong>Helpboard posts</strong>
+                                <small>New student questions</small>
+                            </span>
+                            <span class="approval-item-count" id="approvalHelpCount">
+                                <?php echo (int) $approval_counts['help']; ?>
+                            </span>
+                        </a>
+
+                        <div class="approval-panel-foot">
+                            <span id="approvalReviewCount">
+                                <?php echo (int) $approval_counts['review']; ?>
+                            </span>
+                            flagged content notice(s)
+                        </div>
+
+                    </div>
+
+                </div>
+
                 <button
                     type="button"
                     class="theme-button"
@@ -2844,7 +3255,12 @@ if ($clean_admin_name !== '') {
                         </div>
 
                         <div class="stat-icon">
-                            👥
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                                <circle cx="9" cy="7" r="4"></circle>
+                                <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                            </svg>
                         </div>
 
                     </div>
@@ -2859,17 +3275,7 @@ if ($clean_admin_name !== '') {
 
                     </div>
 
-                    <div class="stat-limit">
 
-                        Maximum:
-                        <?php
-                        echo number_format(
-                            $max_users
-                        );
-                        ?>
-                        users
-
-                    </div>
 
                 </div>
 
@@ -2884,7 +3290,11 @@ if ($clean_admin_name !== '') {
                         </div>
 
                         <div class="stat-icon">
-                            📢
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M3 11v2a1 1 0 0 0 1 1h3l9 5V5L7 10H4a1 1 0 0 0-1 1z"></path>
+                                <path d="M18 8a5 5 0 0 1 0 8"></path>
+                                <path d="M6 14v5a1 1 0 0 0 1 1h2"></path>
+                            </svg>
                         </div>
 
                     </div>
@@ -2916,7 +3326,11 @@ if ($clean_admin_name !== '') {
                         </div>
 
                         <div class="stat-icon">
-                            ✓
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                <polyline points="14 2 14 8 20 8"></polyline>
+                                <path d="m9 15 2 2 4-4"></path>
+                            </svg>
                         </div>
 
                     </div>
@@ -2948,7 +3362,10 @@ if ($clean_admin_name !== '') {
                         </div>
 
                         <div class="stat-icon">
-                            ⏳
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9"></circle>
+                                <polyline points="12 7 12 12 15 14"></polyline>
+                            </svg>
                         </div>
 
                     </div>
@@ -3054,333 +3471,109 @@ if ($clean_admin_name !== '') {
                 </div>
 
                 <!-- USER SATISFACTION RESULTS CARD -->
-                <div class="dashboard-card">
-                    <div class="card-header"><h2>User Satisfaction Level</h2></div>
+                <div class="dashboard-card sat-card">
+                    <div class="card-header">
+                        <h2>User Satisfaction Level</h2>
+                    </div>
                     <div class="card-body">
                         <?php
-                        $satTotal=0; $satMean=0.0;
-                        try{
-                            $rs=$conn->query("SELECT COUNT(*) AS c, AVG(rating) AS m FROM user_satisfaction_ratings");
-                            $r=$rs->fetch(PDO::FETCH_ASSOC);
-                            $satTotal=(int)($r['c']??0);
-                            $satMean=(float)($r['m']??0);
-                        }catch(Throwable $e){}
-                        $level = 'No ratings yet'; $levelColor = '#94a3b8';
-                        if ($satTotal > 0) {
-                            if ($satMean >= 4.5) { $level='Excellent'; $levelColor='#22c55e'; }
-                            elseif ($satMean >= 3.5) { $level='Good'; $levelColor='#3b82f6'; }
-                            elseif ($satMean >= 2.5) { $level='Fair'; $levelColor='#f59e0b'; }
-                            else { $level='Poor'; $levelColor='#ef4444'; }
-                        }
+                        $satTotal = 0; $satMean = 0.0;
+                        $satCounts = [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0];
+
+                        try {
+                            $rs = $conn->query("SELECT COUNT(*) AS c, AVG(rating) AS m FROM user_satisfaction_ratings");
+                            $r = $rs->fetch(PDO::FETCH_ASSOC);
+                            $satTotal = (int)($r['c'] ?? 0);
+                            $satMean = (float)($r['m'] ?? 0);
+
+                            $rc = $conn->query("SELECT rating, COUNT(*) AS c FROM user_satisfaction_ratings GROUP BY rating");
+                            foreach ($rc->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                                $ratingKey = (int)($row['rating'] ?? 0);
+                                if (isset($satCounts[$ratingKey])) {
+                                    $satCounts[$ratingKey] = (int)($row['c'] ?? 0);
+                                }
+                            }
+                        } catch (Throwable $e) {}
+
+                        $satMax = max(1, max($satCounts));
+                        $satPct = $satTotal > 0 ? min(100, max(0, ($satMean / 5) * 100)) : 0;
+
+                        if ($satMean >= 4.5)      { $level = 'Excellent'; $levelColor = '#22c55e'; }
+                        elseif ($satMean >= 3.5)  { $level = 'Good';      $levelColor = '#4cc9ff'; }
+                        elseif ($satMean >= 2.5)  { $level = 'Fair';      $levelColor = '#f59e0b'; }
+                        elseif ($satMean >= 1)    { $level = 'Poor';      $levelColor = '#ef4444'; }
+                        else                      { $level = 'No ratings yet'; $levelColor = '#94a3b8'; }
+
+                        $starSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.1 8.4 22 9.3 17 14.2 18.2 21 12 17.8 5.8 21 7 14.2 2 9.3 8.9 8.4"></polygon></svg>';
                         ?>
-                        <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
-                            <div style="font-size:2.2rem;font-weight:800;color:<?= $levelColor ?>;"><?= $satTotal?number_format($satMean,2):'—' ?></div>
-                            <div style="text-align:left;">
-                                <div style="font-size:1rem;font-weight:700;color:<?= $levelColor ?>;"><?= $level ?></div>
-                                <div style="color:var(--muted);font-size:.85rem;"><?= $satTotal?$satTotal.' respondent(s)':'No ratings yet' ?></div>
+
+                        <div class="sat-wrap">
+                            <div class="sat-donut" style="--sat-pct:<?= e(number_format($satPct, 2, '.', '')) ?>%;">
+                                <div class="sat-donut-inner">
+                                    <strong style="color:<?= e($levelColor) ?>;">
+                                        <?= $satTotal > 0 ? e(number_format($satMean, 2)) : '—' ?>
+                                    </strong>
+                                    <span>out of 5</span>
+                                </div>
+                            </div>
+
+                            <div class="sat-summary">
+                                <h3><?= e($level) ?></h3>
+                                <p>
+                                    <?php if ($satTotal > 0): ?>
+                                        <?= e(number_format($satTotal)) ?> respondent<?= $satTotal === 1 ? '' : 's' ?> rated their NoteSphere experience at logout.
+                                    <?php else: ?>
+                                        Ratings are submitted when users log out. The chart will appear here once the first rating arrives.
+                                    <?php endif; ?>
+                                </p>
+
+                                <span class="sat-pill" style="color:<?= e($levelColor) ?>;">
+                                    <?= e($level) ?>
+                                </span>
+
+                                <?php if ($satTotal > 0): ?>
+                                    <div class="sat-stars" style="color:<?= e($levelColor) ?>;">
+                                        <?php for ($i = 1; $i <= 5; $i++): ?>
+                                            <span class="<?= $i <= round($satMean) ? 'is-filled' : '' ?>">
+                                                <?= $starSvg ?>
+                                            </span>
+                                        <?php endfor; ?>
+                                    </div>
+                                <?php endif; ?>
                             </div>
                         </div>
-                        <?php if ($satTotal > 0): ?>
-                        <div style="display:flex;gap:4px;justify-content:center;margin-bottom:10px;">
-                            <?php for ($i=1;$i<=5;$i++): ?>
-                                <span style="font-size:1.4rem;color:<?= $i <= round($satMean) ? '#fbbf24' : '#334155' ?>;">★</span>
+
+                        <div class="sat-bars">
+                            <?php for ($i = 5; $i >= 1; $i--): ?>
+                                <?php $barPct = $satTotal > 0 ? ($satCounts[$i] / $satMax) * 100 : 0; ?>
+                                <div class="sat-bar-row">
+                                    <span><?= $i ?>★</span>
+                                    <span class="sat-track">
+                                        <span class="sat-fill" style="width:<?= e(number_format($barPct, 2, '.', '')) ?>%;"></span>
+                                    </span>
+                                    <b><?= e(number_format($satCounts[$i])) ?></b>
+                                </div>
                             <?php endfor; ?>
                         </div>
-                        <?php endif; ?>
-                        <div style="color:var(--muted);margin-top:6px;"><?= $satTotal?$satTotal.' respondent(s) (ratings at logout)':'No ratings yet' ?></div>
-                        <!-- removed link -->
+
                         <?php
-                        try{
-                            $cs=$conn->query("SELECT comments,user_role,submitted_at FROM user_satisfaction_ratings WHERE comments IS NOT NULL AND TRIM(comments)<>'' ORDER BY submitted_at DESC LIMIT 10");
-                            $coms=$cs->fetchAll(PDO::FETCH_ASSOC);
-                            if($coms){
-                                echo '<div style="margin-top:12px;max-height:200px;overflow:auto;">';
-                                foreach($coms as $c){
-                                    echo '<div style="border-bottom:1px solid var(--border,#eee);padding:8px 0;font-size:.9rem;">';
-                                    echo '<strong>'.htmlspecialchars($c['user_role']).'</strong>: '.htmlspecialchars($c['comments']);
-                                    echo '<br><small style="color:var(--muted);">'.htmlspecialchars($c['submitted_at']).'</small>';
+                        try {
+                            $cs = $conn->query("SELECT comments, user_role, submitted_at FROM user_satisfaction_ratings WHERE comments IS NOT NULL AND TRIM(comments) <> '' ORDER BY submitted_at DESC LIMIT 8");
+                            $coms = $cs->fetchAll(PDO::FETCH_ASSOC);
+                            if ($coms) {
+                                echo '<div class="sat-comments">';
+                                foreach ($coms as $c) {
+                                    echo '<div class="sat-comment">';
+                                    echo '<span class="sat-role">' . e($c['user_role']) . '</span>';
+                                    echo e($c['comments']);
+                                    echo '<br><small>' . e($c['submitted_at']) . '</small>';
                                     echo '</div>';
                                 }
                                 echo '</div>';
                             }
-                        }catch(Throwable $e){}
+                        } catch (Throwable $e) {}
                         ?>
                     </div>
-                </div>
-
-                <!-- STORAGE -->
-
-                <div class="dashboard-card">
-
-                    <div class="card-header">
-
-                        <div>
-
-                            <h2>
-                                System Storage
-                            </h2>
-
-                            <p>
-                                Overall storage usage
-                            </p>
-
-                        </div>
-
-                        <button
-                            type="button"
-                            class="primary-button"
-                            id="openStorageModal"
-                        >
-                            Manage Storage
-                        </button>
-
-                    </div>
-
-                    <div class="card-body">
-
-                        <div class="storage-main">
-
-                            <div>
-
-                                <div class="storage-used">
-
-                                    <?php
-                                    echo e(
-                                        $used_storage_display
-                                    );
-                                    ?>
-
-                                </div>
-
-                                <div class="storage-total">
-
-                                    of
-                                    <?php
-                                    echo number_format(
-                                        $total_storage_tb,
-                                        2
-                                    );
-                                    ?>
-                                    TB used
-
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                        <div class="storage-info">
-
-                            <span>
-
-                                Used:
-                                <?php
-                                echo e(
-                                    $used_storage_display
-                                );
-                                ?>
-
-                            </span>
-
-                            <span class="storage-status">
-
-                                <?php
-                                echo e(
-                                    $storage_status
-                                );
-                                ?>
-
-                            </span>
-
-
-                        </div>
-
-                        <div class="storage-details">
-
-                            <div class="storage-detail">
-
-                                <div class="storage-detail-label">
-                                    System Storage
-                                </div>
-
-                                <div class="storage-detail-value">
-
-                                    <?php
-                                    echo number_format(
-                                        $total_storage_tb,
-                                        2
-                                    );
-                                    ?>
-                                    TB
-
-                                </div>
-
-                            </div>
-
-                            <div class="storage-detail">
-
-                                <div class="storage-detail-label">
-                                    Student Quota
-                                </div>
-
-                                <div class="storage-detail-value">
-
-                                    <?php
-                                    echo number_format(
-                                        $student_storage_gb,
-                                        2
-                                    );
-                                    ?>
-                                    GB
-
-                                </div>
-
-                            </div>
-
-                            <div class="storage-detail">
-
-                                <div class="storage-detail-label">
-                                    Professor Quota
-                                </div>
-
-                                <div class="storage-detail-value">
-
-                                    <?php
-                                    echo number_format(
-                                        $professor_storage_gb,
-                                        2
-                                    );
-                                    ?>
-                                    GB
-
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <!-- SYSTEM INFORMATION -->
-
-                <div class="dashboard-card">
-
-                    <div class="card-header">
-
-                        <div>
-
-                            <h2>
-                                System Information
-                            </h2>
-
-                            <p>
-                                Current NoteSphere settings
-                            </p>
-
-                        </div>
-
-                    </div>
-
-                    <div class="card-body">
-
-                        <div class="info-row">
-
-                            <span class="info-label">
-                                Administrator
-                            </span>
-
-                            <span class="info-value">
-                                <?php
-                                echo e(
-                                    $admin_name
-                                );
-                                ?>
-                            </span>
-
-                        </div>
-
-                        <div class="info-row">
-
-                            <span class="info-label">
-                                Maximum Users
-                            </span>
-
-                            <span class="info-value">
-
-                                <?php
-                                echo number_format(
-                                    $max_users
-                                );
-                                ?>
-
-                            </span>
-
-                        </div>
-
-                        <div class="info-row">
-
-                            <span class="info-label">
-                                Current Users
-                            </span>
-
-                            <span class="info-value">
-
-                                <?php
-                                echo number_format(
-                                    $total_users
-                                );
-                                ?>
-
-                            </span>
-
-                        </div>
-
-                        <div class="info-row">
-
-                            <span class="info-label">
-                                Remaining Slots
-                            </span>
-
-                            <span class="info-value">
-
-                                <?php
-                                echo number_format(
-                                    $remaining_user_slots
-                                );
-                                ?>
-
-                            </span>
-
-                        </div>
-
-                        </div>
-
-                        <div class="capacity-labels">
-
-                            <span>
-                                <?php
-                                echo number_format(
-                                    $total_users
-                                );
-                                ?>
-                            <span>
-
-                                <?php
-                                echo number_format(
-                                    $max_users
-                                );
-                                ?>
-
-                                maximum
-
-                            </span>
-
-                        </div>
-
-                    </div>
-
                 </div>
 
             </div>
@@ -4371,6 +4564,130 @@ if ($clean_admin_name !== '') {
 
 <script>
 (function () {
+    // In-app approval notifications (pending notes + Helpboard posts).
+    var bell = document.getElementById('approvalBell');
+    var panel = document.getElementById('approvalPanel');
+    var badge = document.getElementById('approvalBadge');
+    var totalEl = document.getElementById('approvalPanelTotal');
+    var notesEl = document.getElementById('approvalNotesCount');
+    var helpEl = document.getElementById('approvalHelpCount');
+    var reviewEl = document.getElementById('approvalReviewCount');
+
+    if (!bell || !panel || !badge) {
+        return;
+    }
+
+    var lastCounts = {
+        total: parseInt(badge.textContent, 10) || 0,
+        notes: parseInt(notesEl ? notesEl.textContent : '0', 10) || 0,
+        help: parseInt(helpEl ? helpEl.textContent : '0', 10) || 0,
+        latest: <?php echo (int) $approval_counts['latest']; ?>
+    };
+
+    // Toggle dropdown.
+    bell.addEventListener('click', function (event) {
+        event.stopPropagation();
+        var willOpen = panel.hidden;
+        panel.hidden = !willOpen;
+        bell.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+
+    document.addEventListener('click', function (event) {
+        if (!panel.hidden && !panel.contains(event.target) && event.target !== bell) {
+            panel.hidden = true;
+            bell.setAttribute('aria-expanded', 'false');
+        }
+    });
+
+    function renderCounts(counts) {
+        var total = parseInt(counts.total, 10) || 0;
+
+        badge.textContent = total > 99 ? '99+' : String(total);
+        badge.hidden = total <= 0;
+
+        if (totalEl) {
+            totalEl.textContent = String(total);
+        }
+        if (notesEl) {
+            notesEl.textContent = String(parseInt(counts.notes, 10) || 0);
+        }
+        if (helpEl) {
+            helpEl.textContent = String(parseInt(counts.help, 10) || 0);
+        }
+        if (reviewEl) {
+            reviewEl.textContent = String(parseInt(counts.review, 10) || 0);
+        }
+    }
+
+    function showApprovalToast(counts) {
+        var notes = parseInt(counts.notes, 10) || 0;
+        var help = parseInt(counts.help, 10) || 0;
+
+        var parts = [];
+        if (notes > 0) {
+            parts.push(notes + ' note' + (notes === 1 ? '' : 's'));
+        }
+        if (help > 0) {
+            parts.push(help + ' Helpboard post' + (help === 1 ? '' : 's'));
+        }
+
+        if (!window.Swal) {
+            return;
+        }
+
+        Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: 'warning',
+            title: 'New item awaiting approval',
+            text: parts.length ? parts.join(' and ') + ' need review.' : 'A content review notice arrived.',
+            showConfirmButton: false,
+            timer: 7000,
+            timerProgressBar: true
+        });
+    }
+
+    var toastCooldown = false;
+
+    function pollApprovalCounts() {
+        fetch(window.location.pathname + '?approval_counts_json=1&t=' + Date.now(), {
+            cache: 'no-store',
+            credentials: 'same-origin'
+        })
+            .then(function (response) { return response.json(); })
+            .then(function (data) {
+                if (!data.ok || !data.counts) {
+                    return;
+                }
+
+                var counts = data.counts;
+                var latest = parseInt(counts.latest, 10) || 0;
+                var increased =
+                    (parseInt(counts.total, 10) || 0) > lastCounts.total ||
+                    latest > lastCounts.latest;
+
+                renderCounts(counts);
+
+                if (increased && !toastCooldown) {
+                    showApprovalToast(counts);
+                    toastCooldown = true;
+                    window.setTimeout(function () { toastCooldown = false; }, 30000);
+                }
+
+                lastCounts.total = parseInt(counts.total, 10) || 0;
+                lastCounts.latest = latest;
+            })
+            .catch(function (error) {
+                console.debug('Approval counts polling unavailable.', error);
+            });
+    }
+
+    window.setInterval(pollApprovalCounts, 10000);
+})();
+</script>
+
+<script>
+(function () {
     var path = window.location.pathname.split('/').pop() || 'admin_dashboard.php';
     document.querySelectorAll('.sidebar-link').forEach(function (link) {
         var href = (link.getAttribute('href') || '').split('/').pop().split('?')[0];
@@ -4391,5 +4708,7 @@ if ('serviceWorker' in navigator) {
     });
 }
 </script>
+
+<?php include __DIR__ . '/admin_guide.php'; ?>
 </body>
 </html>

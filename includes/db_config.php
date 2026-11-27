@@ -20,6 +20,23 @@
 
 require_once __DIR__ . '/env.php';
 
+/**
+ * Storage policy
+ * --------------
+ * Total per-user and system-wide storage quotas are no longer enforced.
+ * Only the per-file size limit (1 GB) applies. Set this to false to restore
+ * the Admin-configured quota checks.
+ */
+if (!defined('NOTESPHERE_UNLIMITED_STORAGE')) {
+    define('NOTESPHERE_UNLIMITED_STORAGE', true);
+}
+
+function ns_storage_limit_active(): bool
+{
+    return !(defined('NOTESPHERE_UNLIMITED_STORAGE')
+        && NOTESPHERE_UNLIMITED_STORAGE);
+}
+
 if (!defined('NOTESPHERE_DB_CONFIG_LOADED')) {
     define('NOTESPHERE_DB_CONFIG_LOADED', true);
 

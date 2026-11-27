@@ -107,5 +107,7 @@ if (!$announcement) {
             <a href="professor_dashboard.php" class="back-btn">Cancel</a>
         </form>
     </div>
+
+<?php include __DIR__ . '/professor_guide.php'; ?>
 </body>
 </html>

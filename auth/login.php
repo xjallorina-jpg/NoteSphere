@@ -338,7 +338,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="forgot"><a href="forgot_password.php">Forgot Password?</a></div>
             <button type="submit" id="loginButton">Login</button>
         </form>
-        <a class="back-to-site" href="../register.php">Don't have an account? Sign up</a>
+        <a class="back-to-site" href="../auth/register.php">Don't have an account? Sign up</a>
     </main>
     <script>
         const form = document.getElementById('loginForm');

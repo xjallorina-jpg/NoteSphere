@@ -3,6 +3,11 @@
 
 // archive_sy.php
 
+if (session_status() === PHP_SESSION_NONE) {
+    session_name('NOTESPHERESESSID');
+    session_start();
+}
+
 require_once __DIR__ . '/../includes/db_config.php';
 
 /** @var PDO $pdo */
@@ -19,6 +24,24 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'student') {
 
 $student_id = $_SESSION['user_id'];
 
+/**
+ * Redirect back to the archive while keeping the chosen
+ * School Year / Semester / Professor filter.
+ */
+function as_redirect_with_filters(string $status): void
+{
+    $params = ['status' => $status];
+
+    foreach (['ay', 'sem', 'prof_id'] as $key) {
+        if (isset($_POST[$key]) && trim((string)$_POST[$key]) !== '') {
+            $params[$key] = trim((string)$_POST[$key]);
+        }
+    }
+
+    header('Location: archive_sy.php?' . http_build_query($params));
+    exit();
+}
+
 // ======================================================
 // HANDLE PERMANENT DELETE
 // ======================================================
@@ -30,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     if ($action === 'delete') {
 
         if ($ann_id <= 0) {
-            header("Location: archive_sy.php?status=invalid");
+            as_redirect_with_filters('invalid');
             exit();
         }
 
@@ -58,14 +81,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                 $pdo->commit();
 
-                header("Location: archive_sy.php?status=deleted");
+                as_redirect_with_filters('deleted');
                 exit();
 
             } else {
 
                 $pdo->rollBack();
 
-                header("Location: archive_sy.php?status=not_found");
+                as_redirect_with_filters('not_found');
                 exit();
             }
 
@@ -75,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $pdo->rollBack();
             }
 
-            header("Location: archive_sy.php?status=error");
+            as_redirect_with_filters('error');
             exit();
         }
     }
@@ -172,12 +195,29 @@ try {
 // ======================================================
 // HELPER FUNCTIONS
 // ======================================================
+
+// Cache professor names once so the card grid does not run
+// one query per professor.
+$prof_names = [];
+try {
+    $stmt_names = $pdo->query("SELECT user_id, full_name FROM users WHERE role = 'professor'");
+    foreach ($stmt_names->fetchAll() as $name_row) {
+        $prof_names[(int)$name_row['user_id']] = (string)($name_row['full_name'] ?? '');
+    }
+} catch (PDOException $e) {
+    $prof_names = [];
+}
+
 function getProfessorLabel(int $professor_id)
 {
-    global $pdo;
+    global $pdo, $prof_names;
 
     if (!$professor_id) {
         return 'Professor';
+    }
+
+    if (isset($prof_names[$professor_id]) && $prof_names[$professor_id] !== '') {
+        return $prof_names[$professor_id];
     }
 
     try {
@@ -196,8 +236,123 @@ function getProfessorLabel(int $professor_id)
 
 function getInitial(int $professor_id)
 {
-    return 'P';
+    $label = preg_replace('/^prof\.?\s*/i', '', getProfessorLabel($professor_id));
+    $label = trim((string)$label);
+
+    return $label !== '' ? strtoupper(substr($label, 0, 1)) : 'P';
 }
+
+function as_semester_sort_key(string $semester): int
+{
+    $semester = strtolower($semester);
+
+    if (strpos($semester, '1st') !== false || strpos($semester, 'first') !== false) return 1;
+    if (strpos($semester, '2nd') !== false || strpos($semester, 'second') !== false) return 2;
+    if (strpos($semester, 'summer') !== false || strpos($semester, 'mid') !== false) return 3;
+
+    return 4;
+}
+
+function as_build_query(array $params): string
+{
+    $parts = [];
+
+    foreach ($params as $key => $value) {
+        if ($value === '' || $value === null || $value === 0) continue;
+        $parts[] = rawurlencode((string)$key) . '=' . rawurlencode((string)$value);
+    }
+
+    return $parts ? '?' . implode('&', $parts) : '';
+}
+
+// ======================================================
+// SCHOOL YEAR / SEMESTER SWITCHER
+// ======================================================
+
+$ay_options = [];
+$sem_options = [];
+
+foreach ($archived_posts as $post) {
+    $ay = trim((string)($post['academic_year'] ?? ''));
+    $sem = trim((string)($post['semester'] ?? ''));
+
+    if ($ay !== '') $ay_options[$ay] = true;
+    if ($sem !== '') $sem_options[$sem] = true;
+}
+
+$ay_options = array_keys($ay_options);
+rsort($ay_options, SORT_NATURAL);
+
+$sem_options = array_keys($sem_options);
+usort($sem_options, static function ($a, $b) {
+    $order = as_semester_sort_key($a) <=> as_semester_sort_key($b);
+    return $order !== 0 ? $order : strcasecmp($a, $b);
+});
+
+$filter_ay = isset($_GET['ay']) ? trim((string)$_GET['ay']) : '';
+$filter_sem = isset($_GET['sem']) ? trim((string)$_GET['sem']) : '';
+$selected_prof = isset($_GET['prof_id']) ? (int)$_GET['prof_id'] : 0;
+
+if ($filter_ay !== '' && !in_array($filter_ay, $ay_options, true)) $filter_ay = '';
+if ($filter_sem !== '' && !in_array($filter_sem, $sem_options, true)) $filter_sem = '';
+
+$has_filter = ($filter_ay !== '' || $filter_sem !== '');
+
+// Keep only the archived posts that match the selected period.
+$filtered_posts = [];
+
+foreach ($archived_posts as $post) {
+    if ($filter_ay !== '' && trim((string)($post['academic_year'] ?? '')) !== $filter_ay) continue;
+    if ($filter_sem !== '' && trim((string)($post['semester'] ?? '')) !== $filter_sem) continue;
+
+    $filtered_posts[] = $post;
+}
+
+// Group the filtered posts by professor for the dashboard-style cards.
+$grouped = [];
+
+foreach ($filtered_posts as $post) {
+    $pid = (int)($post['professor_id'] ?? 0);
+
+    if (!isset($grouped[$pid])) $grouped[$pid] = [];
+    $grouped[$pid][] = $post;
+}
+
+$prof_cards = [];
+
+foreach ($grouped as $pid => $posts) {
+    $periods = [];
+
+    foreach ($posts as $post) {
+        $period = trim((string)($post['semester'] ?? 'N/A'))
+            . ' | '
+            . trim((string)($post['academic_year'] ?? 'N/A'));
+
+        if (!in_array($period, $periods, true)) $periods[] = $period;
+    }
+
+    $prof_cards[] = [
+        'id'      => (int)$pid,
+        'label'   => getProfessorLabel((int)$pid),
+        'initial' => getInitial((int)$pid),
+        'count'   => count($posts),
+        'periods' => $periods,
+    ];
+}
+
+usort($prof_cards, static function ($a, $b) {
+    return strcasecmp($a['label'], $b['label']);
+});
+
+if ($selected_prof > 0 && !isset($grouped[$selected_prof])) {
+    $selected_prof = 0;
+}
+
+$base_params = [];
+if ($filter_ay !== '') $base_params['ay'] = $filter_ay;
+if ($filter_sem !== '') $base_params['sem'] = $filter_sem;
+
+$all_prof_url = 'archive_sy.php' . as_build_query($base_params);
 
 ?>
 
@@ -1294,6 +1449,98 @@ function getInitial(int $professor_id)
         .outline-btn{border:1px solid var(--line-strong)!important;background:rgba(255,255,255,.04)!important;color:var(--text)!important;border-radius:10px!important}
         .outline-btn:hover{border-color:var(--violet)!important;background:rgba(160,107,255,.12)!important}
         .delete-btn{color:var(--pink)!important;border-color:rgba(255,110,180,.35)!important}
+
+        /* ==================================================
+           SCHOOL YEAR / SEMESTER SWITCHER
+        ================================================== */
+        .as-filter{
+            display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;
+            margin:0 0 20px;padding:16px 18px;
+            border:1px solid var(--line)!important;border-radius:18px!important;
+            background:radial-gradient(circle at 10% 0%,rgba(255,110,180,.10),transparent 50%),var(--card)!important;
+            box-shadow:0 18px 44px rgba(4,2,16,.26);backdrop-filter:blur(14px);
+        }
+        .as-filter-field{display:flex;flex-direction:column;gap:7px;flex:1 1 190px;min-width:170px}
+        .as-filter-field label{
+            color:var(--muted-strong)!important;font-size:.64rem;font-weight:800;
+            letter-spacing:.13em;text-transform:uppercase;
+        }
+        .as-filter select{
+            width:100%;min-height:42px;padding:9px 12px;
+            border:1px solid var(--line-strong)!important;border-radius:10px!important;
+            background:rgba(255,255,255,.05)!important;color:var(--text)!important;
+            font-family:inherit;font-size:.82rem;font-weight:600;cursor:pointer;
+        }
+        .as-filter select option{background:#15112c;color:#fff}
+        .as-filter-btn{
+            min-height:42px;padding:9px 18px;border:0;border-radius:10px!important;
+            background:var(--gradient)!important;color:#160a24!important;
+            font-family:inherit;font-size:.78rem;font-weight:800;cursor:pointer;
+            box-shadow:0 10px 28px var(--glow);
+        }
+        .as-filter-btn:hover{filter:brightness(1.08)}
+        .as-filter-reset{
+            min-height:42px;display:inline-flex;align-items:center;
+            padding:9px 14px;border-radius:10px;
+            color:var(--muted)!important;font-size:.78rem;font-weight:700;text-decoration:none;
+        }
+        .as-filter-reset:hover{color:var(--pink)!important}
+
+        /* ==================================================
+           PROFESSOR CARDS (same feel as the student dashboard)
+        ================================================== */
+        .as-section-head{margin:0 0 16px}
+        .as-section-head h2{
+            color:var(--text)!important;font-size:clamp(1.3rem,2.8vw,1.7rem)!important;
+            font-weight:800!important;letter-spacing:-.03em;
+        }
+        .as-section-head p{color:var(--muted)!important;font-size:.82rem;line-height:1.6;margin-top:4px}
+        .as-back-link{
+            display:inline-flex;align-items:center;gap:6px;margin-bottom:12px;
+            color:var(--violet)!important;font-size:.78rem;font-weight:800;text-decoration:none;
+        }
+        .as-back-link:hover{text-decoration:underline}
+        [data-theme="light"] .as-back-link{color:#6d28d9!important}
+
+        .as-prof-grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))!important;gap:16px!important}
+        .as-prof-card{
+            display:flex!important;flex-direction:column;justify-content:space-between;gap:18px;
+            padding:22px!important;border-radius:18px!important;
+            color:var(--text)!important;text-decoration:none;
+            background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.12),transparent 58%),var(--card)!important;
+        }
+        .as-prof-card:hover{
+            border-color:rgba(160,107,255,.5)!important;transform:translateY(-4px)!important;
+            box-shadow:0 18px 44px rgba(160,107,255,.18)!important;
+        }
+        .as-prof-top{display:flex;align-items:center;gap:12px;min-width:0}
+        .as-prof-card .g-icon-circle{
+            background:rgba(160,107,255,.16)!important;color:#c4b5fd!important;
+            border:1px solid rgba(160,107,255,.35)!important;
+            width:42px!important;height:42px!important;font-size:1rem!important;
+        }
+        [data-theme="light"] .as-prof-card .g-icon-circle{color:#6d28d9!important}
+        .as-prof-card h3{
+            color:var(--text)!important;font-size:1rem!important;font-weight:800!important;
+            letter-spacing:-.02em;margin:0!important;word-break:break-word;
+        }
+        .as-prof-card p{color:var(--muted)!important;font-size:.75rem;line-height:1.5;margin:4px 0 0!important}
+        .as-card-arrow{color:var(--violet)!important;font-size:1.1rem;font-weight:800;line-height:1}
+        [data-theme="light"] .as-card-arrow{color:#6d28d9!important}
+
+        .as-detail-head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+        .as-detail-head .g-icon-circle{
+            background:rgba(160,107,255,.16)!important;color:#c4b5fd!important;
+            border-color:rgba(160,107,255,.35)!important;
+        }
+        [data-theme="light"] .as-detail-head .g-icon-circle{color:#6d28d9!important}
+
+        @media (max-width:768px){
+            .as-filter{padding:14px;gap:10px;border-radius:16px!important}
+            .as-filter-field{flex-basis:100%;min-width:0}
+            .as-filter select{font-size:16px}
+            .as-prof-grid{grid-template-columns:1fr!important}
+        }
         @media (prefers-reduced-motion:reduce){.as-ambient .blob{animation:none}}
     </style>
 </head>
@@ -1370,18 +1617,85 @@ function getInitial(int $professor_id)
     </div>
 
 
-    <!-- Group archived posts by professor -->
-    <?php
-        $grouped = [];
-        foreach ($archived_posts as $p) {
-            $pid = $p['professor_id'] ?? 0;
-            if (!isset($grouped[$pid])) $grouped[$pid] = [];
-            $grouped[$pid][] = $p;
-        }
-    ?>
+    <!-- =========================================
+         SCHOOL YEAR / SEMESTER SWITCHER
+    ========================================= -->
+
+    <?php if (!empty($ay_options) || !empty($sem_options)): ?>
+
+        <form class="as-filter" method="get" action="archive_sy.php">
+
+            <div class="as-filter-field">
+
+                <label for="asAy">School Year</label>
+
+                <select
+                    id="asAy"
+                    name="ay"
+                    onchange="this.form.submit()"
+                >
+                    <option value="">All School Years</option>
+
+                    <?php foreach ($ay_options as $ay): ?>
+
+                        <option
+                            value="<?= htmlspecialchars($ay) ?>"
+                            <?= $filter_ay === $ay ? 'selected' : '' ?>
+                        >
+                            <?= htmlspecialchars($ay) ?>
+                        </option>
+
+                    <?php endforeach; ?>
+
+                </select>
+
+            </div>
+
+            <div class="as-filter-field">
+
+                <label for="asSem">Semester</label>
+
+                <select
+                    id="asSem"
+                    name="sem"
+                    onchange="this.form.submit()"
+                >
+                    <option value="">All Semesters</option>
+
+                    <?php foreach ($sem_options as $sem): ?>
+
+                        <option
+                            value="<?= htmlspecialchars($sem) ?>"
+                            <?= $filter_sem === $sem ? 'selected' : '' ?>
+                        >
+                            <?= htmlspecialchars($sem) ?>
+                        </option>
+
+                    <?php endforeach; ?>
+
+                </select>
+
+            </div>
+
+            <button type="submit" class="as-filter-btn">
+                Apply Filter
+            </button>
+
+            <?php if ($has_filter): ?>
+
+                <a href="archive_sy.php" class="as-filter-reset">
+                    Clear filter
+                </a>
+
+            <?php endif; ?>
+
+        </form>
+
+    <?php endif; ?>
+
 
     <!-- =========================================
-         NO ARCHIVE
+         NO ARCHIVE AT ALL
     ========================================= -->
 
     <?php if (empty($archived_posts)): ?>
@@ -1398,52 +1712,75 @@ function getInitial(int $professor_id)
         </div>
 
 
-    <?php else: ?>
+    <!-- =========================================
+         NO RESULTS FOR THE SELECTED PERIOD
+    ========================================= -->
+
+    <?php elseif (empty($filtered_posts)): ?>
+
+        <div class="empty-state">
+
+            <p>
+                No archived posts for this period
+            </p>
+
+            Try a different School Year or Semester.
+
+            <div style="margin-top:12px;">
+                <a href="archive_sy.php" class="outline-btn">
+                    Show all archives
+                </a>
+            </div>
+
+        </div>
 
 
-        <!-- =========================================
-             ARCHIVED POSTS
-        ========================================= -->
+    <!-- =========================================
+         ONE PROFESSOR - ARCHIVED POST CARDS
+    ========================================= -->
+
+    <?php elseif ($selected_prof > 0): ?>
+
+        <?php
+            $selected_label = getProfessorLabel($selected_prof);
+            $selected_initial = getInitial($selected_prof);
+            $selected_posts = $grouped[$selected_prof];
+        ?>
+
+        <a href="<?= htmlspecialchars($all_prof_url) ?>" class="as-back-link">
+            &larr; All professors
+        </a>
+
+        <div class="as-section-head">
+
+            <div class="as-detail-head">
+
+                <div class="g-icon-circle">
+                    <?= htmlspecialchars($selected_initial) ?>
+                </div>
+
+                <h2>Prof. <?= htmlspecialchars($selected_label) ?></h2>
+
+            </div>
+
+            <p>
+                <?= count($selected_posts) ?>
+                archived announcement(s)
+                <?php if ($has_filter): ?>
+                    for
+                    <?= htmlspecialchars(
+                        ($filter_sem !== '' ? $filter_sem : 'All Semesters')
+                        . ' | '
+                        . ($filter_ay !== '' ? $filter_ay : 'All School Years')
+                    ) ?>
+                <?php endif; ?>
+            </p>
+
+        </div>
 
         <div class="feed-list">
 
-            <?php foreach ($grouped as $pid => $posts): ?>
-
-                <?php
-                    $professor_label = getProfessorLabel($pid);
-                    $initial = getInitial($pid);
-                ?>
-
-                <details class="g-card" style="padding:0;overflow:hidden;">
-
-                    <summary style="cursor:pointer;padding:15px 17px;display:flex;align-items:center;gap:9px;list-style:none;">
-
-                        <div class="g-icon-circle"><?= htmlspecialchars($initial) ?></div>
-
-                        <div>
-                            <div style="font-weight:700;color:var(--text);"><?= htmlspecialchars($professor_label) ?></div>
-                            <div style="font-size:0.72rem;color:var(--sub-text);"><?= count($posts) ?> archived announcement(s)</div>
-                        </div>
-
-                    </summary>
-
-                    <div style="padding:0 17px 17px;">
-
-                        <?php foreach ($posts as $post): ?>
-
-                <?php
-
-                    $professor_label =
-                        getProfessorLabel(
-                            $post['professor_id'] ?? 0
-                        );
-
-                    $initial =
-                        getInitial(
-                            $post['professor_id'] ?? 0
-                        );
-
-                ?>
+            <?php foreach ($selected_posts as $post): ?>
 
 
                 <!-- CARD -->
@@ -1462,7 +1799,7 @@ function getInitial(int $professor_id)
 
                             <div class="g-icon-circle">
 
-                                <?= htmlspecialchars($initial) ?>
+                                <?= htmlspecialchars($selected_initial) ?>
 
                             </div>
 
@@ -1473,9 +1810,8 @@ function getInitial(int $professor_id)
 
                                 <h3>
 
-                                    <?= htmlspecialchars(
-                                        $professor_label
-                                    ) ?>
+                                    Prof.
+                                    <?= htmlspecialchars($selected_label) ?>
 
                                     <?php if (!empty($post['subject'])): ?>
 
@@ -1639,6 +1975,24 @@ function getInitial(int $professor_id)
                                 value="<?= (int)$post['id'] ?>"
                             >
 
+                            <input
+                                type="hidden"
+                                name="ay"
+                                value="<?= htmlspecialchars($filter_ay) ?>"
+                            >
+
+                            <input
+                                type="hidden"
+                                name="sem"
+                                value="<?= htmlspecialchars($filter_sem) ?>"
+                            >
+
+                            <input
+                                type="hidden"
+                                name="prof_id"
+                                value="<?= (int)$selected_prof ?>"
+                            >
+
 
                             <button
                                 type="submit"
@@ -1655,11 +2009,85 @@ function getInitial(int $professor_id)
 
                 </div>
 
-                        <?php endforeach; ?>
+            <?php endforeach; ?>
+
+        </div>
+
+
+    <!-- =========================================
+         PROFESSOR CARDS (dashboard style)
+    ========================================= -->
+
+    <?php else: ?>
+
+        <div class="as-section-head">
+
+            <h2>Professors</h2>
+
+            <p>
+                Tap a professor to view their archived
+                announcements, modules, and updates.
+            </p>
+
+        </div>
+
+        <div class="prof-grid as-prof-grid">
+
+            <?php foreach ($prof_cards as $card): ?>
+
+                <?php
+                    $card_url = 'archive_sy.php'
+                        . as_build_query(
+                            $base_params + ['prof_id' => $card['id']]
+                        );
+                ?>
+
+                <a
+                    href="<?= htmlspecialchars($card_url) ?>"
+                    class="prof-card as-prof-card"
+                >
+
+                    <div class="as-prof-top">
+
+                        <div class="g-icon-circle">
+                            <?= htmlspecialchars($card['initial']) ?>
+                        </div>
+
+                        <div style="min-width:0;">
+
+                            <h3>
+                                Prof. <?= htmlspecialchars($card['label']) ?>
+                            </h3>
+
+                            <p>
+                                <?php if (!empty($card['periods'])): ?>
+                                    <?= implode(
+                                        ' &nbsp;&bull;&nbsp; ',
+                                        array_map('htmlspecialchars', array_slice($card['periods'], 0, 2))
+                                    ) ?>
+                                    <?php if (count($card['periods']) > 2): ?>
+                                        <br>+<?= count($card['periods']) - 2 ?> more
+                                    <?php endif; ?>
+                                <?php else: ?>
+                                    Tap to view archived announcements
+                                <?php endif; ?>
+                            </p>
+
+                        </div>
 
                     </div>
 
-                </details>
+                    <div class="prof-footer">
+
+                        <span class="badge">
+                            <?= (int)$card['count'] ?> Announcements
+                        </span>
+
+                        <span class="as-card-arrow" aria-hidden="true">&rarr;</span>
+
+                    </div>
+
+                </a>
 
             <?php endforeach; ?>
 
@@ -1856,6 +2284,21 @@ document
    SWEET ALERT STATUS
 ================================================== */
 
+/* Remove only the status flag so the chosen School Year,
+   Semester, and Professor filter stay in the URL. */
+function clearStatusParam() {
+
+    const url = new URL(window.location.href);
+
+    url.searchParams.delete('status');
+
+    window.history.replaceState(
+        {},
+        document.title,
+        url.pathname + (url.search || '')
+    );
+}
+
 const urlParams =
     new URLSearchParams(
         window.location.search
@@ -1897,11 +2340,7 @@ if (status === 'deleted') {
 
     }).then(function() {
 
-        window.history.replaceState(
-            {},
-            document.title,
-            'archive_sy.php'
-        );
+        clearStatusParam();
 
     });
 }
@@ -1939,11 +2378,7 @@ else if (status === 'not_found') {
 
     }).then(function() {
 
-        window.history.replaceState(
-            {},
-            document.title,
-            'archive_sy.php'
-        );
+        clearStatusParam();
 
     });
 }
@@ -1981,11 +2416,7 @@ else if (status === 'invalid') {
 
     }).then(function() {
 
-        window.history.replaceState(
-            {},
-            document.title,
-            'archive_sy.php'
-        );
+        clearStatusParam();
 
     });
 }
@@ -2023,11 +2454,7 @@ else if (status === 'error') {
 
     }).then(function() {
 
-        window.history.replaceState(
-            {},
-            document.title,
-            'archive_sy.php'
-        );
+        clearStatusParam();
 
     });
 }

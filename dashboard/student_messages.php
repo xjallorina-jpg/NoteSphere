@@ -398,8 +398,8 @@ try {
             $storageHelper=$projectRoot.DIRECTORY_SEPARATOR.'storage_helper.php';if(is_file($storageHelper))require_once $storageHelper;
             if(!function_exists('ns_get_user_storage')||!function_exists('ns_get_system_storage'))nsMsgJson(['ok'=>false,'error'=>'Storage validation is not configured.'],500);
             try{$storage=ns_get_user_storage($conn,$currentUserId,$role);$used=(int)($storage['used_bytes']??0);$quota=(int)($storage['quota_bytes']??0);$system=ns_get_system_storage($conn);$total=(int)($system['total_bytes']??0);$systemUsed=(int)($system['used_bytes']??0);
-                if($quota<1||$used+$size>$quota)nsMsgJson(['ok'=>false,'error'=>'Not enough personal storage. Used: '.nsMsgBytes($used).'; quota: '.nsMsgBytes($quota).'.'],413);
-                if($total<1||$systemUsed+$size>$total)nsMsgJson(['ok'=>false,'error'=>'System storage is full or has no valid limit. Contact the Admin.'],413);
+                if(ns_storage_limit_active()&&($quota<1||$used+$size>$quota))nsMsgJson(['ok'=>false,'error'=>'Not enough personal storage. Used: '.nsMsgBytes($used).'; quota: '.nsMsgBytes($quota).'.'],413);
+                if(ns_storage_limit_active()&&($total<1||$systemUsed+$size>$total))nsMsgJson(['ok'=>false,'error'=>'System storage is full or has no valid limit. Contact the Admin.'],413);
             }catch(Throwable $e){error_log('NoteSphere group attachment storage check: '.$e->getMessage());nsMsgJson(['ok'=>false,'error'=>'Could not verify storage limits. Upload stopped.'],500);}
             if(!empty($file['cloud_url'])){
                 $relativePath=(string)$file['cloud_url'];$absolutePath='';
@@ -526,20 +526,20 @@ try {
                 // Do not add them again here, or the same files would be double-counted.
                 $effectiveUsed = (int)($storage['used_bytes'] ?? 0);
                 $quota = $storage['quota_bytes'] ?? null;
-                if ($quota === null || (int)$quota < 1) {
+                if (ns_storage_limit_active() && ($quota === null || (int)$quota < 1)) {
                     nsMsgJson(['ok'=>false,'error'=>'Your message attachment quota is not configured. Ask the Admin to configure storage limits.'], 413);
                 }
-                if ($effectiveUsed + $size > (int)$quota) {
+                if (ns_storage_limit_active() && ($effectiveUsed + $size > (int)$quota)) {
                     nsMsgJson(['ok'=>false,'error'=>'Not enough storage space. Used: ' . nsMsgBytes($effectiveUsed) . '; quota: ' . nsMsgBytes((int)$quota) . '. Remove uploaded files or ask the Admin to increase your storage limit.'], 413);
                 }
                 $limits = ns_get_storage_limits($conn); // Reads the current Admin-configured limits; no hard-coded quota.
                 $system = ns_get_system_storage($conn);
                 $totalBytes = (int)($system['total_bytes'] ?? 0);
                 $systemUsed = (int)($system['used_bytes'] ?? 0);
-                if ($totalBytes < 1) {
+                if (ns_storage_limit_active() && ($totalBytes < 1)) {
                     nsMsgJson(['ok'=>false,'error'=>'The Admin has not configured a valid total system storage limit.'], 413);
                 }
-                if ($systemUsed + $size > $totalBytes) {
+                if (ns_storage_limit_active() && ($systemUsed + $size > $totalBytes)) {
                     nsMsgJson(['ok'=>false,'error'=>'System storage is full. Please contact the Admin.'], 413);
                 }
             } catch (Throwable $storageError) {

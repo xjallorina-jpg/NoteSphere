@@ -105,6 +105,7 @@ $announcements = $my_announcements->fetchAll(PDO::FETCH_ASSOC);
             .card { padding: 20px; }
         }
     </style>
+    <link rel="stylesheet" href="admin_dark_controls.css">
     <link rel="stylesheet" href="../assets/back-button.css">
     <script src="../assets/display-settings-head.js"></script>
 </head>

@@ -84,6 +84,12 @@ function getStudentUsedStorage(PDO $conn, int $userId, string $root): int {
     return $total;
 }
 function refreshStudentStorage(PDO $conn, int $userId, string $root): array {
+    if (!ns_storage_limit_active()) {
+        // No total quota: keep usage display, but never block an upload.
+        try { $used = getStudentUsedStorage($conn, $userId, $root); } catch (Throwable $ignore) { $used = 0; }
+        return ['limit' => PHP_INT_MAX, 'used' => $used, 'remaining' => PHP_INT_MAX];
+    }
+
     $row = $conn->query('SELECT student_storage_gb FROM system_storage WHERE id = 1 LIMIT 1')->fetch(PDO::FETCH_ASSOC);
     if (!$row || !isset($row['student_storage_gb'])) throw new RuntimeException('Student storage settings were not found. Please contact the administrator.');
     $gb = (float)$row['student_storage_gb'];
@@ -92,6 +98,8 @@ function refreshStudentStorage(PDO $conn, int $userId, string $root): array {
     return ['limit'=>$limit,'used'=>$used,'remaining'=>max(0,$limit-$used)];
 }
 function ensureStorageAvailable(int $size, int $remaining): void {
+    if (!ns_storage_limit_active()) return;
+
     if ($size < 0) throw new RuntimeException('Unable to determine the file size.');
     if ($size > $remaining) throw new RuntimeException('Not enough storage space. Your remaining storage is '.formatBytes($remaining).'. Please remove some files or contact the administrator.');
 }
@@ -227,11 +235,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $conn->prepare("UPDATE notes SET status='approved' WHERE id=?")
                      ->execute([$noteId]);
                 $autoApproved = true;
-            } elseif ($aiReview['approve'] === false) {
+            } else {
+                // Note stays pending: alert admins in-app and via push.
+                $reviewReason = (string) ($aiReview['reason'] ?? '');
+                $reviewMessage = 'Note: ' . $title . ' | Submitted by user #' . $userId;
+                if ($reviewReason !== '') {
+                    $reviewMessage .= ' | Reason: ' . $reviewReason;
+                }
                 ns_notify_admins_review(
                     $conn,
-                    'AI flagged a note for review',
-                    'Note: ' . $title . ' | Reason: ' . ($aiReview['reason'] !== '' ? $aiReview['reason'] : 'Not clearly school-related.')
+                    'Note awaiting admin approval',
+                    $reviewMessage,
+                    '/NoteSphere/admin/manage_notes.php?filter=pending',
+                    'notesphere-approval-note-' . $noteId
                 );
             }
 

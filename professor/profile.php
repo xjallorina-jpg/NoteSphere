@@ -794,6 +794,8 @@ if (
 
 </script>
 <script src="../assets/cloudinary_upload.js"></script>
+
+<?php include __DIR__ . '/professor_guide.php'; ?>
 </body>
 
 </html>

@@ -537,7 +537,12 @@ function ns_save_announcement_uploads(PDO $conn, int $profId, array $files, stri
     $saved = [];
     if (!$files) return $saved;
 
-    $storage = ns_storage_settings($conn);
+    $storage = ns_storage_limit_active()
+        ? ns_storage_settings($conn)
+        : [
+            'professor_limit_bytes' => PHP_INT_MAX,
+            'system_limit_bytes' => PHP_INT_MAX
+        ];
     $professorUsed = ns_get_professor_used_bytes($conn, $profId);
     $systemUsed = ns_get_system_used_bytes();
     $batchProfessorBytes = 0;
@@ -1495,6 +1500,135 @@ foreach ($archived_announcements as $a) {
 
 
 // =========================================================
+// ANNOUNCEMENT RECORDS - SEARCH / PERIOD FILTER
+// =========================================================
+
+$records = [];
+$record_period = (string) ($_GET['period'] ?? 'all');
+
+$allowed_record_periods = [
+    'all', 'this_month', 'last_month',
+    'this_semester', 'last_semester',
+    'this_year', 'last_year', 'custom'
+];
+
+if (!in_array($record_period, $allowed_record_periods, true)) {
+    $record_period = 'all';
+}
+
+$record_search = trim((string) ($_GET['search'] ?? ''));
+if (function_exists('mb_substr')) {
+    $record_search = mb_substr($record_search, 0, 120);
+} else {
+    $record_search = substr($record_search, 0, 120);
+}
+
+$record_status = (string) ($_GET['status'] ?? 'all');
+if (!in_array($record_status, ['all', 'active', 'unactive'], true)) {
+    $record_status = 'all';
+}
+
+$date_from = (string) ($_GET['date_from'] ?? '');
+$date_to = (string) ($_GET['date_to'] ?? '');
+$date_from = preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_from) ? $date_from : '';
+$date_to = preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_to) ? $date_to : '';
+
+if (!function_exists('ns_previous_academic_period')) {
+    function ns_previous_academic_period(string $semester, string $year): array
+    {
+        $year = trim($year);
+        if (!preg_match('/^(\d{4})-(\d{4})$/', $year, $matches)) {
+            return [$semester, $year];
+        }
+
+        $startYear = (int) $matches[1];
+        $endYear = (int) $matches[2];
+        $sem = strtolower(trim($semester));
+
+        if (strpos($sem, '1st') !== false) {
+            return ['2nd Semester', ($startYear - 1) . '-' . ($endYear - 1)];
+        }
+        if (strpos($sem, '2nd') !== false) {
+            return ['1st Semester', $year];
+        }
+        if (strpos($sem, 'summer') !== false) {
+            return ['2nd Semester', $year];
+        }
+
+        return [$semester, $year];
+    }
+}
+
+try {
+    $recordsSql = "
+        SELECT
+            id, title, subject, target_course, year_level, section,
+            category, semester, academic_year, status, created_at
+        FROM announcements
+        WHERE professor_id = ?
+    ";
+    $recordsParams = [$prof_id];
+
+    if ($record_status !== 'all') {
+        $recordsSql .= " AND status = ?";
+        $recordsParams[] = $record_status;
+    }
+
+    if ($record_period === 'this_month') {
+        $recordsSql .= " AND created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')";
+    } elseif ($record_period === 'last_month') {
+        $recordsSql .= " AND created_at >= DATE_SUB(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL 1 MONTH)"
+            . " AND created_at < DATE_FORMAT(CURDATE(), '%Y-%m-01')";
+    } elseif ($record_period === 'this_year') {
+        $recordsSql .= " AND YEAR(created_at) = YEAR(CURDATE())";
+    } elseif ($record_period === 'last_year') {
+        $recordsSql .= " AND YEAR(created_at) = YEAR(CURDATE()) - 1";
+    } elseif ($record_period === 'this_semester') {
+        $recordsSql .= " AND semester = ? AND academic_year = ?";
+        $recordsParams[] = $active_sem;
+        $recordsParams[] = $active_year;
+    } elseif ($record_period === 'last_semester') {
+        [$prevSem, $prevYear] = ns_previous_academic_period($active_sem, $active_year);
+        $recordsSql .= " AND semester = ? AND academic_year = ?";
+        $recordsParams[] = $prevSem;
+        $recordsParams[] = $prevYear;
+    } elseif ($record_period === 'custom') {
+        if ($date_from !== '') {
+            $recordsSql .= " AND DATE(created_at) >= ?";
+            $recordsParams[] = $date_from;
+        }
+        if ($date_to !== '') {
+            $recordsSql .= " AND DATE(created_at) <= ?";
+            $recordsParams[] = $date_to;
+        }
+    }
+
+    if ($record_search !== '') {
+        $recordsSql .= " AND (
+            title LIKE ?
+            OR subject LIKE ?
+            OR message LIKE ?
+            OR category LIKE ?
+        )";
+        $like = '%' . $record_search . '%';
+        $recordsParams[] = $like;
+        $recordsParams[] = $like;
+        $recordsParams[] = $like;
+        $recordsParams[] = $like;
+    }
+
+    $recordsSql .= " ORDER BY created_at DESC LIMIT 500";
+
+    $recordsStmt = $conn->prepare($recordsSql);
+    $recordsStmt->execute($recordsParams);
+    $records = $recordsStmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (Throwable $recordsError) {
+    error_log('NoteSphere announcement records error: ' . $recordsError->getMessage());
+    $records = [];
+}
+
+
+// =========================================================
 // FETCH EDIT DATA
 // =========================================================
 
@@ -1568,23 +1702,30 @@ if (isset($_GET['edit'])) {
     <style>
 
         :root {
-            --neon: #39FF14;
-            --neon-glow: rgba(57, 255, 20, 0.12);
-            --card-bg: #0c0c0c;
-            --text: #f8fafc;
-            --sub-text: #94a3b8;
-            --border: #1f293d;
+            /* Dashboard / website-matched palette */
+            --pink: #ff6eb4;
+            --violet: #a06bff;
+            --blue: #4cc9ff;
+            --gradient: linear-gradient(105deg,#ff6eb4 0%,#a06bff 50%,#4cc9ff 100%);
+            --glow: rgba(160, 107, 255, .35);
+
+            --neon: #a06bff;
+            --neon-glow: rgba(160, 107, 255, 0.16);
+            --card-bg: #14112a;
+            --text: #f8f6ff;
+            --sub-text: #a7a2c3;
+            --border: rgba(255, 255, 255, 0.10);
             --sidebar-width: 260px;
         }
 
         body.light-mode {
             --card-bg: #ffffff;
-            --text: #000000;
+            --text: #1b1533;
             --sidebar-bg: #ffffff;
-            --border: #e2e8f0;
-            --sub-text: #000000;
-            --neon: #2ecc71;
-            --neon-glow: rgba(46, 204, 113, 0.12);
+            --border: rgba(27, 21, 51, 0.11);
+            --sub-text: #66617f;
+            --neon: #a06bff;
+            --neon-glow: rgba(160, 107, 255, 0.10);
         }
 
         * {
@@ -1725,7 +1866,7 @@ if (isset($_GET['edit'])) {
         }
 
         .menu a.active {
-            border: 1px solid rgba(57, 255, 20, 0.2);
+            border: 1px solid rgba(160, 107, 255, 0.28);
         }
 
         .sidebar-footer {
@@ -1920,7 +2061,7 @@ if (isset($_GET['edit'])) {
         .btn-submit {
             width: 100%;
             background: var(--neon);
-            color: #0c0c0c;
+            color: #160a24;
             border: none;
             padding: 14px;
             border-radius: 12px;
@@ -1958,9 +2099,9 @@ if (isset($_GET['edit'])) {
         }
 
         .alert-success {
-            background: rgba(46, 204, 113, 0.1);
-            border: 1px solid #2ecc71;
-            color: #2ecc71;
+            background: rgba(160, 107, 255, 0.10);
+            border: 1px solid #a06bff;
+            color: #a06bff;
             padding: 12px;
             border-radius: 10px;
             margin-bottom: 20px;
@@ -2008,7 +2149,7 @@ if (isset($_GET['edit'])) {
             font-weight: 800;
             padding: 10px 12px;
             background: var(--neon-glow);
-            border: 1px solid rgba(57, 255, 20, 0.15);
+            border: 1px solid rgba(160, 107, 255, 0.20);
             border-radius: 10px;
             margin-bottom: 10px;
         }
@@ -2176,9 +2317,9 @@ if (isset($_GET['edit'])) {
         }
 
         .restore-btn {
-            background: rgba(46, 204, 113, 0.15);
-            color: #2ecc71;
-            border: 1px solid rgba(46, 204, 113, 0.25);
+            background: rgba(160, 107, 255, 0.16);
+            color: #a06bff;
+            border: 1px solid rgba(160, 107, 255, 0.28);
         }
 
         .permanent-delete-btn,
@@ -2287,13 +2428,13 @@ if (isset($_GET['edit'])) {
             font-weight: 800;
             padding: 11px 12px;
             background: var(--neon-glow);
-            border: 1px solid rgba(57, 255, 20, 0.15);
+            border: 1px solid rgba(160, 107, 255, 0.20);
             border-radius: 10px;
         }
 
         .year-summary:hover,
         .year-dropdown[open] > .year-summary {
-            border-color: rgba(57, 255, 20, 0.35);
+            border-color: rgba(160, 107, 255, 0.45);
         }
 
         .dropdown-content {
@@ -2474,13 +2615,13 @@ if (isset($_GET['edit'])) {
             display: inline-block;
             background: var(--neon-glow);
             color: var(--neon);
-            border: 1px solid rgba(57, 255, 20, 0.2);
+            border: 1px solid rgba(160, 107, 255, 0.28);
         }
 
         .submissions-badge {
-            background: rgba(46, 204, 113, 0.15) !important;
-            color: #2ecc71 !important;
-            border-color: rgba(46, 204, 113, 0.3) !important;
+            background: rgba(160, 107, 255, 0.16) !important;
+            color: #a06bff !important;
+            border-color: rgba(160, 107, 255, 0.35) !important;
         }
 
         .post-archive-btn {
@@ -2728,10 +2869,605 @@ if (isset($_GET['edit'])) {
         .attachment-preview-name a {
             color: var(--neon);
         }
+
+        /* =====================================================
+           ANNOUNCEMENT RECORDS / SEARCH
+        ====================================================== */
+
+        .records-card {
+            padding: 22px;
+            margin-bottom: 24px;
+        }
+
+        .records-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+
+        .records-head h3 {
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: var(--neon);
+            letter-spacing: -.03em;
+        }
+
+        .records-head p {
+            margin-top: 5px;
+            font-size: .78rem;
+            color: var(--sub-text);
+            line-height: 1.5;
+        }
+
+        .records-filters {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            gap: 10px;
+            padding: 14px;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: var(--neon-glow);
+            margin-bottom: 14px;
+        }
+
+        .records-field {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex: 1 1 150px;
+            min-width: 140px;
+        }
+
+        .records-field label {
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: var(--sub-text);
+        }
+
+        .records-field input,
+        .records-field select {
+            width: 100%;
+            padding: 10px 11px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--card-bg);
+            color: var(--text);
+            outline: 0;
+            font-size: 12px;
+        }
+
+        .records-field input:focus,
+        .records-field select:focus {
+            border-color: var(--neon);
+            box-shadow: 0 0 0 3px rgba(160, 107, 255, .15);
+        }
+
+        .records-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .records-search-btn {
+            height: 38px;
+            padding: 0 16px;
+            border: 0;
+            border-radius: 10px;
+            background: var(--gradient);
+            color: #160a24;
+            font-weight: 800;
+            font-size: 12px;
+            cursor: pointer;
+            box-shadow: 0 8px 20px var(--glow);
+        }
+
+        .records-search-btn:hover {
+            transform: translateY(-1px);
+        }
+
+        .records-clear-btn {
+            height: 38px;
+            padding: 0 13px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: transparent;
+            color: var(--sub-text);
+            font-size: 12px;
+            font-weight: 700;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .records-clear-btn:hover {
+            color: var(--neon);
+            border-color: var(--neon);
+        }
+
+        .records-summary {
+            margin-bottom: 10px;
+            font-size: 11px;
+            color: var(--sub-text);
+        }
+
+        .records-summary strong {
+            color: var(--text);
+        }
+
+        .records-table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+        }
+
+        .records-table {
+            width: 100%;
+            min-width: 780px;
+            border-collapse: collapse;
+        }
+
+        .records-table th {
+            padding: 12px 14px;
+            text-align: left;
+            font-size: 9px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: var(--sub-text);
+            background: var(--neon-glow);
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        .records-table td {
+            padding: 13px 14px;
+            border-bottom: 1px solid var(--border);
+            font-size: 11px;
+            color: var(--text);
+            vertical-align: top;
+            line-height: 1.5;
+        }
+
+        .records-table tbody tr:last-child td {
+            border-bottom: 0;
+        }
+
+        .records-table tbody tr:hover {
+            background: rgba(160, 107, 255, .06);
+        }
+
+        .records-title {
+            font-weight: 800;
+            overflow-wrap: anywhere;
+        }
+
+        .records-sub {
+            margin-top: 3px;
+            font-size: 10px;
+            color: var(--sub-text);
+        }
+
+        .records-status {
+            display: inline-flex;
+            padding: 4px 8px;
+            border-radius: 999px;
+            font-size: 9px;
+            font-weight: 800;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .records-status.active {
+            background: rgba(34, 197, 94, .12);
+            color: #22c55e;
+        }
+
+        .records-status.unactive {
+            background: rgba(220, 38, 38, .12);
+            color: #f87171;
+        }
+
+        .records-edit {
+            display: inline-flex;
+            padding: 6px 10px;
+            border: 1px solid rgba(160, 107, 255, .35);
+            border-radius: 8px;
+            background: rgba(160, 107, 255, .10);
+            color: var(--neon);
+            font-size: 10px;
+            font-weight: 800;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+
+        .records-edit:hover {
+            background: var(--gradient);
+            color: #160a24;
+            border-color: transparent;
+        }
+
+        .records-empty {
+            padding: 34px 18px;
+            text-align: center;
+            color: var(--sub-text);
+            font-size: 12px;
+        }
+
+        /* =====================================================
+           DASHBOARD-MATCHED FINISH
+        ====================================================== */
+
+        .sidebar {
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+        }
+
+        .card {
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(70, 40, 140, .10);
+        }
+
+        .menu a.active {
+            background: linear-gradient(
+                105deg,
+                rgba(255, 110, 180, .18),
+                rgba(160, 107, 255, .28)
+            );
+            color: var(--text);
+        }
+
+        .btn-submit {
+            background: var(--gradient);
+            color: #160a24;
+            box-shadow: 0 8px 22px var(--glow);
+        }
+
+        .btn-submit:hover {
+            background: var(--gradient);
+            color: #160a24;
+            box-shadow: 0 12px 28px var(--glow);
+        }
+
+        ::selection {
+            background: rgba(160, 107, 255, .38);
+            color: #ffffff;
+        }
+
+        /* =====================================================
+           COMPACT SUBJECT / SECTION PICKERS + ADD-ON ICONS
+        ====================================================== */
+
+        .picker-row {
+            display: flex;
+            gap: 8px;
+            align-items: stretch;
+        }
+
+        .picker-row select {
+            flex: 0 0 42%;
+            min-width: 0;
+            font-size: 11px;
+        }
+
+        .picker-row input {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .addon-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            margin: 2px 0 14px;
+        }
+
+        .addon-toolbar-label {
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: var(--sub-text);
+            margin-right: 2px;
+        }
+
+        .addon-btn {
+            width: 42px;
+            height: 42px;
+            display: grid;
+            place-items: center;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--card-bg);
+            color: var(--sub-text);
+            font-size: 18px;
+            line-height: 1;
+            cursor: pointer;
+            transition: .2s ease;
+        }
+
+        .addon-btn:hover,
+        .addon-btn.active {
+            border-color: var(--neon);
+            color: var(--neon);
+            background: var(--neon-glow);
+            transform: translateY(-1px);
+        }
+
+        .addon-target[hidden] {
+            display: none !important;
+        }
+
+        /* =====================================================
+           SUBJECT PICKER - MATCHES THE REGISTER PAGE
+        ====================================================== */
+
+        .subject-count {
+            float: right;
+            font-size: 10px;
+            font-weight: 800;
+            color: var(--sub-text);
+        }
+
+        .subject-count.has-selection {
+            color: var(--neon);
+        }
+
+        .subject-picker {
+            display: grid;
+            gap: 16px;
+            padding: 16px;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: var(--neon-glow);
+        }
+
+        .subject-picker.is-empty {
+            border-style: dashed;
+            background: transparent;
+        }
+
+        .subject-picker > .hint {
+            margin: 0;
+            color: var(--sub-text) !important;
+            text-align: center;
+            font-size: .78rem;
+        }
+
+        .subject-group-title {
+            margin-bottom: 10px;
+            color: var(--text) !important;
+            font-size: .74rem;
+            font-weight: 800;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+        }
+
+        .subject-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 9px;
+        }
+
+        .subject-chip {
+            display: inline-flex !important;
+            align-items: center;
+            gap: 7px;
+            padding: 8px 12px;
+            border: 1px solid var(--border) !important;
+            border-radius: 9px;
+            background: var(--card-bg);
+            color: var(--text) !important;
+            font-size: .74rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: border-color .2s ease, background .2s ease, color .2s ease;
+        }
+
+        .subject-chip[hidden],
+        .subject-group[hidden] {
+            display: none !important;
+        }
+
+        .subject-chip:hover {
+            border-color: var(--neon) !important;
+            background: var(--neon-glow);
+        }
+
+        .subject-chip:has(input:checked) {
+            border-color: var(--neon) !important;
+            background: rgba(160, 107, 255, .22);
+            color: var(--text) !important;
+            box-shadow: 0 0 0 3px rgba(160, 107, 255, .12);
+        }
+
+        .subject-chip input {
+            width: 15px !important;
+            height: 15px !important;
+            margin: 0 !important;
+            border: 1px solid var(--neon) !important;
+            border-radius: 4px;
+            background: transparent !important;
+            accent-color: var(--neon) !important;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        /* Compact trigger + popup card */
+
+        .subject-field,
+        .subject-popup-anchor {
+            position: relative;
+        }
+
+        .subject-trigger {
+            width: 100%;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0 13px;
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            background: var(--card-bg);
+            color: var(--text);
+            font-size: 12px;
+            font-weight: 700;
+            text-align: left;
+            cursor: pointer;
+            transition: .2s ease;
+        }
+
+        .subject-trigger:hover,
+        .subject-trigger[aria-expanded="true"] {
+            border-color: var(--neon);
+            box-shadow: 0 0 0 3px rgba(160, 107, 255, .12);
+        }
+
+        .subject-trigger-icon {
+            font-size: 16px;
+            line-height: 1;
+        }
+
+        .subject-trigger-text {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .subject-trigger-arrow {
+            color: var(--neon);
+            font-size: 13px;
+        }
+
+        .subject-popup[hidden] {
+            display: none !important;
+        }
+
+        .subject-popup {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            right: 0;
+            z-index: 300;
+            width: min(460px, 100%);
+            max-height: 340px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            background: var(--card-bg);
+            box-shadow: 0 22px 60px rgba(4, 2, 16, .35);
+        }
+
+        .subject-popup-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--border);
+            background: var(--neon-glow);
+            font-size: 13px;
+        }
+
+        .subject-popup-close {
+            width: 28px;
+            height: 28px;
+            display: grid;
+            place-items: center;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--card-bg);
+            color: var(--text);
+            font-size: 18px;
+            cursor: pointer;
+        }
+
+        .subject-popup-close:hover {
+            border-color: var(--neon);
+            color: var(--neon);
+        }
+
+        .subject-popup-search {
+            padding: 10px 12px 0;
+        }
+
+        .subject-popup-search input {
+            width: 100%;
+            padding: 9px 11px;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            background: var(--card-bg);
+            color: var(--text);
+            outline: 0;
+            font-size: 12px;
+        }
+
+        .subject-popup-search input:focus {
+            border-color: var(--neon);
+            box-shadow: 0 0 0 3px rgba(160, 107, 255, .12);
+        }
+
+        .subject-popup .subject-picker {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            padding: 12px;
+            gap: 12px;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+        }
+
+        .subject-popup-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 14px;
+            border-top: 1px solid var(--border);
+            background: var(--neon-glow);
+        }
+
+        .subject-popup-note {
+            color: var(--sub-text);
+            font-size: 10px;
+        }
+
+        .subject-popup-done {
+            padding: 7px 14px;
+            border: 0;
+            border-radius: 9px;
+            background: var(--gradient);
+            color: #160a24;
+            font-size: 11px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .hint {
+            margin: 0;
+            color: var(--sub-text);
+            font-size: 11px;
+            line-height: 1.6;
+        }
 </style>
 
     <link rel="stylesheet" href="../assets/back-button.css">
     <script src="../assets/display-settings-head.js"></script>
+    <script src="../assets/curriculum.js"></script>
 </head>
 
 <body>
@@ -2966,6 +3702,206 @@ if (isset($_GET['edit'])) {
     <?php endif; ?>
 
 
+    <!-- =================================================
+         ANNOUNCEMENT RECORDS / SEARCH
+    ================================================== -->
+
+    <section class="card records-card" id="records">
+
+        <div class="records-head">
+            <div>
+                <h3>Announcement Records</h3>
+                <p>
+                    Search your posts by month, semester, school year, or date range.
+                    Both current and archived announcements are included.
+                </p>
+            </div>
+        </div>
+
+        <form
+            method="GET"
+            action="<?= e($current_page) ?>#records"
+            class="records-filters"
+        >
+
+            <div class="records-field" style="flex:2 1 220px;">
+                <label for="recordSearch">Search</label>
+                <input
+                    id="recordSearch"
+                    name="search"
+                    type="search"
+                    value="<?= e($record_search) ?>"
+                    placeholder="Title, subject, or category..."
+                >
+            </div>
+
+            <div class="records-field">
+                <label for="recordPeriod">Period</label>
+                <select id="recordPeriod" name="period">
+                    <option value="all" <?= $record_period === 'all' ? 'selected' : '' ?>>All time</option>
+                    <option value="this_month" <?= $record_period === 'this_month' ? 'selected' : '' ?>>This month</option>
+                    <option value="last_month" <?= $record_period === 'last_month' ? 'selected' : '' ?>>Last month</option>
+                    <option value="this_semester" <?= $record_period === 'this_semester' ? 'selected' : '' ?>>This semester</option>
+                    <option value="last_semester" <?= $record_period === 'last_semester' ? 'selected' : '' ?>>Previous semester</option>
+                    <option value="this_year" <?= $record_period === 'this_year' ? 'selected' : '' ?>>This year</option>
+                    <option value="last_year" <?= $record_period === 'last_year' ? 'selected' : '' ?>>Last year</option>
+                    <option value="custom" <?= $record_period === 'custom' ? 'selected' : '' ?>>Custom date range</option>
+                </select>
+            </div>
+
+            <div class="records-field">
+                <label for="recordStatus">Status</label>
+                <select id="recordStatus" name="status">
+                    <option value="all" <?= $record_status === 'all' ? 'selected' : '' ?>>All</option>
+                    <option value="active" <?= $record_status === 'active' ? 'selected' : '' ?>>Active</option>
+                    <option value="unactive" <?= $record_status === 'unactive' ? 'selected' : '' ?>>Archived</option>
+                </select>
+            </div>
+
+            <div class="records-field">
+                <label for="dateFrom">From</label>
+                <input
+                    id="dateFrom"
+                    name="date_from"
+                    type="date"
+                    value="<?= e($date_from) ?>"
+                >
+            </div>
+
+            <div class="records-field">
+                <label for="dateTo">To</label>
+                <input
+                    id="dateTo"
+                    name="date_to"
+                    type="date"
+                    value="<?= e($date_to) ?>"
+                >
+            </div>
+
+            <div class="records-actions">
+                <button type="submit" class="records-search-btn">🔍 Search</button>
+                <a href="<?= e($current_page) ?>#records" class="records-clear-btn">Clear</a>
+            </div>
+
+        </form>
+
+        <div class="records-summary">
+            Showing
+            <strong><?= count($records) ?></strong>
+            record<?= count($records) === 1 ? '' : 's' ?><?php if ($record_period !== 'all'): ?>
+                · Period: <strong><?= e(str_replace('_', ' ', $record_period)) ?></strong>
+            <?php endif; ?><?php if ($record_search !== ''): ?>
+                · Search: <strong>"<?= e($record_search) ?>"</strong>
+            <?php endif; ?>
+        </div>
+
+        <div class="records-table-wrap">
+
+            <table class="records-table">
+
+                <thead>
+                    <tr>
+                        <th>Date Posted</th>
+                        <th>Announcement</th>
+                        <th>Class</th>
+                        <th>Period</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    <?php if (!empty($records)): ?>
+
+                        <?php foreach ($records as $record): ?>
+
+                            <?php
+                            $recordTime = !empty($record['created_at'])
+                                ? strtotime((string) $record['created_at'])
+                                : false;
+                            $recordStatus = strtolower((string) ($record['status'] ?? 'active'));
+                            ?>
+
+                            <tr>
+
+                                <td>
+                                    <?= $recordTime !== false
+                                        ? e(date('M d, Y', $recordTime))
+                                        : '—' ?>
+                                    <?php if ($recordTime !== false): ?>
+                                        <div class="records-sub">
+                                            <?= e(date('h:i A', $recordTime)) ?>
+                                        </div>
+                                    <?php endif; ?>
+                                </td>
+
+                                <td>
+                                    <div class="records-title">
+                                        <?= e($record['title'] ?? 'Untitled') ?>
+                                    </div>
+                                    <div class="records-sub">
+                                        <?= e($record['subject'] ?? 'General') ?>
+                                        <?php if (!empty($record['category'])): ?>
+                                            · <?= e($record['category']) ?>
+                                        <?php endif; ?>
+                                    </div>
+                                </td>
+
+                                <td>
+                                    <?= e($record['year_level'] ?? 'All Years') ?>
+                                    <?php if (!empty($record['section'])): ?>
+                                        · <?= e($record['section']) ?>
+                                    <?php endif; ?>
+                                </td>
+
+                                <td>
+                                    <?= e($record['semester'] ?? '—') ?>
+                                    <div class="records-sub">
+                                        <?= e($record['academic_year'] ?? '—') ?>
+                                    </div>
+                                </td>
+
+                                <td>
+                                    <span class="records-status <?= $recordStatus === 'unactive' ? 'unactive' : 'active' ?>">
+                                        <?= $recordStatus === 'unactive' ? 'Archived' : 'Active' ?>
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <a
+                                        class="records-edit"
+                                        href="<?= e($current_page) ?>?edit=<?= (int) $record['id'] ?>#editFormCard"
+                                    >
+                                        Edit
+                                    </a>
+                                </td>
+
+                            </tr>
+
+                        <?php endforeach; ?>
+
+                    <?php else: ?>
+
+                        <tr>
+                            <td colspan="6">
+                                <div class="records-empty">
+                                    No announcements match these filters. Try another period or search keyword.
+                                </div>
+                            </td>
+                        </tr>
+
+                    <?php endif; ?>
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+
     <div class="grid-layout">
 
 
@@ -3119,26 +4055,6 @@ if (isset($_GET['edit'])) {
                 </div>
 
 
-                <div class="form-group">
-
-                    <label>
-                        Subject / Course Code
-                    </label>
-
-                    <input
-                        type="text"
-                        name="subject"
-                        placeholder="e.g. ITELECT1"
-                        style="text-transform: uppercase;"
-                        oninput="this.value = this.value.toUpperCase();"
-                        value="<?= e(
-                            $edit_data['subject'] ?? ''
-                        ) ?>"
-                    >
-
-                </div>
-
-
                 <div
                     class="form-target-grid"
                     style="
@@ -3177,7 +4093,7 @@ if (isset($_GET['edit'])) {
                             ?? 'All Years';
                         ?>
 
-                        <select name="year_level">
+                        <select name="year_level" id="yearLevelSelect">
 
                             <option
                                 value="All Years"
@@ -3235,19 +4151,131 @@ if (isset($_GET['edit'])) {
                             Target Section
                         </label>
 
-                        <input
-                            type="text"
-                            name="section"
-                            placeholder="e.g. 3A or ALL"
-                            style="text-transform: uppercase;"
-                            oninput="this.value = this.value.toUpperCase();"
-                            value="<?= e(
-                                $edit_data['section']
-                                ?? 'All'
-                            ) ?>"
-                        >
+                        <div class="picker-row">
+
+                            <select id="sectionPicker" aria-label="Choose a section">
+                                <option value="">Choose…</option>
+                                <option value="All">All</option>
+                                <option value="A">A</option>
+                                <option value="B">B</option>
+                                <option value="C">C</option>
+                                <option value="D">D</option>
+                            </select>
+
+                            <input
+                                type="text"
+                                name="section"
+                                id="sectionInput"
+                                list="sectionCodes"
+                                placeholder="e.g. 3A or ALL"
+                                style="text-transform: uppercase;"
+                                oninput="this.value = this.value.toUpperCase();"
+                                value="<?= e(
+                                    $edit_data['section']
+                                    ?? 'All'
+                                ) ?>"
+                            >
+
+                        </div>
+
+                        <datalist id="sectionCodes">
+                            <option value="All"></option>
+                            <option value="A"></option>
+                            <option value="B"></option>
+                            <option value="C"></option>
+                            <option value="D"></option>
+                            <option value="3A"></option>
+                            <option value="3B"></option>
+                            <option value="3C"></option>
+                            <option value="3D"></option>
+                            <option value="4A"></option>
+                            <option value="4B"></option>
+                            <option value="4C"></option>
+                            <option value="4D"></option>
+                        </datalist>
 
                     </div>
+
+                </div>
+
+
+                <?php $currentSubject = trim((string) ($edit_data['subject'] ?? '')); ?>
+
+                <div class="form-group subject-field">
+
+                    <label>
+                        Subject / Course Code
+                    </label>
+
+                    <div class="subject-popup-anchor">
+
+                    <button
+                        type="button"
+                        class="subject-trigger"
+                        id="subjectTrigger"
+                        aria-haspopup="dialog"
+                        aria-expanded="false"
+                        aria-controls="subjectPopup"
+                    >
+                        <span class="subject-trigger-icon">📘</span>
+                        <span class="subject-trigger-text" id="subjectTriggerText">
+                            <?= $currentSubject !== '' ? e($currentSubject) : 'Select subject code' ?>
+                        </span>
+                        <span class="subject-trigger-arrow">▾</span>
+                    </button>
+
+                    <input
+                        type="hidden"
+                        name="subject"
+                        id="subjectInput"
+                        value="<?= e($currentSubject) ?>"
+                    >
+
+                    <div
+                        class="subject-popup"
+                        id="subjectPopup"
+                        role="dialog"
+                        aria-label="Choose subject code"
+                        hidden
+                    >
+                        <div class="subject-popup-head">
+                            <strong>Choose Subject Code</strong>
+                            <button
+                                type="button"
+                                class="subject-popup-close"
+                                id="subjectPopupClose"
+                                aria-label="Close subject picker"
+                            >×</button>
+                        </div>
+
+                        <div class="subject-popup-search">
+                            <input
+                                id="subjectPopupSearch"
+                                type="search"
+                                placeholder="Search subject code..."
+                                aria-label="Search subject code"
+                            >
+                        </div>
+
+                        <div class="subject-picker" id="annSubjectPicker"></div>
+
+                        <div class="subject-popup-foot">
+                            <span class="subject-popup-note">
+                                Codes follow the CDM curriculum.
+                            </span>
+                            <button
+                                type="button"
+                                class="subject-popup-done"
+                                id="subjectPopupDone"
+                            >Done</button>
+                        </div>
+                    </div>
+
+                    </div>
+
+                    <p class="hint" id="subjectHint">
+                        Choose a course and year level above to see the codes for this semester.
+                    </p>
 
                 </div>
 
@@ -3269,9 +4297,60 @@ if (isset($_GET['edit'])) {
                 </div>
 
 
+                <!-- COMPACT ADD-ON ICONS -->
+                <div class="addon-toolbar" aria-label="Optional add-ons">
+
+                    <span class="addon-toolbar-label">Add-ons</span>
+
+                    <button
+                        type="button"
+                        class="addon-btn"
+                        data-target="attachmentField"
+                        title="Attach a file"
+                        aria-label="Attach a file"
+                    >📎</button>
+
+                    <button
+                        type="button"
+                        class="addon-btn"
+                        data-target="youtubeField"
+                        title="YouTube video link"
+                        aria-label="YouTube video link"
+                    >▶️</button>
+
+                    <button
+                        type="button"
+                        class="addon-btn"
+                        data-target="meetField"
+                        title="Google Meet link"
+                        aria-label="Google Meet link"
+                    >📹</button>
+
+                    <button
+                        type="button"
+                        class="addon-btn"
+                        data-target="quizField"
+                        title="Quiz or exam link"
+                        aria-label="Quiz or exam link"
+                    >📝</button>
+
+                    <button
+                        type="button"
+                        class="addon-btn"
+                        data-target="deadlineField"
+                        title="Submission deadline"
+                        aria-label="Submission deadline"
+                    >⏰</button>
+
+                </div>
+
                 <!-- FILE ATTACHMENT -->
 
-                <div class="form-group">
+                <div
+                    class="form-group addon-target"
+                    id="attachmentField"
+                    <?= empty($edit_data['attachment']) ? 'hidden' : '' ?>
+                >
 
                     <label>
                         📎 File Attachment
@@ -3319,9 +4398,9 @@ if (isset($_GET['edit'])) {
                 <!-- GOOGLE MEET -->
 
                 <div
-                    class="form-group"
+                    class="form-group addon-target"
                     id="meetField"
-                    style="display:block;"
+                    <?= empty($edit_data['meet_link']) ? 'hidden' : '' ?>
                 >
 
                     <label>
@@ -3344,9 +4423,9 @@ if (isset($_GET['edit'])) {
                 <!-- GOOGLE FORM -->
 
                 <div
-                    class="form-group"
+                    class="form-group addon-target"
                     id="quizField"
-                    style="display:block;"
+                    <?= empty($edit_data['quiz_link']) ? 'hidden' : '' ?>
                 >
 
                     <label>
@@ -3368,7 +4447,11 @@ if (isset($_GET['edit'])) {
 
 
                 <!-- YOUTUBE VIDEO LINK -->
-                <div class="form-group" id="youtubeField">
+                <div
+                    class="form-group addon-target"
+                    id="youtubeField"
+                    <?= empty($edit_data['youtube_link']) ? 'hidden' : '' ?>
+                >
                     <label>▶️ YouTube Video Link</label>
                     <input
                         type="url"
@@ -3382,9 +4465,9 @@ if (isset($_GET['edit'])) {
                 <!-- DEADLINE -->
 
                 <div
-                    class="form-group"
+                    class="form-group addon-target"
                     id="deadlineField"
-                    style="display:block;"
+                    <?= empty($edit_data['deadline']) && !in_array($current_category, ['Activity', 'Quiz', 'Exam'], true) ? 'hidden' : '' ?>
                 >
 
                     <label>
@@ -4066,41 +5149,315 @@ if (
 
 
 // =========================================================
+// CURRICULUM SUBJECT / SECTION PICKERS + ADD-ON ICON TOGGLES
+// =========================================================
+
+(function () {
+
+    const curriculum = window.NoteSphereCurriculum || {};
+    const activeSem = <?= json_encode($active_sem) ?>;
+
+    const courseEl = document.getElementById('target_course');
+    const yearEl = document.getElementById('yearLevelSelect');
+    const subjectInput = document.getElementById('subjectInput');
+    const subjectPickerBox = document.getElementById('annSubjectPicker');
+    const subjectTrigger = document.getElementById('subjectTrigger');
+    const subjectTriggerText = document.getElementById('subjectTriggerText');
+    const subjectPopup = document.getElementById('subjectPopup');
+    const subjectPopupSearch = document.getElementById('subjectPopupSearch');
+    const subjectPopupClose = document.getElementById('subjectPopupClose');
+    const subjectPopupDone = document.getElementById('subjectPopupDone');
+    const sectionPicker = document.getElementById('sectionPicker');
+    const sectionInput = document.getElementById('sectionInput');
+
+    function selectedSubjectCode() {
+        return subjectInput ? subjectInput.value.trim().toUpperCase() : '';
+    }
+
+    function updateSubjectDisplay(code) {
+        if (!subjectTriggerText) return;
+        subjectTriggerText.textContent = code
+            ? code.toUpperCase()
+            : 'Select subject code';
+    }
+
+    function setSubjectCode(code) {
+        if (subjectInput) subjectInput.value = code ? code.toUpperCase() : '';
+        updateSubjectDisplay(code);
+    }
+
+    function openSubjectPopup() {
+        if (!subjectPopup) return;
+        subjectPopup.hidden = false;
+        if (subjectTrigger) subjectTrigger.setAttribute('aria-expanded', 'true');
+        if (subjectPopupSearch) {
+            subjectPopupSearch.value = '';
+            filterSubjectChips('');
+            subjectPopupSearch.focus();
+        }
+    }
+
+    function closeSubjectPopup() {
+        if (!subjectPopup) return;
+        subjectPopup.hidden = true;
+        if (subjectTrigger) subjectTrigger.setAttribute('aria-expanded', 'false');
+    }
+
+    function filterSubjectChips(term) {
+        if (!subjectPickerBox) return;
+
+        const query = (term || '').trim().toUpperCase();
+
+        subjectPickerBox.querySelectorAll('.subject-chip').forEach(function (chip) {
+            const input = chip.querySelector('input');
+            const code = input ? input.value.toUpperCase() : '';
+            chip.hidden = query !== '' && code.indexOf(query) === -1;
+        });
+
+        subjectPickerBox.querySelectorAll('.subject-group').forEach(function (group) {
+            const visible = Array.from(group.querySelectorAll('.subject-chip'))
+                .some(function (chip) { return !chip.hidden; });
+            group.hidden = !visible;
+        });
+    }
+
+    if (subjectTrigger) {
+        subjectTrigger.addEventListener('click', function () {
+            if (subjectPopup && subjectPopup.hidden) openSubjectPopup();
+            else closeSubjectPopup();
+        });
+    }
+
+    if (subjectPopupClose) subjectPopupClose.addEventListener('click', closeSubjectPopup);
+    if (subjectPopupDone) subjectPopupDone.addEventListener('click', closeSubjectPopup);
+
+    if (subjectPopupSearch) {
+        subjectPopupSearch.addEventListener('input', function () {
+            filterSubjectChips(subjectPopupSearch.value);
+        });
+    }
+
+    document.addEventListener('click', function (event) {
+        if (!subjectPopup || subjectPopup.hidden) return;
+        if (subjectPopup.contains(event.target) || event.target === subjectTrigger) return;
+        closeSubjectPopup();
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && subjectPopup && !subjectPopup.hidden) {
+            closeSubjectPopup();
+        }
+    });
+
+    // Specific codes only: chosen course + year level + active semester.
+    function buildYearsToRender() {
+        const course = courseEl ? courseEl.value : 'All Courses';
+        const year = yearEl ? yearEl.value : 'All Years';
+        const result = {};
+
+        if (
+            course !== 'All Courses' &&
+            year !== 'All Years' &&
+            curriculum[course]
+        ) {
+            const years = curriculum[course].years || {};
+            const semesterCodes =
+                years[year] && years[year][activeSem];
+
+            if (semesterCodes && semesterCodes.length) {
+                result[year] = {};
+                result[year][activeSem] = semesterCodes;
+            }
+        }
+
+        return result;
+    }
+
+    function makeChip(code, checked) {
+        const label = document.createElement('label');
+        label.className = 'subject-chip';
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.value = code;
+        checkbox.checked = checked;
+
+        checkbox.addEventListener('change', function () {
+            if (checkbox.checked) {
+                subjectPickerBox.querySelectorAll('.subject-chip input').forEach(function (other) {
+                    if (other !== checkbox) other.checked = false;
+                });
+                setSubjectCode(code);
+                closeSubjectPopup();
+            } else {
+                setSubjectCode('');
+            }
+        });
+
+        const text = document.createElement('span');
+        text.textContent = code;
+
+        label.appendChild(checkbox);
+        label.appendChild(text);
+        return label;
+    }
+
+    function renderSubjectPicker() {
+        if (!subjectPickerBox) return;
+
+        const yearsToRender = buildYearsToRender();
+        const current = selectedSubjectCode();
+        const allowed = {};
+
+        Object.keys(yearsToRender).forEach(function (yearName) {
+            Object.keys(yearsToRender[yearName]).forEach(function (semester) {
+                (yearsToRender[yearName][semester] || []).forEach(function (code) {
+                    allowed[code] = true;
+                });
+            });
+        });
+
+        subjectPickerBox.innerHTML = '';
+        subjectPickerBox.classList.toggle(
+            'is-empty',
+            Object.keys(yearsToRender).length === 0
+        );
+
+        if (!Object.keys(yearsToRender).length) {
+            const empty = document.createElement('p');
+            empty.className = 'hint';
+            empty.textContent = 'Choose a course and year level above to see the subject codes for this semester.';
+            subjectPickerBox.appendChild(empty);
+            updateSubjectDisplay(current);
+            return;
+        }
+
+        Object.keys(yearsToRender).forEach(function (yearName) {
+            Object.keys(yearsToRender[yearName]).forEach(function (semester) {
+                const codes = yearsToRender[yearName][semester] || [];
+                if (!codes.length) return;
+
+                const group = document.createElement('div');
+                group.className = 'subject-group';
+
+                const title = document.createElement('div');
+                title.className = 'subject-group-title';
+                title.textContent = yearName + ' · ' + semester;
+
+                const grid = document.createElement('div');
+                grid.className = 'subject-grid';
+
+                codes.forEach(function (code) {
+                    grid.appendChild(makeChip(code, code === current));
+                });
+
+                group.appendChild(title);
+                group.appendChild(grid);
+                subjectPickerBox.appendChild(group);
+            });
+        });
+
+        // Keep an existing/custom code visible even if it is not in this curriculum view.
+        if (current && !allowed[current]) {
+            const group = document.createElement('div');
+            group.className = 'subject-group';
+
+            const title = document.createElement('div');
+            title.className = 'subject-group-title';
+            title.textContent = 'Selected / Custom code';
+
+            const grid = document.createElement('div');
+            grid.className = 'subject-grid';
+            grid.appendChild(makeChip(current, true));
+
+            group.appendChild(title);
+            group.appendChild(grid);
+            subjectPickerBox.appendChild(group);
+        }
+
+        updateSubjectDisplay(current);
+    }
+
+    [courseEl, yearEl].forEach(function (el) {
+        if (el) el.addEventListener('change', renderSubjectPicker);
+    });
+
+    if (sectionPicker) {
+        sectionPicker.addEventListener('change', function () {
+            if (sectionPicker.value && sectionInput) {
+                sectionInput.value = sectionPicker.value;
+            }
+        });
+
+        if (sectionInput) {
+            const currentSection = sectionInput.value.trim().toUpperCase();
+            const sectionOption = Array.from(sectionPicker.options)
+                .find(function (option) { return option.value === currentSection; });
+            if (sectionOption) sectionPicker.value = currentSection;
+        }
+    }
+
+    renderSubjectPicker();
+
+    // Icon buttons reveal/hide the optional link and deadline fields.
+    document.querySelectorAll('.addon-btn').forEach(function (button) {
+        const field = document.getElementById(button.dataset.target);
+        if (!field) return;
+
+        function syncButton() {
+            button.classList.toggle('active', !field.hidden);
+        }
+
+        syncButton();
+
+        button.addEventListener('click', function () {
+            field.hidden = !field.hidden;
+            syncButton();
+            if (typeof window.updateDeadlineRequired === 'function') {
+                window.updateDeadlineRequired();
+            }
+        });
+    });
+
+})();
+
+
+// =========================================================
 // CONDITIONAL FIELDS
 // =========================================================
 
-function toggleFields() {
+window.updateDeadlineRequired = function () {
 
     const cat =
         document.getElementById(
             'categorySelect'
         ).value;
 
-    const meetField =
-        document.getElementById(
-            'meetField'
-        );
-
-    const quizField =
-        document.getElementById(
-            'quizField'
-        );
-
     const deadlineField =
         document.getElementById(
             'deadlineField'
         );
 
-    // Keep both link fields and the deadline visible for every category.
-    // Links remain optional; a deadline is required for activities, quizzes, and exams.
-    meetField.style.display = 'block';
-    quizField.style.display = 'block';
-    deadlineField.style.display = 'block';
-
-    const deadlineInput = deadlineField.querySelector('input[name="deadline"]');
-    if (deadlineInput) {
-        deadlineInput.required = ['Activity', 'Quiz', 'Exam'].includes(cat);
+    if (!deadlineField) {
+        return;
     }
+
+    // A deadline is only required for activities, quizzes, and exams,
+    // and only while the deadline field is actually shown.
+    const needsDeadline =
+        ['Activity', 'Quiz', 'Exam'].indexOf(cat) !== -1;
+
+    const deadlineInput =
+        deadlineField.querySelector('input[name="deadline"]');
+
+    if (deadlineInput) {
+        deadlineInput.required =
+            needsDeadline && !deadlineField.hidden;
+    }
+};
+
+function toggleFields() {
+    window.updateDeadlineRequired();
 }
 
 
@@ -4203,7 +5560,7 @@ function confirmRestore(id, title) {
         showCancelButton: true,
         confirmButtonText: 'Yes, Restore',
         cancelButtonText: 'Cancel',
-        confirmButtonColor: '#2ecc71',
+        confirmButtonColor: '#a06bff',
         cancelButtonColor: '#64748b',
         reverseButtons: true
     }).then((result) => {
@@ -4326,7 +5683,7 @@ Swal.fire({
     ) ?>,
 
     confirmButtonColor:
-        '#2ecc71',
+        '#a06bff',
 
     timer: 2200,
 
@@ -4362,5 +5719,7 @@ Swal.fire({
 
 </script>
 <script src="../assets/cloudinary_upload.js"></script>
+
+<?php include __DIR__ . '/professor_guide.php'; ?>
 </body>
 </html>

@@ -694,6 +694,10 @@ unset($_SESSION['swal']);
 
 <title>Manage Users | NoteSphere</title>
 
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <style>
@@ -725,9 +729,6 @@ body.dark {
 body {
     font-family:Arial,Helvetica,sans-serif;
     background:var(--bg);
-    background-image:url('../assets/Untitled design.png');
-    background-size:cover;
-    background-attachment:fixed;
     color:var(--text);
     min-height:100vh;
     transition:background .25s,color .25s;
@@ -1251,22 +1252,174 @@ select.form-input option { background:var(--card); color:var(--text); }
     .modal-footer { padding:16px 20px; flex-direction:column-reverse; }
     .modal-btn { width:100%; }
 }
+
+/* =====================================================
+   WEBSITE-MATCHED ADMIN UI + SIDEBAR
+====================================================== */
+:root {
+    --primary:#a06bff;
+    --primary-light:#ff6eb4;
+    --pink:#ff6eb4; --violet:#a06bff; --blue:#4cc9ff;
+    --gradient:linear-gradient(105deg,#ff6eb4 0%,#a06bff 50%,#4cc9ff 100%);
+    --glow:rgba(160,107,255,.35);
+    --bg:#f7f5ff; --card:rgba(255,255,255,.74);
+    --text:#1b1533; --muted:#66617f;
+    --border:rgba(27,21,51,.11);
+    --shadow:0 20px 50px rgba(70,40,140,.12);
+}
+body.dark {
+    --bg:#080713; --card:rgba(255,255,255,.035);
+    --text:#f8f6ff; --muted:#a7a2c3;
+    --border:rgba(255,255,255,.10);
+    --shadow:0 24px 60px rgba(4,2,16,.45);
+}
+
+body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+
+.main { margin-left:250px; transition:margin-left .25s ease; }
+
+/* Same sidebar as the admin dashboard */
+.sidebar {
+    position:fixed; top:0; left:0; bottom:0; width:250px; z-index:100;
+    padding:25px 18px; display:flex; flex-direction:column;
+    background:var(--card); border-right:1px solid var(--border);
+    backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+    overflow-y:auto;
+}
+.logo-section {
+    display:flex; align-items:center; gap:12px;
+    padding:5px 10px 25px; margin-bottom:25px;
+    border-bottom:1px solid var(--border);
+}
+.logo-section img { width:48px; height:auto; }
+.logo-text { font-size:21px; font-weight:800; color:var(--violet); letter-spacing:-.03em; }
+.admin-label { font-size:13px; font-weight:700; color:var(--text); padding:0 10px 4px; }
+.admin-role-label { font-size:11px; color:var(--muted); padding:0 10px 18px; }
+.sidebar-menu { display:flex; flex-direction:column; gap:7px; }
+.sidebar-link {
+    display:flex; align-items:center; gap:12px;
+    padding:12px 14px; border-radius:10px;
+    color:var(--muted); font-size:14px; font-weight:600;
+    transition:.2s ease;
+}
+.sidebar-link svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+.sidebar-link:hover { background:rgba(160,107,255,.1); color:var(--violet); }
+.sidebar-link.active { background:linear-gradient(105deg,rgba(255,110,180,.18),rgba(160,107,255,.28)); color:var(--text); }
+.sidebar-link.logout { margin-top:auto; }
+.sidebar-link.logout:hover { background:rgba(255,110,180,.12); color:var(--pink); }
+
+/* Icon-only back button - does not cover the page title */
+.ns-back-btn {
+    position:fixed; top:18px; left:270px; z-index:301;
+    width:40px; height:40px; padding:0;
+    display:grid; place-items:center;
+    border:1px solid var(--border); border-radius:50%;
+    background:var(--card); color:var(--text);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    font-family:inherit; cursor:pointer; transition:all .2s ease; box-shadow:var(--shadow);
+}
+.ns-back-btn svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.ns-back-btn:hover { border-color:var(--violet); background:rgba(160,107,255,.12); color:var(--violet); }
+
+.topbar { background:var(--card); border-bottom:1px solid var(--border); backdrop-filter:blur(18px); padding-left:78px; }
+.page-heading h1 { font-size:1.4rem; font-weight:800; letter-spacing:-.04em; }
+.content-title h2 { font-size:1.5rem; letter-spacing:-.04em; }
+.stat-card,.users-card { background:var(--card); border:1px solid var(--border); border-radius:20px; box-shadow:var(--shadow); backdrop-filter:blur(14px); }
+.stat-icon { background:linear-gradient(140deg,rgba(255,110,180,.16),rgba(76,201,255,.12)); color:var(--pink); }
+.add-professor-btn,.search-btn { border:0!important; background:var(--gradient)!important; color:#160a24!important; box-shadow:0 14px 38px var(--glow); }
+.role-tab { border:1px solid var(--border); color:var(--muted); }
+.role-tab.active { background:var(--gradient)!important; border-color:transparent!important; color:#160a24!important; }
+tbody tr:hover { background:rgba(160,107,255,.06); }
+.form-input,select.form-input { border-color:var(--border); background:rgba(255,255,255,.05); color:var(--text); border-radius:10px; }
+.modal { background:var(--card); border:1px solid var(--border); border-radius:22px; color:var(--text); }
+
+@media(max-width:900px) {
+    .sidebar { transform:translateX(-100%); }
+    .main { margin-left:0; }
+    .ns-back-btn { left:16px; }
+    .topbar { padding-left:74px; }
+}
 </style>
+    <link rel="stylesheet" href="admin_dark_controls.css">
     <link rel="stylesheet" href="../assets/back-button.css">
     <script src="../assets/display-settings-head.js"></script>
 </head>
 
 <body>
 
-<button type="button" class="back-btn"
+<!-- SIDEBAR (same design as admin dashboard) -->
+<aside class="sidebar">
+
+    <div class="logo-section">
+        <img src="../assets/icon-512-maskable.png?v=8" alt="CDM Logo">
+        <div class="logo-text">NoteSphere</div>
+    </div>
+
+    <div class="admin-label"><?= e($admin_name) ?></div>
+    <div class="admin-role-label">Administrator</div>
+
+    <nav class="sidebar-menu">
+
+        <a href="admin_dashboard.php" class="sidebar-link">
+            <span class="sidebar-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"></path><path d="M5 9.5V21h14V9.5"></path><path d="M9 21v-7h6v7"></path></svg>
+            </span>
+            <span>Dashboard</span>
+        </a>
+
+        <a href="manage_users.php" class="sidebar-link active">
+            <span class="sidebar-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+            </span>
+            <span>Manage Users</span>
+        </a>
+
+        <a href="manage_notes.php" class="sidebar-link">
+            <span class="sidebar-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"></path><path d="M8 8h8"></path><path d="M8 12h8"></path><path d="M8 16h5"></path></svg>
+            </span>
+            <span>Manage Notes</span>
+        </a>
+
+        <a href="manage_helpboard.php" class="sidebar-link">
+            <span class="sidebar-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.8c-.9.8-1.7 1.3-1.7 2.7"></path><path d="M12 17h.01"></path></svg>
+            </span>
+            <span>Helpboard</span>
+        </a>
+
+        <a href="manage_announcements.php" class="sidebar-link">
+            <span class="sidebar-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h4l9-5v12l-9-5H4z"></path><path d="M8 13v5"></path><path d="M20 9v6"></path></svg>
+            </span>
+            <span>Announcements</span>
+        </a>
+
+        <a href="manage_storage.php" class="sidebar-link">
+            <span class="sidebar-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"></ellipse><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5"></path><path d="M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"></path></svg>
+            </span>
+            <span>Academic Settings</span>
+        </a>
+
+        <a href="../auth/logout.php" class="sidebar-link logout">
+            <span class="sidebar-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5"></path><path d="M15 12H3"></path><path d="M21 3v18"></path></svg>
+            </span>
+            <span>Logout</span>
+        </a>
+
+    </nav>
+
+</aside>
+
+<button type="button" class="ns-back-btn"
         onclick="goBack()"
         title="Back to Admin Dashboard"
         aria-label="Back to Admin Dashboard">
-    <svg viewBox="0 0 24 24" fill="none"
-         stroke="currentColor" stroke-width="2"
-         stroke-linecap="round" stroke-linejoin="round">
-        <path d="M18 6L6 18"></path>
-        <path d="M6 6l12 12"></path>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M19 12H5"></path>
+        <polyline points="12 19 5 12 12 5"></polyline>
     </svg>
 </button>
 
@@ -2028,5 +2181,8 @@ Swal.fire({
 });
 </script>
 <?php endif; ?>
+
+<?php include __DIR__ . '/admin_guide.php'; ?>
+<?php include __DIR__ . '/admin_notification_bell.php'; ?>
 </body>
 </html>

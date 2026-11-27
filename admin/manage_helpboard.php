@@ -31,6 +31,50 @@ $flash = $_SESSION['manage_helpboard_flash'] ?? null;
 unset($_SESSION['manage_helpboard_flash']);
 
 // ---------------------------------------------------------
+// Help Board posting setting (student Post button on/off)
+// ---------------------------------------------------------
+
+try {
+    $conn->exec("
+        CREATE TABLE IF NOT EXISTS help_board_settings (
+            id INT NOT NULL PRIMARY KEY,
+            posting_enabled TINYINT(1) NOT NULL DEFAULT 1,
+            updated_by INT NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB
+        DEFAULT CHARSET=utf8mb4
+    ");
+
+    $conn->exec("
+        INSERT IGNORE INTO help_board_settings
+        (id, posting_enabled)
+        VALUES (1, 1)
+    ");
+} catch (PDOException $e) {
+    error_log(
+        'Help Board settings setup failed: ' . $e->getMessage()
+    );
+}
+
+$postingEnabled = 1;
+
+try {
+    $postingStmt = $conn->query(
+        'SELECT posting_enabled FROM help_board_settings WHERE id = 1 LIMIT 1'
+    );
+
+    $postingRow = $postingStmt->fetch(PDO::FETCH_ASSOC);
+
+    if ($postingRow) {
+        $postingEnabled = (int)$postingRow['posting_enabled'];
+    }
+} catch (PDOException $e) {
+    // Fail-safe: report posting as disabled when it cannot be read.
+    $postingEnabled = 0;
+}
+
+// ---------------------------------------------------------
 // Helper functions
 // ---------------------------------------------------------
 
@@ -301,6 +345,54 @@ try {
         }
 
         $action = (string)($_POST['action'] ?? '');
+
+        // -------------------------------------------------
+        // Toggle student posting on the Help Board
+        // -------------------------------------------------
+
+        if (
+            $action === 'help_posting_enable' ||
+            $action === 'help_posting_disable'
+        ) {
+            try {
+                $newPostingState =
+                    $action === 'help_posting_enable' ? 1 : 0;
+
+                $savePosting = $conn->prepare(
+                    'INSERT INTO help_board_settings ' .
+                    '(id, posting_enabled, updated_by) VALUES (1, ?, ?) ' .
+                    'ON DUPLICATE KEY UPDATE ' .
+                    'posting_enabled = VALUES(posting_enabled), ' .
+                    'updated_by = VALUES(updated_by)'
+                );
+
+                $savePosting->execute([
+                    $newPostingState,
+                    (int)$_SESSION['user_id']
+                ]);
+
+                hb_redirect(
+                    'success',
+                    $newPostingState === 1
+                        ? 'Student posting on the Help Board is now enabled.'
+                        : 'Student posting on the Help Board is now disabled.',
+                    $filter,
+                    $search
+                );
+            } catch (Throwable $toggleError) {
+                error_log(
+                    'Help Board posting toggle failed: ' .
+                    $toggleError->getMessage()
+                );
+
+                hb_redirect(
+                    'error',
+                    'Unable to update the Help Board posting setting.',
+                    $filter,
+                    $search
+                );
+            }
+        }
 
         $postId = filter_var(
             $_POST['question_id'] ?? null,
@@ -676,20 +768,32 @@ try {
 
 <style>
 :root {
-    --navy: #233961;
-    --blue: #3D8BFF;
-    --bg: #f4f7fb;
-    --card: #ffffff;
-    --text: #000000;
-    --muted: #000000;
-    --border: #e3eaf3;
+    /* Dashboard / website-matched palette */
+    --primary: #a06bff;
+    --primary-light: #ff6eb4;
+    --pink: #ff6eb4;
+    --violet: #a06bff;
+    --blue: #4cc9ff;
+    --gradient: linear-gradient(105deg,#ff6eb4 0%,#a06bff 50%,#4cc9ff 100%);
+    --glow: rgba(160,107,255,.35);
+
+    /* Legacy aliases used by this page */
+    --navy: #a06bff;
+    --bg: #f7f5ff;
+    --card: rgba(255,255,255,.74);
+    --text: #1b1533;
+    --muted: #66617f;
+    --border: rgba(27,21,51,.11);
+    --sidebar: #ffffff;
+
     --green: #12804a;
-    --green-bg: #e7f8ee;
+    --green-bg: rgba(18,128,74,.12);
     --amber: #986000;
-    --amber-bg: #fff4d7;
+    --amber-bg: rgba(245,158,11,.14);
     --red: #c73535;
-    --red-bg: #ffebeb;
-    --shadow: 0 10px 28px rgba(35,57,97,.07);
+    --red-bg: rgba(199,53,53,.12);
+
+    --shadow: 0 20px 50px rgba(70,40,140,.12);
 }
 
 * {
@@ -699,24 +803,25 @@ try {
 body {
     margin: 0;
     background: var(--bg);
-    background-image: url('../assets/Untitled design.png');
-    background-size: cover;
-    background-attachment: fixed;
     color: var(--text);
     font-family: 'Plus Jakarta Sans', sans-serif;
     font-size: 14px;
 }
 
 body.dark {
-    --bg: #101827;
-    --card: #182337;
-    --text: #eef4ff;
-    --muted: #a2b0c5;
-    --border: #2a3950;
-    --shadow: 0 10px 28px rgba(0,0,0,.18);
-    --green-bg: #153b2b;
-    --amber-bg: #49391a;
-    --red-bg: #482626;
+    --bg: #080713;
+    --card: rgba(255,255,255,.035);
+    --text: #f8f6ff;
+    --muted: #a7a2c3;
+    --border: rgba(255,255,255,.10);
+    --sidebar: rgba(20,17,42,.88);
+    --shadow: 0 24px 60px rgba(4,2,16,.45);
+    --green: #4ade80;
+    --green-bg: rgba(18,128,74,.18);
+    --amber: #fbbf24;
+    --amber-bg: rgba(245,158,11,.18);
+    --red: #f87171;
+    --red-bg: rgba(199,53,53,.18);
 }
 
 .back-x {
@@ -1124,12 +1229,505 @@ tbody tr:last-child td {
         min-width: 0;
     }
 }
+
+/* =====================================================
+   DASHBOARD-STYLE SIDEBAR
+====================================================== */
+
+.sidebar {
+    width: 250px;
+    background: var(--card);
+    border-right: 1px solid var(--border);
+    padding: 25px 18px;
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1100;
+    overflow-y: auto;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow: var(--shadow);
+}
+
+.logo-section {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 5px 10px 25px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 25px;
+}
+
+.logo-text {
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: -.03em;
+    color: #a06bff;
+}
+
+body.dark .logo-text {
+    color: #ffffff;
+}
+
+.admin-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    padding: 0 10px 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.admin-role-label {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 0 10px 18px;
+}
+
+.sidebar-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.sidebar-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    transition: .2s ease;
+}
+
+.sidebar-link:hover {
+    background: rgba(160, 107, 255, .10);
+    color: #a06bff;
+}
+
+.sidebar-link.active {
+    background: linear-gradient(105deg, rgba(255, 110, 180, .18), rgba(160, 107, 255, .28));
+    color: var(--text);
+}
+
+.sidebar-icon {
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.sidebar-icon svg {
+    width: 19px;
+    height: 19px;
+    display: block;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Help Board posting control */
+
+.posting-control {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    min-width: min(330px, 100%);
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+}
+
+.posting-control.is-on {
+    border-color: rgba(18, 128, 74, .35);
+}
+
+.posting-control.is-off {
+    border-color: rgba(199, 53, 53, .35);
+}
+
+.posting-label {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.posting-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    font-size: 15px;
+    font-weight: 800;
+}
+
+.posting-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 0 4px rgba(18, 128, 74, .15);
+}
+
+.posting-control.is-off .posting-dot {
+    background: var(--red);
+    box-shadow: 0 0 0 4px rgba(199, 53, 53, .15);
+}
+
+.posting-hint {
+    max-width: 230px;
+    margin-top: 4px;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--muted);
+}
+
+.btn-enable {
+    background: var(--green-bg);
+    color: var(--green);
+}
+
+.btn-disable {
+    background: var(--red-bg);
+    color: var(--red);
+}
+
+.container {
+    margin: 0 0 0 250px;
+    max-width: none;
+    padding: 32px 28px 45px;
+}
+
+.back-x {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .sidebar {
+        display: none;
+    }
+
+    .container {
+        margin-left: 0;
+        max-width: none;
+        padding: 76px 16px 30px;
+    }
+
+    .back-x {
+        display: grid;
+    }
+}
+
+/* =====================================================
+   DASHBOARD-MATCHED COMPONENTS
+====================================================== */
+
+.sidebar {
+    background: var(--sidebar);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+}
+
+.logo-section { border-bottom-color: var(--border); }
+
+.sidebar-link:hover {
+    background: rgba(160, 107, 255, .10);
+    color: var(--violet);
+}
+
+.sidebar-link.active {
+    background: linear-gradient(105deg, rgba(255, 110, 180, .18), rgba(160, 107, 255, .28));
+    color: var(--text);
+}
+
+.stat-card,
+.panel,
+.posting-control {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+
+.stat-icon {
+    border-radius: 13px;
+    background: linear-gradient(140deg, rgba(255, 110, 180, .16), rgba(76, 201, 255, .12));
+    color: var(--pink);
+}
+
+.stat-label {
+    text-transform: uppercase;
+    letter-spacing: .08em;
+}
+
+.stat-value {
+    font-weight: 800;
+    letter-spacing: -.04em;
+}
+
+.page-title {
+    font-weight: 800;
+    letter-spacing: -.04em;
+}
+
+.eyebrow { color: var(--violet); }
+
+.filter.active {
+    background: var(--gradient) !important;
+    border-color: transparent !important;
+    color: #160a24 !important;
+}
+
+.filter:not(.active):hover {
+    border-color: rgba(160, 107, 255, .45);
+    color: var(--violet);
+}
+
+.btn-search,
+.btn-approve {
+    background: var(--gradient) !important;
+    color: #160a24 !important;
+}
+
+.btn-reject:hover,
+.btn-delete:hover {
+    filter: brightness(.94);
+}
+
+.search-input:focus {
+    border-color: var(--violet);
+    box-shadow: 0 0 0 3px rgba(160, 107, 255, .15);
+}
+
+.row-actions .btn {
+    border-radius: 10px;
+}
+
+tbody tr:hover {
+    background: rgba(160, 107, 255, .06);
+}
+
+.empty-icon {
+    color: var(--violet);
+}
 </style>
+    <link rel="stylesheet" href="admin_dark_controls.css">
     <link rel="stylesheet" href="../assets/back-button.css">
     <script src="../assets/display-settings-head.js"></script>
 </head>
 
 <body>
+
+<!-- =====================================================
+     SIDEBAR
+====================================================== -->
+
+<aside class="sidebar">
+
+    <div class="logo-section">
+
+        <img src="../assets/icon-512-maskable.png?v=8" alt="CDM Logo" style="width:48px;height:auto;">
+
+        <div class="logo-text">
+            NoteSphere
+        </div>
+
+    </div>
+
+    <div class="admin-label">
+        <?= hb_e($_SESSION['full_name'] ?? 'Administrator') ?>
+    </div>
+
+    <div class="admin-role-label">
+        Administrator
+    </div>
+
+    <nav class="sidebar-menu">
+
+        <!-- DASHBOARD -->
+
+        <a
+            href="admin_dashboard.php"
+            class="sidebar-link"
+        >
+
+            <span class="sidebar-icon">
+
+                <svg viewBox="0 0 24 24">
+                    <path d="M3 10.5L12 3l9 7.5"></path>
+                    <path d="M5 9.5V21h14V9.5"></path>
+                    <path d="M9 21v-7h6v7"></path>
+                </svg>
+
+            </span>
+
+            <span>
+                Dashboard
+            </span>
+
+        </a>
+
+        <!-- MANAGE USERS -->
+
+        <a
+            href="manage_users.php"
+            class="sidebar-link"
+        >
+
+            <span class="sidebar-icon">
+
+                <svg viewBox="0 0 24 24">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="9" cy="7" r="4"></circle>
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+
+            </span>
+
+            <span>
+                Manage Users
+            </span>
+
+        </a>
+
+        <!-- MANAGE NOTES -->
+
+        <a
+            href="manage_notes.php"
+            class="sidebar-link"
+        >
+
+            <span class="sidebar-icon">
+
+                <svg viewBox="0 0 24 24">
+                    <path d="M4 4h16v16H4z"></path>
+                    <path d="M8 8h8"></path>
+                    <path d="M8 12h8"></path>
+                    <path d="M8 16h5"></path>
+                </svg>
+
+            </span>
+
+            <span>
+                Manage Notes
+            </span>
+
+        </a>
+
+        <!-- HELPBOARD -->
+
+        <a
+            href="manage_helpboard.php"
+            class="sidebar-link active"
+        >
+
+            <span class="sidebar-icon">
+
+                <svg viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.8c-.9.8-1.7 1.3-1.7 2.7"></path>
+                    <path d="M12 17h.01"></path>
+                </svg>
+
+            </span>
+
+            <span>
+                Helpboard
+            </span>
+
+        </a>
+
+        <!-- ANNOUNCEMENTS -->
+
+        <a
+            href="manage_announcements.php"
+            class="sidebar-link"
+        >
+
+            <span class="sidebar-icon">
+
+                <svg viewBox="0 0 24 24">
+                    <path d="M4 11h4l9-5v12l-9-5H4z"></path>
+                    <path d="M8 13v5"></path>
+                    <path d="M20 9v6"></path>
+                </svg>
+
+            </span>
+
+            <span>
+                Announcements
+            </span>
+
+        </a>
+
+        <!-- STORAGE -->
+
+        <a
+            href="manage_storage.php"
+            class="sidebar-link"
+        >
+
+            <span class="sidebar-icon">
+
+                <svg viewBox="0 0 24 24">
+                    <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
+                    <path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5"></path>
+                    <path d="M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"></path>
+                </svg>
+
+            </span>
+
+            <span>
+                Academic Settings
+            </span>
+
+        </a>
+
+        <!-- LOGOUT -->
+
+        <a
+            href="../auth/logout.php"
+            class="sidebar-link"
+            id="logoutLink"
+        >
+
+            <span class="sidebar-icon">
+
+                <svg viewBox="0 0 24 24">
+                    <path d="M10 17l5-5-5-5"></path>
+                    <path d="M15 12H3"></path>
+                    <path d="M21 3v18"></path>
+                </svg>
+
+            </span>
+
+            <span>
+                Logout
+            </span>
+
+        </a>
+
+    </nav>
+
+</aside>
 
 <a
     class="back-x"
@@ -1147,6 +1745,56 @@ tbody tr:last-child td {
             <p class="subtitle">
                 Review, approve, reject, search, and manage student Help Board questions.
             </p>
+        </div>
+
+        <div class="posting-control <?= $postingEnabled === 1 ? 'is-on' : 'is-off' ?>">
+            <div class="posting-copy">
+                <div class="posting-label">Student Posting</div>
+
+                <div class="posting-status">
+                    <span class="posting-dot"></span>
+                    <?= $postingEnabled === 1 ? 'Enabled' : 'Disabled' ?>
+                </div>
+
+                <div class="posting-hint">
+                    <?= $postingEnabled === 1
+                        ? 'Students can post new questions on the Help Board.'
+                        : 'The Post Question button is turned off for students.' ?>
+                </div>
+            </div>
+
+            <form
+                class="inline-form posting-form"
+                method="post"
+                data-action="<?= $postingEnabled === 1
+                    ? 'help_posting_disable'
+                    : 'help_posting_enable' ?>"
+            >
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="<?= hb_e($csrfToken) ?>"
+                >
+
+                <input
+                    type="hidden"
+                    name="action"
+                    value="<?= $postingEnabled === 1
+                        ? 'help_posting_disable'
+                        : 'help_posting_enable' ?>"
+                >
+
+                <button
+                    class="btn <?= $postingEnabled === 1
+                        ? 'btn-disable'
+                        : 'btn-enable' ?>"
+                    type="submit"
+                >
+                    <?= $postingEnabled === 1
+                        ? 'Turn Off Posting'
+                        : 'Turn On Posting' ?>
+                </button>
+            </form>
         </div>
     </div>
 
@@ -1581,8 +2229,36 @@ tbody tr:last-child td {
                     : (reject ? 'Yes, reject' : 'Yes, delete'),
                 cancelButtonText: 'Cancel',
                 confirmButtonColor: approve
-                    ? '#12804a'
-                    : (reject ? '#986000' : '#c73535'),
+                    ? '#a06bff'
+                    : (reject ? '#f59e0b' : '#dc2626'),
+                reverseButtons: true
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    form.submit();
+                }
+            });
+        });
+    });
+
+    // Confirmation for turning student posting on or off.
+    document.querySelectorAll('.posting-form').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+
+            const enable = form.dataset.action === 'help_posting_enable';
+
+            Swal.fire({
+                title: enable
+                    ? 'Turn on student posting?'
+                    : 'Turn off student posting?',
+                text: enable
+                    ? 'Students will be able to post new questions on the Help Board again.'
+                    : 'Students will no longer be able to post new questions on the Help Board. Existing posts stay visible.',
+                icon: enable ? 'question' : 'warning',
+                showCancelButton: true,
+                confirmButtonText: enable ? 'Yes, turn on' : 'Yes, turn off',
+                cancelButtonText: 'Cancel',
+                confirmButtonColor: enable ? '#a06bff' : '#dc2626',
                 reverseButtons: true
             }).then(function (result) {
                 if (result.isConfirmed) {
@@ -1601,10 +2277,31 @@ tbody tr:last-child td {
             ($flash['type'] ?? '') === 'success' ? 'Success' : 'Notice'
         ) ?>,
         text: <?= json_encode((string)$flash['message']) ?>,
-        confirmButtonColor: '#3D8BFF'
+        confirmButtonColor: '#a06bff'
     });
     <?php endif; ?>
 })();
 </script>
+
+<!-- =====================================================
+     SIDEBAR ACTIVE LINK
+====================================================== -->
+<script>
+(function () {
+    var path = window.location.pathname.split('/').pop() || 'manage_helpboard.php';
+
+    document.querySelectorAll('.sidebar-link').forEach(function (link) {
+        var href = (link.getAttribute('href') || '')
+            .split('/')
+            .pop()
+            .split('?')[0];
+
+        link.classList.toggle('active', Boolean(href) && href === path);
+    });
+})();
+</script>
+
+<?php include __DIR__ . '/admin_guide.php'; ?>
+<?php include __DIR__ . '/admin_notification_bell.php'; ?>
 </body>
 </html>

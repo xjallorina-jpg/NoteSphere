@@ -481,11 +481,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $conn->prepare("UPDATE help_questions SET moderation_status='approved' WHERE id=?")
                      ->execute([$questionId]);
                 $autoApproved = true;
-            } elseif ($aiReview['approve'] === false) {
+            } else {
+                // Post stays pending: alert admins in-app and via push.
+                $reviewReason = (string) ($aiReview['reason'] ?? '');
+                $reviewMessage = 'Title: ' . $title . ' | Submitted by user #' . $user_id;
+                if ($reviewReason !== '') {
+                    $reviewMessage .= ' | Reason: ' . $reviewReason;
+                }
                 ns_notify_admins_review(
                     $conn,
-                    'AI flagged a Help Board post',
-                    'Title: ' . $title . ' | Reason: ' . ($aiReview['reason'] !== '' ? $aiReview['reason'] : 'Not clearly school-related.')
+                    'Help Board post awaiting approval',
+                    $reviewMessage,
+                    '/NoteSphere/admin/manage_helpboard.php?status=pending',
+                    'notesphere-approval-help-' . $questionId
                 );
             }
 

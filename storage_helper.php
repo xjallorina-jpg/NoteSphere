@@ -618,6 +618,10 @@ if (!defined('NOTESPHERE_STORAGE_LOADED')) {
         $role,
         $incomingBytes
     ) {
+        if (!ns_storage_limit_active()) {
+            return true;
+        }
+
         try {
             $storage = ns_get_user_storage(
                 $pdo,
@@ -654,6 +658,10 @@ if (!defined('NOTESPHERE_STORAGE_LOADED')) {
         $incomingBytes,
         $oldFileBytes = 0
     ) {
+        if (!ns_storage_limit_active()) {
+            return true;
+        }
+
         try {
             $storage = ns_get_user_storage(
                 $pdo,

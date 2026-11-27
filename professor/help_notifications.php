@@ -2388,6 +2388,8 @@ if (!empty($professor_name)) {
     );
 
 </script>
+
+<?php include __DIR__ . '/professor_guide.php'; ?>
 </body>
 
 </html>

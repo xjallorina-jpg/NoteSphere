@@ -10,24 +10,69 @@ require_once __DIR__ . '/PHPMailer-master/PHPMailer-master/src/SMTP.php';
 
 use PHPMailer\PHPMailer\PHPMailer;
 
-function ns_notify_admins_review(PDO $conn, string $title, string $message): void
-{
+function ns_notify_admins_review(
+    PDO $conn,
+    string $title,
+    string $message,
+    string $url = '/NoteSphere/admin/admin_dashboard.php',
+    string $tag = ''
+): void {
+    $adminIds = [];
+
     try {
         $admins = $conn->query(
             "SELECT user_id FROM `users` WHERE `role` = 'admin'"
         )->fetchAll(PDO::FETCH_ASSOC);
 
-        $stmt = $conn->prepare(
-            "INSERT INTO `notifications`
-                (`user_id`, `type`, `title`, `message`, `is_read`, `created_at`)
-             VALUES (?, 'content_review', ?, ?, 0, NOW())"
-        );
-
         foreach ($admins as $admin) {
-            $stmt->execute([(int) $admin['user_id'], $title, $message]);
+            $adminIds[] = (int) $admin['user_id'];
+        }
+
+        if ($adminIds !== []) {
+            $stmt = $conn->prepare(
+                "INSERT INTO `notifications`
+                    (`user_id`, `type`, `title`, `message`, `is_read`, `created_at`)
+                 VALUES (?, 'content_review', ?, ?, 0, NOW())"
+            );
+
+            foreach ($adminIds as $adminId) {
+                $stmt->execute([$adminId, $title, $message]);
+            }
         }
     } catch (Throwable $error) {
         error_log('NoteSphere admin review notification failed: ' . $error->getMessage());
+    }
+
+    // Push to admins so they are alerted even when the dashboard is closed.
+    if (
+        $adminIds === [] ||
+        !function_exists('curl_init') ||
+        !function_exists('ns_push_server_url')
+    ) {
+        return;
+    }
+
+    try {
+        $pushPayload = json_encode([
+            'title' => $title,
+            'body' => $message,
+            'tag' => $tag !== '' ? $tag : ('notesphere-content-review-' . md5($title . $message)),
+            'url' => $url,
+            'user_ids' => $adminIds
+        ]);
+
+        $ch = curl_init(ns_push_server_url('notify'));
+        if ($ch !== false) {
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $pushPayload);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'Accept: application/json']);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 1);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 2);
+            curl_exec($ch);
+        }
+    } catch (Throwable $error) {
+        error_log('NoteSphere admin review push failed: ' . $error->getMessage());
     }
 }
 

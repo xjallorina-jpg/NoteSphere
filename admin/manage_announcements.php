@@ -415,25 +415,41 @@ $professor_count = count($announcements);
 
     <style>
         :root {
-            --primary: #233961;
-            --primary-light: #3D8BFF;
-            --background: #f5f7fb;
-            --card: #ffffff;
-            --text: #000000;
-            --muted: #000000;
-            --border: #e5e7eb;
+            /* Dashboard / website-matched palette */
+            --primary: #a06bff;
+            --primary-light: #ff6eb4;
+            --pink: #ff6eb4;
+            --violet: #a06bff;
+            --blue: #4cc9ff;
+            --gradient:
+                linear-gradient(
+                    105deg,
+                    #ff6eb4 0%,
+                    #a06bff 50%,
+                    #4cc9ff 100%
+                );
+            --glow: rgba(160, 107, 255, .35);
+
+            --background: #f7f5ff;
+            --card: rgba(255, 255, 255, .74);
+            --text: #1b1533;
+            --muted: #66617f;
+            --border: rgba(27, 21, 51, .11);
+            --sidebar: #ffffff;
+
             --danger: #dc2626;
             --success: #16a34a;
-            --shadow: 0 10px 30px rgba(15, 23, 42, 0.07);
+            --shadow: 0 20px 50px rgba(70, 40, 140, .12);
         }
 
         body.dark-mode {
-            --background: #0f172a;
-            --card: #111827;
-            --text: #f8fafc;
-            --muted: #94a3b8;
-            --border: #243044;
-            --shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+            --background: #080713;
+            --card: rgba(255, 255, 255, .035);
+            --text: #f8f6ff;
+            --muted: #a7a2c3;
+            --border: rgba(255, 255, 255, .10);
+            --sidebar: rgba(20, 17, 42, .88);
+            --shadow: 0 24px 60px rgba(4, 2, 16, .45);
         }
 
         * {
@@ -446,9 +462,6 @@ $professor_count = count($announcements);
         body {
             min-height: 100vh;
             background: var(--background);
-            background-image: url('../assets/Untitled design.png');
-            background-size: cover;
-            background-attachment: fixed;
             color: var(--text);
             transition: background 0.25s ease, color 0.25s ease;
         }
@@ -1017,12 +1030,562 @@ $professor_count = count($announcements);
                 padding-left: 12px;
             }
         }
+
+        /* =====================================================
+           DASHBOARD-STYLE SIDEBAR
+        ===================================================== */
+
+        .sidebar {
+            width: 250px;
+            background: var(--card);
+            border-right: 1px solid var(--border);
+            padding: 25px 18px;
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 1100;
+            overflow-y: auto;
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            box-shadow: var(--shadow);
+        }
+
+        .logo-section {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 5px 10px 25px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 25px;
+        }
+
+        .logo-text {
+            font-size: 21px;
+            font-weight: 800;
+            letter-spacing: -.03em;
+            color: #a06bff;
+        }
+
+        body.dark-mode .logo-text {
+            color: #ffffff;
+        }
+
+        .admin-label {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text);
+            padding: 0 10px 4px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .admin-role-label {
+            font-size: 11px;
+            color: var(--muted);
+            padding: 0 10px 18px;
+        }
+
+        .sidebar-menu {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 14px;
+            border-radius: 10px;
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 600;
+            transition: .2s ease;
+        }
+
+        .sidebar-link:hover {
+            background: rgba(160, 107, 255, .10);
+            color: #a06bff;
+        }
+
+        .sidebar-link.active {
+            background: linear-gradient(105deg, rgba(255, 110, 180, .18), rgba(160, 107, 255, .28));
+            color: var(--text);
+        }
+
+        .sidebar-icon {
+            width: 22px;
+            height: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .sidebar-icon svg {
+            width: 19px;
+            height: 19px;
+            display: block;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .page {
+            margin-left: 250px;
+            margin-right: auto;
+            max-width: 1400px;
+        }
+
+        .topbar {
+            display: none;
+        }
+
+        /* Keep the table inside the card instead of sliding sideways */
+        .table-wrapper {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            min-width: 0;
+            table-layout: fixed;
+        }
+
+        th,
+        td {
+            white-space: normal;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+        }
+
+        th:nth-child(1),
+        td:nth-child(1) {
+            width: 19%;
+        }
+
+        th:nth-child(2),
+        td:nth-child(2) {
+            width: 33%;
+        }
+
+        th:nth-child(3),
+        td:nth-child(3) {
+            width: 23%;
+        }
+
+        th:nth-child(4),
+        td:nth-child(4) {
+            width: 13%;
+        }
+
+        th:nth-child(5),
+        td:nth-child(5) {
+            width: 12%;
+        }
+
+        @media (min-width: 1650px) {
+            .page {
+                margin-left: calc(250px + (100vw - 250px - 1400px) / 2);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                display: none;
+            }
+
+            .page {
+                margin: 0 auto;
+                max-width: 1400px;
+            }
+
+            .topbar {
+                display: flex;
+            }
+
+            th {
+                padding: 10px 8px;
+                font-size: 8px;
+            }
+
+            td {
+                padding: 12px 8px;
+                font-size: 10px;
+            }
+
+            .professor {
+                min-width: 0;
+            }
+
+            .announcement-content {
+                max-width: none;
+            }
+
+            .date {
+                white-space: normal;
+            }
+        }
+
+        /* Stack table rows as cards on phones — no sideways sliding */
+        @media (max-width: 700px) {
+            .table-wrapper {
+                overflow-x: visible;
+            }
+
+            table {
+                display: block;
+                width: 100%;
+                min-width: 0;
+                table-layout: auto;
+            }
+
+            thead {
+                display: none;
+            }
+
+            tbody {
+                display: block;
+            }
+
+            tbody tr {
+                display: block;
+                margin: 0 0 14px;
+                border: 1px solid var(--border);
+                border-radius: 14px;
+                background: var(--card);
+                overflow: hidden;
+            }
+
+            tbody tr:last-child {
+                margin-bottom: 0;
+            }
+
+            td {
+                display: block;
+                width: auto !important;
+                min-height: 40px;
+                padding: 12px 14px 12px 120px;
+                position: relative;
+                border-bottom: 1px solid var(--border);
+                font-size: 11px;
+            }
+
+            td:last-child {
+                border-bottom: 0;
+            }
+
+            td::before {
+                position: absolute;
+                top: 12px;
+                left: 14px;
+                width: 92px;
+                color: var(--muted);
+                font-size: 9px;
+                font-weight: 800;
+                letter-spacing: .04em;
+                text-transform: uppercase;
+            }
+
+            td:nth-child(1)::before { content: 'Professor'; }
+            td:nth-child(2)::before { content: 'Announcement'; }
+            td:nth-child(3)::before { content: 'Class Details'; }
+            td:nth-child(4)::before { content: 'Date Posted'; }
+            td:nth-child(5)::before { content: 'Action'; }
+
+            td[colspan] {
+                padding: 0;
+            }
+
+            td[colspan]::before {
+                display: none;
+            }
+
+            td[colspan] .empty {
+                padding: 40px 20px;
+            }
+        }
+
+        /* =====================================================
+           DASHBOARD-MATCHED COMPONENTS
+        ===================================================== */
+
+        .sidebar {
+            background: var(--sidebar);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+        }
+
+        .logo-section {
+            border-bottom-color: var(--border);
+        }
+
+        .count-card,
+        .announcement-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+        }
+
+        .count-icon {
+            border-radius: 13px;
+            background: linear-gradient(
+                140deg,
+                rgba(255, 110, 180, .16),
+                rgba(76, 201, 255, .12)
+            );
+            color: var(--pink);
+        }
+
+        .page-title {
+            font-weight: 800;
+            letter-spacing: -.04em;
+        }
+
+        th {
+            background: rgba(160, 107, 255, .04);
+        }
+
+        tbody tr:hover {
+            background: rgba(160, 107, 255, .06);
+        }
+
+        .detail-badge {
+            background: rgba(160, 107, 255, .10);
+            border-color: rgba(160, 107, 255, .18);
+            color: var(--violet);
+        }
+
+        .status-active {
+            background: rgba(22, 163, 74, .12);
+            color: #22c55e;
+        }
+
+        .status-inactive {
+            background: rgba(220, 38, 38, .12);
+            color: #f87171;
+        }
+
+        .empty-icon {
+            border-radius: 13px;
+            background: linear-gradient(
+                140deg,
+                rgba(255, 110, 180, .16),
+                rgba(76, 201, 255, .12)
+            );
+            color: var(--pink);
+            box-shadow: 0 10px 28px var(--glow);
+        }
     </style>
+    <link rel="stylesheet" href="admin_dark_controls.css">
     <link rel="stylesheet" href="../assets/back-button.css">
     <script src="../assets/display-settings-head.js"></script>
 </head>
 
 <body>
+
+    <!-- =====================================================
+         SIDEBAR
+    ====================================================== -->
+
+    <aside class="sidebar">
+
+        <div class="logo-section">
+
+            <img src="../assets/icon-512-maskable.png?v=8" alt="CDM Logo" style="width:48px;height:auto;">
+
+            <div class="logo-text">
+                NoteSphere
+            </div>
+
+        </div>
+
+        <div class="admin-label">
+            <?php echo e($admin_name); ?>
+        </div>
+
+        <div class="admin-role-label">
+            Administrator
+        </div>
+
+        <nav class="sidebar-menu">
+
+            <!-- DASHBOARD -->
+
+            <a
+                href="admin_dashboard.php"
+                class="sidebar-link"
+            >
+
+                <span class="sidebar-icon">
+
+                    <svg viewBox="0 0 24 24">
+                        <path d="M3 10.5L12 3l9 7.5"></path>
+                        <path d="M5 9.5V21h14V9.5"></path>
+                        <path d="M9 21v-7h6v7"></path>
+                    </svg>
+
+                </span>
+
+                <span>
+                    Dashboard
+                </span>
+
+            </a>
+
+            <!-- MANAGE USERS -->
+
+            <a
+                href="manage_users.php"
+                class="sidebar-link"
+            >
+
+                <span class="sidebar-icon">
+
+                    <svg viewBox="0 0 24 24">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="9" cy="7" r="4"></circle>
+                        <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                    </svg>
+
+                </span>
+
+                <span>
+                    Manage Users
+                </span>
+
+            </a>
+
+            <!-- MANAGE NOTES -->
+
+            <a
+                href="manage_notes.php"
+                class="sidebar-link"
+            >
+
+                <span class="sidebar-icon">
+
+                    <svg viewBox="0 0 24 24">
+                        <path d="M4 4h16v16H4z"></path>
+                        <path d="M8 8h8"></path>
+                        <path d="M8 12h8"></path>
+                        <path d="M8 16h5"></path>
+                    </svg>
+
+                </span>
+
+                <span>
+                    Manage Notes
+                </span>
+
+            </a>
+
+            <!-- HELPBOARD -->
+
+            <a
+                href="manage_helpboard.php"
+                class="sidebar-link"
+            >
+
+                <span class="sidebar-icon">
+
+                    <svg viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.8c-.9.8-1.7 1.3-1.7 2.7"></path>
+                        <path d="M12 17h.01"></path>
+                    </svg>
+
+                </span>
+
+                <span>
+                    Helpboard
+                </span>
+
+            </a>
+
+            <!-- ANNOUNCEMENTS -->
+
+            <a
+                href="manage_announcements.php"
+                class="sidebar-link active"
+            >
+
+                <span class="sidebar-icon">
+
+                    <svg viewBox="0 0 24 24">
+                        <path d="M4 11h4l9-5v12l-9-5H4z"></path>
+                        <path d="M8 13v5"></path>
+                        <path d="M20 9v6"></path>
+                    </svg>
+
+                </span>
+
+                <span>
+                    Announcements
+                </span>
+
+            </a>
+
+            <!-- STORAGE -->
+
+            <a
+                href="manage_storage.php"
+                class="sidebar-link"
+            >
+
+                <span class="sidebar-icon">
+
+                    <svg viewBox="0 0 24 24">
+                        <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
+                        <path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5"></path>
+                        <path d="M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"></path>
+                    </svg>
+
+                </span>
+
+                <span>
+                    Academic Settings
+                </span>
+
+            </a>
+
+            <!-- LOGOUT -->
+
+            <a
+                href="../auth/logout.php"
+                class="sidebar-link"
+                id="logoutLink"
+            >
+
+                <span class="sidebar-icon">
+
+                    <svg viewBox="0 0 24 24">
+                        <path d="M10 17l5-5-5-5"></path>
+                        <path d="M15 12H3"></path>
+                        <path d="M21 3v18"></path>
+                    </svg>
+
+                </span>
+
+                <span>
+                    Logout
+                </span>
+
+            </a>
+
+        </nav>
+
+    </aside>
 
     <!-- =====================================================
          TOPBAR
@@ -1444,7 +2007,7 @@ $professor_count = count($announcements);
                         icon: 'info',
                         title: 'Nothing to Delete',
                         text: 'There are currently no professor announcements.',
-                        confirmButtonColor: '#233961'
+                        confirmButtonColor: '#a06bff'
                     });
 
                     return;
@@ -1482,7 +2045,7 @@ $professor_count = count($announcements);
             icon: 'success',
             title: 'Success!',
             text: <?php echo json_encode($message); ?>,
-            confirmButtonColor: '#233961'
+            confirmButtonColor: '#a06bff'
         });
 
         <?php endif; ?>
@@ -1502,5 +2065,27 @@ $professor_count = count($announcements);
 
         <?php endif; ?>
     </script>
+
+    <!-- =====================================================
+         SIDEBAR ACTIVE LINK
+    ====================================================== -->
+
+    <script>
+        (function () {
+            var path = window.location.pathname.split('/').pop() || 'manage_announcements.php';
+
+            document.querySelectorAll('.sidebar-link').forEach(function (link) {
+                var href = (link.getAttribute('href') || '')
+                    .split('/')
+                    .pop()
+                    .split('?')[0];
+
+                link.classList.toggle('active', Boolean(href) && href === path);
+            });
+        })();
+    </script>
+
+<?php include __DIR__ . '/admin_guide.php'; ?>
+<?php include __DIR__ . '/admin_notification_bell.php'; ?>
 </body>
 </html>

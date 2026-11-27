@@ -13,6 +13,8 @@ require_once __DIR__ . '/../includes/db_config.php';
 /** @var PDO $conn */
 $pdo = $conn;
 
+$admin_name = (string)($_SESSION['full_name'] ?? 'Administrator');
+
 date_default_timezone_set('Asia/Manila');
 
 // =========================================================
@@ -752,15 +754,6 @@ $page_title = 'Manage Notes';
 
             background:
                 var(--background);
-
-            background-image:
-                url('../assets/Untitled design.png');
-
-            background-size:
-                cover;
-
-            background-attachment:
-                fixed;
 
             color:
                 var(--text);
@@ -2125,7 +2118,7 @@ $page_title = 'Manage Notes';
             }
 
 
-            .topbar-left h1 {
+            .page-heading h1 {
 
                 font-size:
                     18px;
@@ -2210,8 +2203,279 @@ $page_title = 'Manage Notes';
             }
         }
 
-    </style>
+    /* =====================================================
+       WEBSITE-MATCHED ADMIN UI + SIDEBAR
+    ====================================================== */
+    :root {
+        --primary:#a06bff;
+        --primary-light:#ff6eb4;
+        --pink:#ff6eb4; --violet:#a06bff; --blue:#4cc9ff;
+        --gradient:linear-gradient(105deg,#ff6eb4 0%,#a06bff 50%,#4cc9ff 100%);
+        --glow:rgba(160,107,255,.35);
+        --background:#f7f5ff; --card:rgba(255,255,255,.74);
+        --text:#1b1533; --muted:#66617f;
+        --border:rgba(27,21,51,.11);
+        --shadow:0 20px 50px rgba(70,40,140,.12);
+    }
+    body.dark-mode {
+        --background:#080713; --card:rgba(255,255,255,.035);
+        --text:#f8f6ff; --muted:#a7a2c3;
+        --border:rgba(255,255,255,.10);
+        --shadow:0 24px 60px rgba(4,2,16,.45);
+    }
 
+    .topbar { background:var(--card); border-bottom:1px solid var(--border); backdrop-filter:blur(18px); padding-left:30px; z-index:400; }
+    .page-heading h1 { font-size:1.4rem; font-weight:800; letter-spacing:-.04em; }
+    .page-heading p { font-size:.78rem; color:var(--muted); margin-top:4px; }
+    .stat-card,.filter-card,.table-card {
+        background:var(--card); border:1px solid var(--border);
+        border-radius:20px; box-shadow:var(--shadow); backdrop-filter:blur(14px);
+    }
+    .stat-icon { background:linear-gradient(140deg,rgba(255,110,180,.16),rgba(76,201,255,.12)); color:var(--pink); }
+    .stat-icon svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .filter-btn.active { background:var(--gradient)!important; color:#160a24!important; border-color:transparent!important; }
+    .action-btn.approve-btn { background:var(--gradient)!important; color:#160a24!important; border-color:transparent!important; }
+
+    /* =====================================================
+       FIT-TO-SCREEN: scales with the monitor size
+    ====================================================== */
+    .content { padding:clamp(16px,2.2vw,30px); max-width:100%; }
+    .page-header { margin-bottom:clamp(14px,1.8vw,24px); }
+    .stats-grid {
+        grid-template-columns:repeat(auto-fit,minmax(clamp(150px,16vw,210px),1fr));
+        gap:clamp(10px,1.2vw,16px);
+        margin-bottom:clamp(12px,1.5vw,22px);
+    }
+    .stat-card { padding:clamp(12px,1.4vw,18px); gap:clamp(9px,1vw,14px); }
+    .filter-card { padding:clamp(11px,1.2vw,15px); margin-bottom:clamp(12px,1.4vw,18px); gap:clamp(10px,1vw,15px); }
+    .filter-buttons { gap:clamp(5px,.6vw,8px); }
+    .filter-btn { padding:clamp(7px,.8vw,9px) clamp(9px,1vw,13px); font-size:clamp(.7rem,.9vw,.8rem); }
+    .table-header { padding:clamp(12px,1.4vw,18px) clamp(14px,1.6vw,20px); }
+    .table-wrapper { width:100%; overflow-x:auto; }
+    table {
+        min-width:min(900px,100%);
+        table-layout:auto;
+    }
+    th,td {
+        padding:clamp(9px,1vw,13px) clamp(9px,1.1vw,16px);
+        font-size:clamp(.72rem,.9vw,.82rem);
+        word-break:break-word;
+        overflow-wrap:anywhere;
+    }
+    .action-buttons { flex-wrap:wrap; gap:6px; }
+    .empty-state { padding:clamp(28px,5vw,55px) 16px; }
+    .empty-icon { width:clamp(44px,5vw,58px); height:clamp(44px,5vw,58px); }
+    .empty-icon svg { width:60%; height:60%; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+
+    @media(max-width:760px) {
+        table { min-width:0; font-size:.72rem; }
+        th,td { padding:8px 9px; }
+        .table-wrapper { overflow-x:visible; }
+    }
+
+    /* =====================================================
+       COMPACT PRO FINISH — dense, no wasted vertical space
+    ====================================================== */
+    .topbar { min-height:66px; }
+    .topbar::before {
+        content:''; position:absolute; left:0; top:0; bottom:0; width:4px;
+        background:var(--gradient);
+    }
+    .page-heading h1 { font-size:1.3rem; }
+    .content { padding-top:20px; }
+
+    .page-header { display:flex; align-items:end; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+    .page-title { font-size:1.25rem; font-weight:800; letter-spacing:-.035em; }
+    .page-description { font-size:.78rem; color:var(--muted); }
+
+    .stat-card { min-height:82px; }
+    .stat-icon { width:42px; height:42px; flex:0 0 42px; }
+    .stat-label { font-size:.68rem; text-transform:uppercase; letter-spacing:.08em; }
+    .stat-number { font-size:1.7rem; font-weight:800; letter-spacing:-.05em; line-height:1.1; }
+    .stat-card.pending .stat-icon { background:rgba(245,158,11,.14); color:#f59e0b; }
+    .stat-card.approved .stat-icon { background:rgba(34,197,94,.14); color:#22c55e; }
+
+    .filter-card { padding:12px 14px; }
+    .filter-title { font-size:.78rem; }
+    .filter-subtitle { font-size:.66rem; }
+    .filter-btn { padding:7px 12px; font-size:.76rem; }
+
+    .table-card { margin-top:0; }
+    .table-header { padding:14px 18px; }
+    .table-title { font-size:.92rem; }
+    .table-description { font-size:.7rem; }
+    th { font-size:.68rem; text-transform:uppercase; letter-spacing:.07em; }
+    tbody tr { transition:background .15s ease; }
+    tbody tr:hover { background:rgba(160,107,255,.06); }
+
+    .empty-state { padding:34px 16px; }
+    .empty-icon {
+        border-radius:14px;
+        background:linear-gradient(140deg,rgba(255,110,180,.14),rgba(76,201,255,.12));
+        color:var(--violet);
+        box-shadow:0 10px 28px var(--glow);
+    }
+    .empty-title { font-size:1rem; letter-spacing:-.02em; }
+    .empty-text { font-size:.8rem; }
+
+    /* =====================================================
+       PRO OVERVIEW REDESIGN — visually distinct upgrade
+    ====================================================== */
+    .page-header {
+        position:relative; overflow:hidden;
+        padding:clamp(16px,2vw,24px) clamp(18px,2.2vw,28px);
+        border:1px solid rgba(160,107,255,.32); border-radius:20px;
+        background:
+            radial-gradient(circle at 12% 10%,rgba(255,110,180,.15),transparent 45%),
+            radial-gradient(circle at 88% 90%,rgba(76,201,255,.15),transparent 45%),
+            var(--card);
+        box-shadow:var(--shadow); backdrop-filter:blur(14px);
+    }
+    .page-title { font-size:clamp(1.35rem,2.4vw,1.9rem); letter-spacing:-.045em; }
+    .page-description { font-size:.84rem; max-width:640px; line-height:1.6; }
+
+    .stat-card { position:relative; overflow:hidden; border-radius:16px; }
+    .stat-card::after {
+        content:''; position:absolute; left:0; right:0; bottom:0; height:3px;
+        background:var(--gradient); opacity:.8;
+    }
+    .stat-card.pending::after { background:linear-gradient(90deg,#f59e0b,#ff6eb4); }
+    .stat-card.approved::after { background:linear-gradient(90deg,#22c55e,#4cc9ff); }
+
+    .filter-card {
+        border-radius:16px;
+        background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.1),transparent 60%),var(--card);
+    }
+    .table-card { border-radius:20px; }
+    .table-header { background:linear-gradient(90deg,rgba(160,107,255,.08),transparent); }
+
+    .empty-icon {
+        width:64px; height:64px; border-radius:50%;
+        border:1px solid rgba(160,107,255,.4);
+        background:linear-gradient(140deg,rgba(255,110,180,.16),rgba(76,201,255,.12));
+        color:var(--violet);
+    }
+    .empty-icon svg { width:30px; height:30px; }
+    .empty-title { font-size:1.1rem; margin-bottom:6px; }
+    .empty-actions { margin-top:14px; }
+    .empty-actions a {
+        display:inline-flex; align-items:center; gap:7px;
+        padding:9px 16px; border:1px solid rgba(160,107,255,.45); border-radius:10px;
+        background:rgba(160,107,255,.12); color:var(--text);
+        font-size:.78rem; font-weight:800; text-decoration:none;
+    }
+    .empty-actions a:hover { background:rgba(160,107,255,.22); }
+
+    /* =====================================================
+       DASHBOARD-STYLE SIDEBAR
+    ====================================================== */
+    .sidebar {
+        width:250px;
+        background:var(--card);
+        border-right:1px solid var(--border);
+        padding:25px 18px;
+        position:fixed;
+        top:0; bottom:0; left:0;
+        z-index:1000;
+        overflow-y:auto;
+        backdrop-filter:blur(18px);
+        -webkit-backdrop-filter:blur(18px);
+    }
+
+    .logo-section {
+        display:flex;
+        align-items:center;
+        gap:12px;
+        padding:5px 10px 25px;
+        border-bottom:1px solid var(--border);
+        margin-bottom:25px;
+    }
+
+    .logo-text {
+        font-size:21px;
+        font-weight:800;
+        letter-spacing:-.03em;
+        color:var(--violet);
+    }
+
+    body.dark-mode .logo-text { color:#ffffff; }
+
+    .admin-label {
+        font-size:13px;
+        font-weight:700;
+        color:var(--text);
+        padding:0 10px 4px;
+        overflow:hidden;
+        text-overflow:ellipsis;
+        white-space:nowrap;
+    }
+
+    .admin-role-label {
+        font-size:11px;
+        color:var(--muted);
+        padding:0 10px 18px;
+    }
+
+    .sidebar-menu {
+        display:flex;
+        flex-direction:column;
+        gap:7px;
+    }
+
+    .sidebar-link {
+        display:flex;
+        align-items:center;
+        gap:12px;
+        padding:12px 14px;
+        border-radius:10px;
+        color:var(--muted);
+        text-decoration:none;
+        font-size:14px;
+        font-weight:600;
+        transition:0.2s ease;
+    }
+
+    .sidebar-link:hover {
+        background:rgba(160,107,255,.10);
+        color:var(--violet);
+    }
+
+    .sidebar-link.active {
+        background:linear-gradient(105deg,rgba(255,110,180,.18),rgba(160,107,255,.28));
+        color:var(--text);
+    }
+
+    .sidebar-icon {
+        width:22px;
+        height:22px;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        flex-shrink:0;
+    }
+
+    .sidebar-icon svg {
+        width:19px;
+        height:19px;
+        display:block;
+        fill:none;
+        stroke:currentColor;
+        stroke-width:2;
+        stroke-linecap:round;
+        stroke-linejoin:round;
+    }
+
+    .main {
+        margin-left:250px;
+        width:auto;
+    }
+
+    @media (max-width:768px) {
+        .sidebar { display:none; }
+        .main { margin-left:0; }
+    }
+    </style>
+    <link rel="stylesheet" href="admin_dark_controls.css">
     <link rel="stylesheet" href="../assets/back-button.css">
     <script src="../assets/display-settings-head.js"></script>
 </head>
@@ -2220,33 +2484,198 @@ $page_title = 'Manage Notes';
 <body>
 
     <!-- =====================================================
-         X / BACK BUTTON
-         DIRECTLY GOES TO ADMIN DASHBOARD
-    ====================================================== -->
+         SIDEBAR
+    ===================================================== -->
 
-    <a
-        href="admin_dashboard.php"
-        class="back-btn"
-        title="Back to Admin Dashboard"
-        aria-label="Back to Admin Dashboard"
-    >
+    <aside class="sidebar">
 
-        <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-        >
+        <div class="logo-section">
 
-            <path d="M18 6L6 18"></path>
+            <img src="../assets/icon-512-maskable.png?v=8" alt="CDM Logo" style="width:48px;height:auto;">
 
-            <path d="M6 6l12 12"></path>
+            <div class="logo-text">
+                NoteSphere
+            </div>
 
-        </svg>
+        </div>
 
-    </a>
+        <div class="admin-label">
+            <?php echo e($admin_name); ?>
+        </div>
 
+        <div class="admin-role-label">
+            Administrator
+        </div>
+
+        <nav class="sidebar-menu">
+
+            <!-- DASHBOARD -->
+
+            <a
+                href="admin_dashboard.php"
+                class="sidebar-link"
+            >
+
+                <span class="sidebar-icon">
+
+                    <svg viewBox="0 0 24 24">
+                        <path d="M3 10.5L12 3l9 7.5"></path>
+                        <path d="M5 9.5V21h14V9.5"></path>
+                        <path d="M9 21v-7h6v7"></path>
+                    </svg>
+
+                </span>
+
+                <span>
+                    Dashboard
+                </span>
+
+            </a>
+
+            <!-- MANAGE USERS -->
+
+            <a
+                href="manage_users.php"
+                class="sidebar-link"
+            >
+
+                <span class="sidebar-icon">
+
+                    <svg viewBox="0 0 24 24">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="9" cy="7" r="4"></circle>
+                        <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                    </svg>
+
+                </span>
+
+                <span>
+                    Manage Users
+                </span>
+
+            </a>
+
+            <!-- MANAGE NOTES -->
+
+            <a
+                href="manage_notes.php"
+                class="sidebar-link active"
+            >
+
+                <span class="sidebar-icon">
+
+                    <svg viewBox="0 0 24 24">
+                        <path d="M4 4h16v16H4z"></path>
+                        <path d="M8 8h8"></path>
+                        <path d="M8 12h8"></path>
+                        <path d="M8 16h5"></path>
+                    </svg>
+
+                </span>
+
+                <span>
+                    Manage Notes
+                </span>
+
+            </a>
+
+            <!-- HELPBOARD -->
+
+            <a
+                href="manage_helpboard.php"
+                class="sidebar-link"
+            >
+
+                <span class="sidebar-icon">
+
+                    <svg viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.8c-.9.8-1.7 1.3-1.7 2.7"></path>
+                        <path d="M12 17h.01"></path>
+                    </svg>
+
+                </span>
+
+                <span>
+                    Helpboard
+                </span>
+
+            </a>
+
+            <!-- ANNOUNCEMENTS -->
+
+            <a
+                href="manage_announcements.php"
+                class="sidebar-link"
+            >
+
+                <span class="sidebar-icon">
+
+                    <svg viewBox="0 0 24 24">
+                        <path d="M4 11h4l9-5v12l-9-5H4z"></path>
+                        <path d="M8 13v5"></path>
+                        <path d="M20 9v6"></path>
+                    </svg>
+
+                </span>
+
+                <span>
+                    Announcements
+                </span>
+
+            </a>
+
+            <!-- STORAGE -->
+
+            <a
+                href="manage_storage.php"
+                class="sidebar-link"
+            >
+
+                <span class="sidebar-icon">
+
+                    <svg viewBox="0 0 24 24">
+                        <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
+                        <path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5"></path>
+                        <path d="M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"></path>
+                    </svg>
+
+                </span>
+
+                <span>
+                    Academic Settings
+                </span>
+
+            </a>
+
+            <!-- LOGOUT -->
+
+            <a
+                href="../auth/logout.php"
+                class="sidebar-link"
+                id="logoutLink"
+            >
+
+                <span class="sidebar-icon">
+
+                    <svg viewBox="0 0 24 24">
+                        <path d="M10 17l5-5-5-5"></path>
+                        <path d="M15 12H3"></path>
+                        <path d="M21 3v18"></path>
+                    </svg>
+
+                </span>
+
+                <span>
+                    Logout
+                </span>
+
+            </a>
+
+        </nav>
+
+    </aside>
 
     <!-- =====================================================
          MAIN
@@ -2260,15 +2689,11 @@ $page_title = 'Manage Notes';
 
         <header class="topbar">
 
-            <div class="topbar-left">
+            <div class="page-heading">
 
                 <h1>
                     Manage Notes
                 </h1>
-
-                <p>
-                    Review and manage shared learning materials
-                </p>
 
             </div>
 
@@ -2292,7 +2717,7 @@ $page_title = 'Manage Notes';
                     </h2>
 
                     <p class="page-description">
-                        Review, approve, or remove uploaded student and professor learning materials.
+                        Approve or remove shared learning materials.
                     </p>
 
                 </div>
@@ -2311,7 +2736,7 @@ $page_title = 'Manage Notes';
                 <div class="stat-card">
 
                     <div class="stat-icon">
-                        ▤
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"></path><path d="M8 8h8"></path><path d="M8 12h8"></path><path d="M8 16h5"></path></svg>
                     </div>
 
                     <div>
@@ -2334,7 +2759,7 @@ $page_title = 'Manage Notes';
                 <div class="stat-card pending">
 
                     <div class="stat-icon">
-                        !
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6"></path><path d="M12 17h.01"></path></svg>
                     </div>
 
                     <div>
@@ -2357,7 +2782,7 @@ $page_title = 'Manage Notes';
                 <div class="stat-card approved">
 
                     <div class="stat-icon">
-                        ✓
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="m9 15 2 2 4-4"></path></svg>
                     </div>
 
                     <div>
@@ -2386,11 +2811,11 @@ $page_title = 'Manage Notes';
                 <div>
 
                     <div class="filter-title">
-                        Note Status
+                        Filter Notes
                     </div>
 
                     <div class="filter-subtitle">
-                        Choose which notes you want to view.
+                        Filter notes by status.
                     </div>
 
                 </div>
@@ -2478,7 +2903,7 @@ $page_title = 'Manage Notes';
 
                         <div class="table-description">
 
-                            Learning materials uploaded by students and professors.
+                            All uploaded learning materials.
 
                         </div>
 
@@ -2884,15 +3309,24 @@ $page_title = 'Manage Notes';
                                         <div class="empty-state">
 
                                             <div class="empty-icon">
-                                                ▤
+                                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                                    <path d="M4 4h16v16H4z"></path>
+                                                    <path d="M8 8h8"></path>
+                                                    <path d="M8 12h8"></path>
+                                                    <path d="M8 16h5"></path>
+                                                </svg>
                                             </div>
 
                                             <div class="empty-title">
-                                                No Notes Found
+                                                No notes found
                                             </div>
 
                                             <div class="empty-text">
-                                                There are no shared notes under this filter.
+                                                No notes match this filter yet.
+                                            </div>
+
+                                            <div class="empty-actions">
+                                                <a href="manage_notes.php">Refresh list</a>
                                             </div>
 
                                         </div>
@@ -3147,6 +3581,44 @@ $page_title = 'Manage Notes';
         <?php endif; ?>
 
     </script>
+
+
+    <!-- =====================================================
+         SIDEBAR ACTIVE LINK
+    ====================================================== -->
+
+    <script>
+
+        (function () {
+
+            var path =
+                window.location.pathname
+                    .split('/')
+                    .pop() || 'manage_notes.php';
+
+            document
+                .querySelectorAll('.sidebar-link')
+                .forEach(function (link) {
+
+                    var href = (
+                        link.getAttribute('href') || ''
+                    )
+                        .split('/')
+                        .pop()
+                        .split('?')[0];
+
+                    link.classList.toggle(
+                        'active',
+                        Boolean(href) && href === path
+                    );
+                });
+
+        })();
+
+    </script>
+
+<?php include __DIR__ . '/admin_guide.php'; ?>
+<?php include __DIR__ . '/admin_notification_bell.php'; ?>
 </body>
 
 </html>

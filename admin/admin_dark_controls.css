@@ -1,0 +1,59 @@
+/* =============================================================
+   NoteSphere - Admin dark-mode controls
+   Keeps native dropdowns, inputs and selected text readable
+   when the admin theme is dark. Supports all dark classes used
+   across the admin pages.
+   ============================================================= */
+
+::selection {
+    background: rgba(160, 107, 255, .38);
+    color: #ffffff;
+}
+
+html.dark-mode,
+body.dark-mode,
+body.dark {
+    color-scheme: dark;
+}
+
+html.dark-mode select,
+html.dark-mode input,
+html.dark-mode textarea,
+html.dark-mode button,
+body.dark-mode select,
+body.dark-mode input,
+body.dark-mode textarea,
+body.dark-mode button,
+body.dark select,
+body.dark input,
+body.dark textarea,
+body.dark button {
+    color-scheme: dark;
+}
+
+html.dark-mode select option,
+html.dark-mode select optgroup,
+body.dark-mode select option,
+body.dark-mode select optgroup,
+body.dark select option,
+body.dark select optgroup {
+    background-color: #14112a !important;
+    color: #f8f6ff !important;
+}
+
+/* Disabled / placeholder options still need contrast */
+html.dark-mode select option:disabled,
+body.dark-mode select option:disabled,
+body.dark select option:disabled {
+    background-color: #14112a !important;
+    color: #a7a2c3 !important;
+}
+
+/* Date/time pickers and scrollbars inside dark admin pages */
+html.dark-mode input[type="date"]::-webkit-calendar-picker-indicator,
+body.dark-mode input[type="date"]::-webkit-calendar-picker-indicator,
+body.dark input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+    opacity: .75;
+    cursor: pointer;
+}

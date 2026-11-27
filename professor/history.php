@@ -595,5 +595,7 @@ $my_uploads = $history_stmt->fetchAll();
         }
     }
 </script>
+
+<?php include __DIR__ . '/professor_guide.php'; ?>
 </body>
 </html>

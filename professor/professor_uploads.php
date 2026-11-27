@@ -126,5 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         <a href="professor_dashboard.php" class="cancel-btn">CANCEL OPERATION</a>
     </div>
 <script src="../assets/cloudinary_upload.js"></script>
+
+<?php include __DIR__ . '/professor_guide.php'; ?>
 </body>
 </html>
