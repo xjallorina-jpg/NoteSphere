@@ -37,7 +37,7 @@ if ($pushBase === '') {
     exit;
 }
 
-$ch = curl_init($pushBase . '/' . $endpoint);
+$ch = curl_init($pushBase . ltrim($endpoint, '/'));
 if ($ch === false) {
     http_response_code(502);
     echo json_encode(['ok' => false, 'error' => 'The push server is not available.']);
