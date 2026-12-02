@@ -3,7 +3,7 @@
   let last = 0;
   async function poll(){
     try {
-      const r = await fetch('/NoteSphere/api_latest_announcement.php?last='+last);
+      const r = await fetch('../api_latest_announcement.php?last='+last);
       const d = await r.json();
       if (d.new && d.latest > last && last !== 0) {
         if (Notification.permission === 'granted') {

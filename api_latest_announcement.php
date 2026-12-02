@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/../includes/db_config.php';
+require_once __DIR__ . '/includes/db_config.php';
 header('Content-Type: application/json');
 $last = (int)($_GET['last'] ?? 0);
 $stmt = $conn->prepare("SELECT id, title FROM announcements ORDER BY id DESC LIMIT 1");
