@@ -1,4 +1,3 @@
-
 <?php
 // =========================================================
 // NoteSphere - Secure Logout with Lifetime Satisfaction Rating
@@ -88,7 +87,7 @@ $ratingRequested =
     $_GET['rate'] === '1';
 
 // Ordinary logout without ?rate=1.
-if (!$ratingRequested && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+if (!$ratingRequested && ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     header('Location: logout.php?rate=1');
     exit;
 }
@@ -135,7 +134,7 @@ try {
 // POST: SUBMIT RATING OR SKIP
 // =========================================================
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     header('Content-Type: application/json; charset=utf-8');
 
     $submittedToken = (string) ($_POST['csrf_token'] ?? '');

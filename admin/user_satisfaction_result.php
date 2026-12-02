@@ -6,7 +6,7 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') { hea
 require_once __DIR__ . '/../includes/db_config.php';
 $rows = []; $avg = 0; $count = 0;
 try {
-  $stmt = $conn->query("SELECT s.*, u.full_name FROM user_satisfaction s LEFT JOIN users u ON u.user_id=s.user_id ORDER BY s.created_at DESC");
+  $stmt = $conn->query("SELECT s.*, u.full_name FROM user_satisfaction_ratings s LEFT JOIN users u ON u.user_id=s.user_id ORDER BY s.submitted_at DESC");
   $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
   foreach ($rows as $r) { $avg += (float)($r['rating'] ?? 0); $count++; }
   if ($count > 0) $avg = round($avg/$count, 2);
@@ -38,8 +38,8 @@ body{font-family:sans-serif;background:#0b0d0b;color:#f4f7f4;padding:20px;}
       <div class="item">
         <strong><?= htmlspecialchars($r['full_name'] ?? 'User') ?></strong>
         <span class="stars"><?= str_repeat('★', (int)($r['rating'] ?? 0)) ?></span>
-        <p><?= htmlspecialchars($r['comment'] ?? '') ?></p>
-        <small><?= htmlspecialchars($r['created_at'] ?? '') ?></small>
+        <p><?= htmlspecialchars($r['comments'] ?? '') ?></p>
+        <small><?= htmlspecialchars($r['submitted_at'] ?? '') ?></small>
       </div>
     <?php endforeach; ?>
   </div>
