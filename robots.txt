@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://note-sphere-git-main-sharing2.vercel.app/sitemap.xml
