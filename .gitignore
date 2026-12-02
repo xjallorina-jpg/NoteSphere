@@ -16,6 +16,10 @@ push-server/subscriptions.json
 node_modules/
 vendor/
 
+# Local installers (not part of the app)
+assets/xampp-windows-x64-8.2.12-0-VS16.zip
+assets/Git-2.56.1-64-bit.exe
+
 # User uploads (keep folder structure)
 uploads/*
 !uploads/.gitkeep
