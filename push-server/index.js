@@ -86,6 +86,14 @@ async function loadSubscriptions() {
   return rows.map(toRecord);
 }
 
+app.get('/', (_req, res) => {
+  res.json({
+    ok: true,
+    service: 'NoteSphere push server',
+    note: 'This is an internal service. Open the app at https://note-sphere-git-main-sharing2.vercel.app/',
+  });
+});
+
 app.get('/health', (_req, res) => res.json({ ok: true }));
 
 app.get('/vapid-public', (_req, res) => {
