@@ -225,41 +225,12 @@
         line-height: 1.6;
     }
 
-    .pg-fab {
-        position: fixed;
-        right: 24px;
-        bottom: 24px;
-        z-index: 900;
-        width: 54px;
-        height: 54px;
-        display: grid;
-        place-items: center;
-        border: 0;
-        border-radius: 50%;
-        background: linear-gradient(105deg, #ff6eb4 0%, #a06bff 50%, #4cc9ff 100%);
-        color: #160a24;
-        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-        font-size: 26px;
-        font-weight: 800;
-        line-height: 1;
-        cursor: pointer;
-        box-shadow: 0 14px 34px rgba(160, 107, 255, .45);
-        transition: transform .2s ease, box-shadow .2s ease;
-    }
-
-    .pg-fab:hover {
-        transform: translateY(-3px) scale(1.05);
-        box-shadow: 0 18px 42px rgba(160, 107, 255, .6);
-    }
-
-    .pg-fab:focus-visible,
     .pg-close:focus-visible {
         outline: 3px solid rgba(160, 107, 255, .55);
         outline-offset: 3px;
     }
 
     @media (max-width: 768px) {
-        .pg-fab { right: 16px; bottom: 16px; width: 48px; height: 48px; font-size: 23px; }
         .pg-overlay { padding: 10px; }
         .pg-modal { max-height: 92vh; border-radius: 18px; }
         .pg-head { padding: 20px 18px 16px; }
@@ -268,16 +239,6 @@
         .pg-foot { padding: 12px 18px; }
     }
 </style>
-
-<button
-    type="button"
-    class="pg-fab"
-    id="pgGuideFab"
-    aria-label="Open professor guide"
-    aria-expanded="false"
-    aria-controls="pgGuideOverlay"
-    title="Professor Guide"
->?</button>
 
 <div
     class="pg-overlay"
@@ -411,11 +372,10 @@
 
 <script>
 (function () {
-    var fab = document.getElementById('pgGuideFab');
     var overlay = document.getElementById('pgGuideOverlay');
     var closeBtn = document.getElementById('pgGuideClose');
 
-    if (!fab || !overlay || !closeBtn) {
+    if (!overlay || !closeBtn) {
         return;
     }
 
@@ -434,22 +394,18 @@
         overlay.classList.toggle('pg-dark', isDark);
     }
 
-    function openGuide() {
+    window.openProfessorGuide = function () {
         applyGuideTheme();
         overlay.hidden = false;
-        fab.setAttribute('aria-expanded', 'true');
         closeBtn.focus();
-    }
+    };
 
     function closeGuide() {
         overlay.hidden = true;
-        fab.setAttribute('aria-expanded', 'false');
-        fab.focus();
     }
 
     applyGuideTheme();
 
-    fab.addEventListener('click', openGuide);
     closeBtn.addEventListener('click', closeGuide);
 
     overlay.addEventListener('click', function (event) {

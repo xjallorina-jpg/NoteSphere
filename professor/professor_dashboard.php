@@ -2115,6 +2115,25 @@ try {
 
     <div class="sidebar-footer">
 
+        <!-- PROFESSOR GUIDE -->
+
+        <button
+            type="button"
+            onclick="openProfessorGuide()"
+            class="theme-toggle-btn"
+            title="Professor Guide"
+        >
+
+            <span>
+                📘
+            </span>
+
+            <span>
+                Professor Guide
+            </span>
+
+        </button>
+
         <!-- DEVICE NOTIFICATIONS -->
 
         <button

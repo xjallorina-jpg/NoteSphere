@@ -2937,6 +2937,9 @@ if ($clean_admin_name !== '') {
         @media (max-width: 640px) {
             .sat-wrap { grid-template-columns: 1fr; }
             .sv-sections { grid-template-columns: 1fr; }
+            .sv-control { align-items: stretch; flex-direction: column; }
+            .sv-toggle, .sv-link { width: 100%; text-align: center; }
+            .sv-item-title { flex-direction: column; gap: 4px; }
         }
     </style>
 

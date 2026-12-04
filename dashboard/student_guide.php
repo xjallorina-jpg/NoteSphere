@@ -192,40 +192,12 @@
         text-decoration: none;
     }
 
-    .sg-fab {
-        position: fixed;
-        right: 22px;
-        bottom: 22px;
-        z-index: 1040;
-        width: 50px;
-        height: 50px;
-        display: grid;
-        place-items: center;
-        border: 0;
-        border-radius: 50%;
-        background: linear-gradient(135deg, #39ff14, #10b981);
-        color: #07120c;
-        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-        font-size: 24px;
-        font-weight: 800;
-        cursor: pointer;
-        box-shadow: 0 14px 34px rgba(16, 185, 129, .45);
-        transition: transform .2s ease, box-shadow .2s ease;
-    }
-
-    .sg-fab:hover {
-        transform: translateY(-3px) scale(1.05);
-        box-shadow: 0 18px 42px rgba(16, 185, 129, .6);
-    }
-
-    .sg-fab:focus-visible,
     .sg-close:focus-visible {
         outline: 3px solid rgba(16, 185, 129, .55);
         outline-offset: 3px;
     }
 
     @media (max-width: 768px) {
-        .sg-fab { right: 16px; bottom: 16px; width: 46px; height: 46px; font-size: 22px; }
         .sg-overlay { padding: 10px; }
         .sg-modal { max-height: 92vh; border-radius: 18px; }
         .sg-head { padding: 20px 18px 16px; }
@@ -234,16 +206,6 @@
         .sg-foot { padding: 12px 18px; }
     }
 </style>
-
-<button
-    type="button"
-    class="sg-fab"
-    id="sgGuideFab"
-    aria-label="Open student guide"
-    aria-expanded="false"
-    aria-controls="sgGuideOverlay"
-    title="Student Guide"
->?</button>
 
 <div
     class="sg-overlay"
@@ -347,11 +309,10 @@
 
 <script>
 (function () {
-    var fab = document.getElementById('sgGuideFab');
     var overlay = document.getElementById('sgGuideOverlay');
     var closeBtn = document.getElementById('sgGuideClose');
 
-    if (!fab || !overlay || !closeBtn) {
+    if (!overlay || !closeBtn) {
         return;
     }
 
@@ -368,22 +329,18 @@
         overlay.classList.toggle('sg-dark', isDark);
     }
 
-    function openGuide() {
+    window.openStudentGuide = function () {
         applyGuideTheme();
         overlay.hidden = false;
-        fab.setAttribute('aria-expanded', 'true');
         closeBtn.focus();
-    }
+    };
 
     function closeGuide() {
         overlay.hidden = true;
-        fab.setAttribute('aria-expanded', 'false');
-        fab.focus();
     }
 
     applyGuideTheme();
 
-    fab.addEventListener('click', openGuide);
     closeBtn.addEventListener('click', closeGuide);
 
     overlay.addEventListener('click', function (event) {
