@@ -472,22 +472,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $questionId = (int) $conn->lastInsertId();
 
-            // AI assists the admin: only clearly academic/school-related posts
-            // are published automatically. Everything else waits for admin.
+            /*
+             * AI moderation: clearly academic questions are published at once,
+             * clearly non-academic ones are rejected with a SweetAlert, and
+             * anything the AI cannot read/decide is handed to an admin.
+             */
             $aiReview = ns_ai_moderate_content('help_post', $title, $details);
+            $aiDecision = $aiReview['approve'];
+            $aiReason = trim((string) ($aiReview['reason'] ?? ''));
             $autoApproved = false;
 
-            if ($aiReview['approve'] === true && $questionId > 0) {
+            if ($aiDecision === true && $questionId > 0) {
+
                 $conn->prepare("UPDATE help_questions SET moderation_status='approved' WHERE id=?")
                      ->execute([$questionId]);
+
                 $autoApproved = true;
+                $_SESSION['help_board_message'] =
+                    'Your academic question was verified and is now live on the Help Board.';
+                $_SESSION['help_board_message_type'] = 'success';
+
+            } elseif ($aiDecision === false && $questionId > 0) {
+
+                $conn->prepare("UPDATE help_questions SET moderation_status='rejected' WHERE id=?")
+                     ->execute([$questionId]);
+
+                $_SESSION['help_board_message'] =
+                    'Your question was not approved because it does not appear to be academic '
+                    . 'or school-related. '
+                    . ($aiReason !== '' ? 'Reason: ' . $aiReason : 'Please post an academic question.');
+                $_SESSION['help_board_message_type'] = 'error';
+
             } else {
-                // Post stays pending: alert admins in-app and via push.
-                $reviewReason = (string) ($aiReview['reason'] ?? '');
+
+                // AI unavailable or undecided: the admin decides.
                 $reviewMessage = 'Title: ' . $title . ' | Submitted by user #' . $user_id;
-                if ($reviewReason !== '') {
-                    $reviewMessage .= ' | Reason: ' . $reviewReason;
+
+                if ($aiReason !== '') {
+                    $reviewMessage .= ' | Reason: ' . $aiReason;
                 }
+
                 ns_notify_admins_review(
                     $conn,
                     'Help Board post awaiting approval',
@@ -495,14 +519,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     '/NoteSphere/admin/manage_helpboard.php?status=pending',
                     'notesphere-approval-help-' . $questionId
                 );
+
+                $_SESSION['help_board_message'] =
+                    'Your question was submitted and is waiting for admin approval. '
+                    . 'It will appear in the Help Board after it is approved.';
+                $_SESSION['help_board_message_type'] = 'success';
             }
-
-            $_SESSION['help_board_message'] = $autoApproved
-                ? 'Your academic question was verified and is now live on the Help Board.'
-                : 'Your question was submitted and is waiting for admin approval. It will appear in the Help Board after it is approved.';
-
-            $_SESSION['help_board_message_type'] =
-                'success';
 
         } catch (PDOException $e) {
 
@@ -3566,7 +3588,7 @@ if (!empty($questions)) {
             </div>
 
             <div class="create-sub" style="margin:0 0 12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--green-soft);color:var(--sub-text);">
-                <strong>Help Board rules:</strong> Academic and school-related discussions only. No profanity, harassment, spam, selling, or unrelated promotions. Every question must be approved by an administrator before it becomes public.
+                <strong>Help Board rules:</strong> Academic and school-related discussions only. No profanity, harassment, spam, selling, or unrelated promotions. Clearly academic questions are verified by AI and published at once; anything unclear or unreadable is checked by an administrator first.
             </div>
 
             <form
