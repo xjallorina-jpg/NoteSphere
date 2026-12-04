@@ -44,5 +44,7 @@ $msgs = $stmt->fetchAll(PDO::FETCH_ASSOC);
 </form>
 <a href="group_chat.php">Back</a>
     <script src="../assets/dashboard-theme-body.js" defer></script>
+
+<?php include __DIR__ . '/student_guide.php'; ?>
 </body></html>
 

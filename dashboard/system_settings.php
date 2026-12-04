@@ -345,5 +345,7 @@ $currentUserId = (int) $_SESSION['user_id'];
     updateNotificationStatus();
 })();
 </script>
+
+<?php include __DIR__ . '/student_guide.php'; ?>
 </body>
 </html>

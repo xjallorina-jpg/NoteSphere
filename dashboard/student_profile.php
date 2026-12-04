@@ -1413,5 +1413,7 @@ if (!empty($user['full_name'])) {
         });
     })();
     </script>
+
+<?php include __DIR__ . '/student_guide.php'; ?>
 </body>
 </html>

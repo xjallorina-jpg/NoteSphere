@@ -357,5 +357,7 @@ $profile_pic = get_profile_picture($current_user['profile_pic'] ?? '', $current_
         });
     </script>
     <script src="../assets/dashboard-theme-body.js" defer></script>
+
+<?php include __DIR__ . '/student_guide.php'; ?>
 </body>
 </html>

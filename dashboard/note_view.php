@@ -77,5 +77,7 @@ function prev(){ show((idx-1+imgs.length)%imgs.length); }
 <?php endif; ?>
 
     <script src="../assets/dashboard-theme-body.js" defer></script>
+
+<?php include __DIR__ . '/student_guide.php'; ?>
 </body>
 </html>

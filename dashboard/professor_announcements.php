@@ -2961,6 +2961,8 @@ function closeAnnPreview(){var m=document.getElementById('annPreviewModal');docu
 </script>
 <script src="../assets/cloudinary_upload.js"></script>
     <script src="../assets/dashboard-theme-body.js" defer></script>
+
+<?php include __DIR__ . '/student_guide.php'; ?>
 </body>
 
 </html>

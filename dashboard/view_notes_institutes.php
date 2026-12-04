@@ -2064,5 +2064,7 @@ Swal.fire({
 <?php endif; ?>
 </script>
     <script src="../assets/dashboard-theme-body.js" defer></script>
+
+<?php include __DIR__ . '/student_guide.php'; ?>
 </body>
 </html>

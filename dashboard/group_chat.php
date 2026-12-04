@@ -22,5 +22,7 @@ $groups = $groups->fetchAll(PDO::FETCH_ASSOC);
   <div><a href="group_chat_view.php?group_id=<?= (int)$g['id'] ?>"><?= htmlspecialchars($g['name']) ?></a></div>
 <?php endforeach; ?>
     <script src="../assets/dashboard-theme-body.js" defer></script>
+
+<?php include __DIR__ . '/student_guide.php'; ?>
 </body></html>
 
