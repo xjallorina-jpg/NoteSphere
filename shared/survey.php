@@ -198,7 +198,7 @@ function sv($value): string
                     </div>
                     <div>
                         <label class="field" for="device">Device Used</label>
-                        <select id="device" name="device" required>
+                        <select id="device" name="device">
                             <option value="">Select...</option>
                             <option value="Desktop">Desktop</option>
                             <option value="Laptop">Laptop</option>
@@ -207,7 +207,7 @@ function sv($value): string
                     </div>
                     <div>
                         <label class="field" for="internet">Internet Connection</label>
-                        <select id="internet" name="internet" required>
+                        <select id="internet" name="internet">
                             <option value="">Select...</option>
                             <option value="Stable">Stable</option>
                             <option value="Unstable">Unstable</option>
@@ -252,7 +252,7 @@ function sv($value): string
                                     <td class="rate-cell">
                                         <?php for ($rating = 5; $rating >= 1; $rating--): ?>
                                             <label>
-                                                <input type="radio" name="answer[<?= (int) $num ?>]" value="<?= $rating ?>" required>
+                                                <input type="radio" name="answer[<?= (int) $num ?>]" value="<?= $rating ?>">
                                                 <span><?= $rating ?></span>
                                             </label>
                                         <?php endfor; ?>
@@ -270,6 +270,73 @@ function sv($value): string
         </form>
     <?php endif; ?>
 </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var form = document.querySelector('form[action="survey.php"]');
+            if (!form) {
+                return;
+            }
+
+            function collectSurveyState() {
+                var groups = {};
+                var inputs = form.querySelectorAll('input[name^="answer["]');
+                for (var i = 0; i < inputs.length; i++) {
+                    var input = inputs[i];
+                    if (!input.name || input.type !== 'radio') {
+                        continue;
+                    }
+                    var key = input.name;
+                    if (!Object.prototype.hasOwnProperty.call(groups, key)) {
+                        groups[key] = { num: parseInt(key.replace('answer[', '').replace(']', ''), 10), checked: false };
+                    }
+                    if (input.checked) {
+                        groups[key].checked = true;
+                    }
+                }
+
+                var missingItems = [];
+                Object.keys(groups).forEach(function (key) {
+                    if (!groups[key].checked) {
+                        missingItems.push(groups[key].num);
+                    }
+                });
+
+                var device = form.querySelector('select[name="device"]');
+                var internet = form.querySelector('select[name="internet"]');
+                var missingFields = [];
+                if (device && (!device.value || !device.value.trim())) {
+                    missingFields.push('Device Used');
+                }
+                if (internet && (!internet.value || !internet.value.trim())) {
+                    missingFields.push('Internet Connection');
+                }
+
+                return { missingItems: missingItems.sort(function (a, b) { return a - b; }), missingFields: missingFields };
+            }
+
+            form.addEventListener('submit', function (event) {
+                var state = collectSurveyState();
+                if (state.missingItems.length > 0 || state.missingFields.length > 0) {
+                    event.preventDefault();
+                    var text = 'Kailangan mong sagutin lahat ng survey items bago mag-submit.';
+                    if (state.missingFields.length > 0) {
+                        text += ' Kailangan mong pumili ng ' + state.missingFields.join(' at ') + '.';
+                    }
+                    if (state.missingItems.length > 0) {
+                        text += ' Kailangan mong sagutin ang mga item na hindi mo nakumpirma: #' + state.missingItems.join(', #');
+                    }
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Kulang ang mga Sagot',
+                        text: text,
+                        confirmButtonText: 'OK'
+                    });
+                    return;
+                }
+            });
+        });
+    </script>
 
 <?php if ($notice !== ''): ?>
 <script>
