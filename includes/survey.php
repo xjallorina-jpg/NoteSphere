@@ -239,6 +239,48 @@ function ns_survey_submit(
 }
 
 /**
+ * Individual responses with respondent details, newest first.
+ *
+ * @return array<int,array{id:int,user_id:int,name:string,email:string,role:string,device:string,internet:string,created_at:string,answers:array<int,int>}>
+ */
+function ns_survey_response_rows(PDO $conn): array
+{
+    ns_survey_ensure_schema($conn);
+    $rows = [];
+
+    try {
+        $stmt = $conn->query(
+            'SELECT sr.id, sr.user_id, sr.role, sr.device, sr.internet,
+                    sr.answers, sr.created_at,
+                    u.full_name, u.email
+             FROM `survey_responses` sr
+             LEFT JOIN `users` u ON u.user_id = sr.user_id
+             ORDER BY sr.created_at DESC, sr.id DESC'
+        );
+
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $answers = json_decode((string) $row['answers'], true);
+
+            $rows[] = [
+                'id' => (int) $row['id'],
+                'user_id' => (int) $row['user_id'],
+                'name' => (string) ($row['full_name'] ?? 'Unknown User'),
+                'email' => (string) ($row['email'] ?? ''),
+                'role' => (string) $row['role'],
+                'device' => (string) $row['device'],
+                'internet' => (string) $row['internet'],
+                'created_at' => (string) $row['created_at'],
+                'answers' => is_array($answers) ? $answers : []
+            ];
+        }
+    } catch (Throwable $error) {
+        error_log('NoteSphere survey response rows: ' . $error->getMessage());
+    }
+
+    return $rows;
+}
+
+/**
  * Google-Forms-like summary: average and 1–5 distribution per item.
  */
 function ns_survey_results(PDO $conn): array
