@@ -383,15 +383,12 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
  const lightMode = document.documentElement.classList.contains('light-mode');
 
  if (urlParams.get('success') === '1') {
-   const autoApproved = urlParams.get('auto') === '1';
-   const successText = autoApproved
-     ? 'AI verified your academic note and it is now published. Thank you for keeping NoteSphere school-focused.'
-     : 'Your note has been submitted. Please wait while the administrator reviews and approves it.';
+   const successText = 'Your note has been submitted. Please wait while the administrator reviews and approves it.';
    const showSuccess = () => {
      if (window.Swal) {
        Swal.fire({
          icon: 'success',
-         title: autoApproved ? 'Note Published!' : 'Note Submitted Successfully!',
+         title: 'Note Submitted Successfully!',
          text: successText,
          confirmButtonText: 'Okay',
          confirmButtonColor: lightMode ? '#22a447' : '#39FF14',
@@ -402,14 +399,12 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
        }).then(() => {
          const cleanUrl = new URL(window.location.href);
          cleanUrl.searchParams.delete('success');
-         cleanUrl.searchParams.delete('auto');
          window.history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
        });
      } else {
        window.alert(successText);
        const cleanUrl = new URL(window.location.href);
        cleanUrl.searchParams.delete('success');
-       cleanUrl.searchParams.delete('auto');
        window.history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
      }
    };
