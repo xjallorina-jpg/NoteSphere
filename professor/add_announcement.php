@@ -3728,7 +3728,7 @@ if (isset($_GET['edit'])) {
             letter-spacing:-0.5px;
         "
     >
-        Broadcast Announcement & LMS Tools
+        Broadcast Announcement
     </h1>
 
 

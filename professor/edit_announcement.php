@@ -347,7 +347,7 @@ if (isset($_GET['edit'])) {
 </nav>
 
 <main>
-    <h1 style="font-size: 1.8rem; font-weight: 800; margin-bottom: 25px; letter-spacing: -0.5px;">Broadcast Announcement & LMS Tools</h1>
+    <h1 style="font-size: 1.8rem; font-weight: 800; margin-bottom: 25px; letter-spacing: -0.5px;">Broadcast Announcement</h1>
 
     <?php if(!empty($success_msg)): ?><div class="alert-success"><?= $success_msg ?></div><?php endif; ?>
     <?php if(!empty($error_msg)): ?><div class="alert-error"><?= $error_msg ?></div><?php endif; ?>

@@ -127,7 +127,7 @@ $announcements = $my_announcements->fetchAll(PDO::FETCH_ASSOC);
     </nav>
 
     <main class="main">
-        <h1>Broadcast Announcement & LMS Tools</h1>
+        <h1>Broadcast Announcement</h1>
 
         <?php if(!empty($success_msg)): ?><div class="alert-success"><?= $success_msg ?></div><?php endif; ?>
         <?php if(!empty($error_msg)): ?><div class="alert-error"><?= $error_msg ?></div><?php endif; ?>
