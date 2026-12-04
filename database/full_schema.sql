@@ -43,6 +43,37 @@ ALTER TABLE `users`
     ADD COLUMN IF NOT EXISTS `profile_pic` VARCHAR(500) NULL AFTER `email`;
 
 -- =========================================================
+-- PENDING REGISTRATIONS (AI could not verify the CDM ID)
+-- No account and no OTP exist until an admin approves the ID.
+-- =========================================================
+CREATE TABLE IF NOT EXISTS `pending_registrations` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `queue_token` VARCHAR(64) NOT NULL,
+    `full_name` VARCHAR(150) NOT NULL,
+    `email` VARCHAR(255) NOT NULL,
+    `course` VARCHAR(100) NOT NULL,
+    `student_status` VARCHAR(50) NOT NULL,
+    `year_level` VARCHAR(50) NOT NULL,
+    `section` VARCHAR(100) NOT NULL,
+    `enrolled_subjects` TEXT NOT NULL,
+    `password` VARCHAR(255) NOT NULL,
+    `id_front_path` VARCHAR(500) NOT NULL,
+    `id_back_path` VARCHAR(500) NOT NULL,
+    `ai_reason` TEXT NULL,
+    `status` VARCHAR(20) NOT NULL DEFAULT 'pending',
+    `admin_note` TEXT NULL,
+    `otp_code` VARCHAR(10) NULL,
+    `otp_created_at` INT UNSIGNED NULL,
+    `otp_attempts` INT UNSIGNED NOT NULL DEFAULT 0,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_pending_token` (`queue_token`),
+    KEY `idx_pending_status` (`status`),
+    KEY `idx_pending_email` (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =========================================================
 -- ANNOUNCEMENTS / ATTACHMENTS / READS / SUBMISSIONS
 -- =========================================================
 CREATE TABLE IF NOT EXISTS `announcements` (
@@ -144,6 +175,12 @@ CREATE TABLE IF NOT EXISTS `notes` (
     CONSTRAINT `fk_notes_user` FOREIGN KEY (`user_id`)
         REFERENCES `users` (`user_id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- AI review audit fields (also added automatically by includes/note_ai_review.php).
+ALTER TABLE `notes`
+    ADD COLUMN IF NOT EXISTS `ai_status` VARCHAR(20) NULL AFTER `status`,
+    ADD COLUMN IF NOT EXISTS `ai_reason` TEXT NULL AFTER `ai_status`,
+    ADD COLUMN IF NOT EXISTS `ai_institute` VARCHAR(10) NULL AFTER `ai_reason`;
 
 CREATE TABLE IF NOT EXISTS `note_attachments` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,

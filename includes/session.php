@@ -129,6 +129,17 @@ if (!defined('NOTESPHERE_SESSION_LOADED')) {
         }
     }
 
+    /**
+     * How long a sign-in survives browser restarts (and idle time).
+     * Default: 30 days. Override with SESSION_LIFETIME in .env.
+     */
+    function ns_session_lifetime(): int
+    {
+        $lifetime = ns_env_int('SESSION_LIFETIME', 30 * 24 * 60 * 60);
+
+        return $lifetime > 0 ? $lifetime : (30 * 24 * 60 * 60);
+    }
+
     function ns_request_is_https(): bool
     {
         if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
@@ -163,17 +174,42 @@ if (!defined('NOTESPHERE_SESSION_LOADED')) {
             session_id('');
         }
 
-        if ($useDb && ns_ensure_session_table($pdo)) {
-            $lifetime = ns_env_int('SESSION_LIFETIME', 43200);
+        $lifetime = ns_session_lifetime();
 
+        // Keep file-backed and database-backed sessions alive for the same
+        // period, so closing the browser does not sign the user out.
+        ini_set('session.gc_maxlifetime', (string) $lifetime);
+
+        if ($useDb && ns_ensure_session_table($pdo)) {
             session_set_save_handler(
                 new NsDbSessionHandler($pdo, $lifetime),
                 true
             );
 
-            ini_set('session.gc_maxlifetime', (string) $lifetime);
             ini_set('session.use_strict_mode', '1');
         } elseif (session_status() === PHP_SESSION_ACTIVE) {
+            // A legacy page started a browser-session cookie before this
+            // helper ran. Replace it with the persistent one.
+            $activeParams = session_get_cookie_params();
+
+            if (
+                ini_get('session.use_cookies') &&
+                (int) ($activeParams['lifetime'] ?? 0) <= 0
+            ) {
+                setcookie(
+                    session_name(),
+                    session_id(),
+                    [
+                        'expires' => time() + $lifetime,
+                        'path' => '/',
+                        'domain' => (string) ($activeParams['domain'] ?? ''),
+                        'secure' => ns_request_is_https(),
+                        'httponly' => true,
+                        'samesite' => 'Lax'
+                    ]
+                );
+            }
+
             return;
         }
 
@@ -181,7 +217,7 @@ if (!defined('NOTESPHERE_SESSION_LOADED')) {
             $params = session_get_cookie_params();
 
             session_set_cookie_params([
-                'lifetime' => 0,
+                'lifetime' => $lifetime,
                 'path' => '/',
                 'domain' => $params['domain'] ?? '',
                 'secure' => ns_request_is_https(),

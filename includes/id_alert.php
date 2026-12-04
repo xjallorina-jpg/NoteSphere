@@ -15,7 +15,8 @@ function ns_notify_admins_review(
     string $title,
     string $message,
     string $url = '/NoteSphere/admin/admin_dashboard.php',
-    string $tag = ''
+    string $tag = '',
+    string $type = 'content_review'
 ): void {
     $adminIds = [];
 
@@ -32,11 +33,11 @@ function ns_notify_admins_review(
             $stmt = $conn->prepare(
                 "INSERT INTO `notifications`
                     (`user_id`, `type`, `title`, `message`, `is_read`, `created_at`)
-                 VALUES (?, 'content_review', ?, ?, 0, NOW())"
+                 VALUES (?, ?, ?, ?, 0, NOW())"
             );
 
             foreach ($adminIds as $adminId) {
-                $stmt->execute([$adminId, $title, $message]);
+                $stmt->execute([$adminId, $type, $title, $message]);
             }
         }
     } catch (Throwable $error) {

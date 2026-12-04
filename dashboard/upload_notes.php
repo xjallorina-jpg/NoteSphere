@@ -3,6 +3,7 @@ session_name('NOTESPHERESESSID');
 session_start();
 require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/gemini_content_moderation.php';
+require_once __DIR__ . '/../includes/note_ai_review.php';
 require_once __DIR__ . '/../includes/id_alert.php';
 
 /* NoteSphere - Student Upload / Create Note
@@ -20,7 +21,9 @@ $uploadDirectory = $projectRoot . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SE
 $uploadRelativeDirectory = 'uploads/notes';
 $allowedExtensions = ['pdf','doc','docx','txt','rtf','ppt','pptx','xls','xlsx','csv','jpg','jpeg','png','gif','webp','zip','rar','7z'];
 $imageExtensions = ['jpg','jpeg','png','gif','webp'];
-$error = ''; $success = ''; $activeType = 'upload';
+ns_note_ai_ensure_columns($conn);
+
+$error = ''; $success = ''; $rejectNotice = ''; $activeType = 'upload';
 $title = ''; $description = ''; $institute = strtoupper(trim($_GET['institute'] ?? '')); $content = '';
 $storageLimitBytes = 0; $usedStorageBytes = 0; $remainingStorageBytes = 0; $storageLoaded = false;
 
@@ -227,21 +230,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $conn->commit(); $transactionStarted=false;
 
-            // AI assistance: only clearly academic submissions are approved
-            // automatically. Anything else stays pending for the admin.
-            $autoApproved = false;
-            $aiReview = ns_ai_moderate_content('note', $title, $description, (string)$noteContent);
-            if ($aiReview['approve'] === true) {
-                $conn->prepare("UPDATE notes SET status='approved' WHERE id=?")
-                     ->execute([$noteId]);
-                $autoApproved = true;
-            } else {
-                // Note stays pending: alert admins in-app and via push.
-                $reviewReason = (string) ($aiReview['reason'] ?? '');
-                $reviewMessage = 'Note: ' . $title . ' | Submitted by user #' . $userId;
-                if ($reviewReason !== '') {
-                    $reviewMessage .= ' | Reason: ' . $reviewReason;
-                }
+            /*
+             * AI review: text notes, images, PDFs and Office files are read by
+             * Gemini. It classifies the note into ICS / ITE / IBE and only
+             * auto-approves clearly academic material. Non-academic notes are
+             * rejected with a SweetAlert; anything AI cannot read is left for
+             * the admin.
+             */
+            $aiFiles = $activeType === 'created' ? [] : $savedPaths;
+            $aiReview = ns_ai_review_note(
+                $title,
+                $description,
+                $institute,
+                (string) $noteContent,
+                $aiFiles
+            );
+
+            $aiStatus = (string) ($aiReview['status'] ?? 'pending');
+            $aiReason = trim((string) ($aiReview['reason'] ?? ''));
+            $detectedInstitute = strtoupper(trim((string) ($aiReview['institute'] ?? '')));
+
+            if ($aiStatus === 'rejected') {
+                ns_note_ai_save_review($conn, $noteId, $aiReview);
+                $_SESSION['notesphere_upload_csrf'] = bin2hex(random_bytes(32));
+                $_SESSION['notesphere_reject_notice'] =
+                    'Your note was not approved because it does not appear to be academic '
+                    . 'material for ICS, ITE, or IBE. '
+                    . ($aiReason !== '' ? 'Reason: ' . $aiReason : 'Please upload academic material.');
+                header('Location: upload_notes.php');
+                exit;
+            }
+
+            ns_note_ai_save_review($conn, $noteId, $aiReview);
+
+            $autoApproved = $aiStatus === 'approved';
+            $reviewMessage = 'Note: ' . $title . ' | Submitted by user #' . $userId
+                . ' | Institute: ' . ($detectedInstitute !== '' ? $detectedInstitute : $institute);
+
+            if ($aiReason !== '') {
+                $reviewMessage .= ' | AI: ' . $aiReason;
+            }
+
+            if (!$autoApproved) {
                 ns_notify_admins_review(
                     $conn,
                     'Note awaiting admin approval',
@@ -267,6 +297,11 @@ if (isset($_GET['success']) && $_GET['success']==='1') {
     $success = isset($_GET['auto'])
         ? 'Your academic note was verified and is now published. Thank you for keeping NoteSphere school-focused.'
         : 'Your note has been submitted successfully and is waiting for admin approval.';
+}
+
+if (isset($_SESSION['notesphere_reject_notice'])) {
+    $rejectNotice = (string) $_SESSION['notesphere_reject_notice'];
+    unset($_SESSION['notesphere_reject_notice']);
 }
 function iniSizeToBytes(string $v): int { $v=trim($v); if ($v==='') return 0; $u=strtolower(substr($v,-1)); $n=(float)$v; switch($u){case 'g':$n*=1024; case 'm':$n*=1024; case 'k':$n*=1024;} return (int)$n; }
 $phpUploadLimit=iniSizeToBytes((string)ini_get('upload_max_filesize')); $phpPostLimit=iniSizeToBytes((string)ini_get('post_max_size')); $serverUploadLimit=$phpUploadLimit;
@@ -378,7 +413,7 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
    </div></div>
   <div class="form-section <?=$activeType==='created'?'':'hidden'?>" id="createSection"><div class="section-heading"><h2>Write Your Note</h2><p>Enter your lesson, reviewer, summary, or other academic material below.</p></div><div class="field"><label class="field-label" for="content">Note Content <span class="required">*</span></label><textarea class="textarea note-editor" id="content" name="content" placeholder="Start writing your notes here..."><?=h($content)?></textarea><div class="storage-foot"><span>Plain-text notes</span><span id="characterCount">0 characters</span></div><span class="help-text">Your written note will be saved in NoteSphere and a text-file copy will be stored with your note.</span></div></div>
   <div class="form-section"><div class="field-grid"><div class="field full"><label class="field-label" for="title">Note Title <span class="required">*</span></label><input class="input" type="text" id="title" name="title" maxlength="255" placeholder="e.g. Introduction to Programming" value="<?=h($title)?>" required></div><div class="field"><label class="field-label" for="institute">Institute <span class="required">*</span></label><select class="select" id="institute" name="institute" required><option value="">Select Institute</option><option value="ICS" <?=$institute==='ICS'?'selected':''?>>ICS</option><option value="IBE" <?=$institute==='IBE'?'selected':''?>>IBE</option><option value="ITE" <?=$institute==='ITE'?'selected':''?>>ITE</option></select></div><div class="field"><label class="field-label" for="description">Short Description</label><input class="input" type="text" id="description" name="description" maxlength="10000" placeholder="Briefly describe your note" value="<?=h($description)?>"></div></div></div>
-  <div class="notice"><span>&#9432;</span><div><strong>Admin review required</strong><br>Student submissions are marked as pending until approved by the administrator. Your saved note will not automatically become publicly available before approval.</div></div>
+  <div class="notice"><span>&#9432;</span><div><strong>AI-assisted review</strong><br>Clearly academic notes for ICS, ITE, or IBE are published automatically. Notes the AI cannot verify are sent to an administrator, and non-academic uploads are rejected.</div></div>
   <div class="actions"><a class="btn btn-secondary" href="<?=h($backUrl)?>">Cancel</a><button class="btn btn-primary" type="submit" id="submitButton" <?=$storageLoaded?'':'disabled'?>>Submit Note for Approval</button></div>
  </form>
 </main>
@@ -386,14 +421,19 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
 <script>
 (function(){'use strict';
  const urlParams = new URLSearchParams(window.location.search);
+ const lightMode = document.documentElement.classList.contains('light-mode');
+
  if (urlParams.get('success') === '1') {
-   const lightMode = document.documentElement.classList.contains('light-mode');
+   const autoApproved = urlParams.get('auto') === '1';
+   const successText = autoApproved
+     ? 'AI verified your academic note and it is now published. Thank you for keeping NoteSphere school-focused.'
+     : 'Your note has been submitted. Please wait while the administrator reviews and approves it.';
    const showSuccess = () => {
      if (window.Swal) {
        Swal.fire({
          icon: 'success',
-         title: 'Note Submitted Successfully!',
-         text: 'Your note has been submitted. Please wait while the administrator reviews and approves it.',
+         title: autoApproved ? 'Note Published!' : 'Note Submitted Successfully!',
+         text: successText,
          confirmButtonText: 'Okay',
          confirmButtonColor: lightMode ? '#22a447' : '#39FF14',
          color: lightMode ? '#111827' : '#f8fafc',
@@ -403,17 +443,43 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
        }).then(() => {
          const cleanUrl = new URL(window.location.href);
          cleanUrl.searchParams.delete('success');
+         cleanUrl.searchParams.delete('auto');
          window.history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
        });
      } else {
-       window.alert('Note submitted successfully! Please wait while the administrator reviews and approves it.');
+       window.alert(successText);
        const cleanUrl = new URL(window.location.href);
        cleanUrl.searchParams.delete('success');
+       cleanUrl.searchParams.delete('auto');
        window.history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
      }
    };
    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showSuccess, {once:true});
    else showSuccess();
+ }
+
+ const rejectText = <?= json_encode(
+     $rejectNotice,
+     JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP
+ ) ?>;
+ if (rejectText !== '') {
+   const showReject = () => {
+     if (window.Swal) {
+       Swal.fire({
+         icon: 'error',
+         title: 'Note Not Approved',
+         text: rejectText,
+         confirmButtonText: 'Okay',
+         confirmButtonColor: lightMode ? '#dc2626' : '#ff6464',
+         color: lightMode ? '#111827' : '#f8fafc',
+         background: lightMode ? '#ffffff' : '#111713'
+       });
+     } else {
+       window.alert(rejectText);
+     }
+   };
+   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showReject, {once:true});
+   else showReject();
  }
  const root=document.documentElement,body=document.body,meta=document.getElementById('themeColorMeta');
  function applyTheme(t){const light=t==='light';root.classList.toggle('light-mode',light);body.classList.toggle('light-mode',light);if(meta)meta.setAttribute('content',light?'#ffffff':'#080808');}

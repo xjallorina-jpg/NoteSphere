@@ -18,8 +18,11 @@ html body .back-link {
     min-width:40px!important;
     max-width:40px!important;
     padding:0!important;
-    display:inline-grid!important;
-    place-items:center!important;
+    display:inline-flex!important;
+    flex-direction:row!important;
+    flex-wrap:nowrap!important;
+    align-items:center!important;
+    justify-content:center!important;
     box-sizing:border-box!important;
     border:1px solid var(--line, rgba(255,255,255,.1))!important;
     border-radius:50%!important;
@@ -67,6 +70,22 @@ html body .back-link::before {
     font-size:23px!important;
     font-weight:400!important;
     line-height:1!important;
+    flex:0 0 auto!important;
+    white-space:nowrap!important;
+}
+
+/* Fixed top-left placement for auth close/back buttons. */
+html body .btn-back-fixed {
+    position:fixed!important;
+    top:calc(25px + env(safe-area-inset-top, 0px))!important;
+    left:calc(25px + env(safe-area-inset-left, 0px))!important;
+    z-index:100!important;
+}
+@media (max-width:480px){
+    html body .btn-back-fixed {
+        top:calc(15px + env(safe-area-inset-top, 0px))!important;
+        left:calc(15px + env(safe-area-inset-left, 0px))!important;
+    }
 }
 html body .close-button:hover,
 html body .back-btn:hover,

@@ -381,6 +381,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <body>
 
+<a class="btn-back-fixed" href="login.php" aria-label="Close" title="Close">
+    <span class="back-circle"></span>
+</a>
+
 <div class="card">
 
     <h2>Reset Password</h2>

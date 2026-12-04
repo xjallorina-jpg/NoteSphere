@@ -504,6 +504,9 @@ $displayName = (string) ($_SESSION['fullname'] ?? 'there');
 </head>
 
 <body>
+    <a class="btn-back-fixed" href="../portal.php" aria-label="Close" title="Close">
+        <span class="back-circle"></span>
+    </a>
     <main class="rating-card">
         <div class="brand">
             <img src="../assets/icon-512-maskable.png?v=8" alt="Colegio de Montalban">

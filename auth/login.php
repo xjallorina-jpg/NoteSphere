@@ -30,6 +30,22 @@ if (empty($_SESSION['login_csrf_token'])) {
 }
 $loginCsrfToken = (string)$_SESSION['login_csrf_token'];
 
+// Already signed in (persistent session): go straight to the dashboard.
+// Only the Logout button should send a user back to this page.
+if (isset($_SESSION['user_id'], $_SESSION['role'])) {
+    $sessionRole = (string) $_SESSION['role'];
+
+    if ($sessionRole === 'admin') {
+        header('Location: ../admin/admin_landing.php');
+    } elseif ($sessionRole === 'professor') {
+        header('Location: ../professor/professor_dashboard.php');
+    } else {
+        header('Location: ../dashboard/student_home.php');
+    }
+
+    exit;
+}
+
 // -----------------------------------------------------------------------------
 // Security table setup
 // -----------------------------------------------------------------------------

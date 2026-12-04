@@ -1533,6 +1533,15 @@ $date_to = (string) ($_GET['date_to'] ?? '');
 $date_from = preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_from) ? $date_from : '';
 $date_to = preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_to) ? $date_to : '';
 
+// Search panel stays closed until the professor clicks the records heading,
+// but reopens automatically when a search/filter was actually submitted.
+$recordsOpen =
+    $record_search !== '' ||
+    $record_period !== 'all' ||
+    $record_status !== 'all' ||
+    $date_from !== '' ||
+    $date_to !== '';
+
 if (!function_exists('ns_previous_academic_period')) {
     function ns_previous_academic_period(string $semester, string $year): array
     {
@@ -2902,6 +2911,45 @@ if (isset($_GET['edit'])) {
             line-height: 1.5;
         }
 
+        .records-toggle {
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .records-toggle:hover h3,
+        .records-toggle:focus-visible h3 {
+            color: var(--text);
+        }
+
+        .records-toggle:focus-visible {
+            outline: 2px solid var(--neon);
+            outline-offset: 6px;
+            border-radius: 8px;
+        }
+
+        .records-chevron {
+            align-self: center;
+            font-size: 1.1rem;
+            line-height: 1;
+            color: var(--neon);
+            transition: transform .2s ease;
+        }
+
+        .records-toggle[aria-expanded="true"] .records-chevron {
+            transform: rotate(180deg);
+        }
+
+        .records-body[hidden] {
+            display: none;
+        }
+
         .records-filters {
             display: flex;
             flex-wrap: wrap;
@@ -3708,16 +3756,28 @@ if (isset($_GET['edit'])) {
 
     <section class="card records-card" id="records">
 
-        <div class="records-head">
-            <div>
+        <button
+            type="button"
+            class="records-head records-toggle"
+            id="recordsToggle"
+            aria-expanded="<?= $recordsOpen ? 'true' : 'false' ?>"
+            aria-controls="recordsBody"
+        >
+            <span>
                 <h3>Announcement Records</h3>
                 <p>
                     Search your posts by month, semester, school year, or date range.
                     Both current and archived announcements are included.
                 </p>
-            </div>
-        </div>
+            </span>
+            <span class="records-chevron" aria-hidden="true">▾</span>
+        </button>
 
+        <div
+            id="recordsBody"
+            class="records-body"
+            <?= $recordsOpen ? '' : 'hidden' ?>
+        >
         <form
             method="GET"
             action="<?= e($current_page) ?>#records"
@@ -3896,6 +3956,8 @@ if (isset($_GET['edit'])) {
                 </tbody>
 
             </table>
+
+        </div>
 
         </div>
 
@@ -5092,6 +5154,32 @@ function toggleMobileSidebar() {
         'sidebar-open'
     );
 }
+
+
+// =========================================================
+// ANNOUNCEMENT RECORDS / SEARCH (click to expand)
+// =========================================================
+
+document.addEventListener('DOMContentLoaded', function () {
+
+    const toggle = document.getElementById('recordsToggle');
+    const body = document.getElementById('recordsBody');
+
+    if (!toggle || !body) return;
+
+    if (window.location.hash === '#records') {
+        toggle.setAttribute('aria-expanded', 'true');
+        body.hidden = false;
+    }
+
+    toggle.addEventListener('click', function () {
+
+        const open = toggle.getAttribute('aria-expanded') === 'true';
+
+        toggle.setAttribute('aria-expanded', open ? 'false' : 'true');
+        body.hidden = open;
+    });
+});
 
 
 // =========================================================

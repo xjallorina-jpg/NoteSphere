@@ -9,6 +9,7 @@ session_start();
 
 require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/admin_approval_notifications.php';
+require_once __DIR__ . '/../includes/signup_settings.php';
 
 /** @var PDO $conn */
 
@@ -173,6 +174,36 @@ if (empty($_SESSION['csrf_token'])) {
 }
 
 $csrf_token = $_SESSION['csrf_token'];
+
+// =========================================================
+// SIGN-UP ACCESS CONTROL (CLOSE / OPEN PUBLIC REGISTRATION)
+// =========================================================
+
+$signup_notice = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup_action'])) {
+    $signupToken = (string) ($_POST['csrf_token'] ?? '');
+
+    if (!hash_equals($csrf_token, $signupToken)) {
+        $signup_notice = 'signup_error';
+    } else {
+        $openSignup = (string) $_POST['signup_action'] === 'open';
+
+        try {
+            ns_set_signup_enabled($conn, $openSignup);
+            $signup_notice = $openSignup ? 'signup_opened' : 'signup_closed';
+        } catch (Throwable $e) {
+            error_log('NoteSphere sign-up control failed: ' . $e->getMessage());
+            $signup_notice = 'signup_error';
+        }
+    }
+
+    if ($signup_notice !== '') {
+        header('Location: ' . strtok($_SERVER['REQUEST_URI'], '?') . '?signup_notice=' . rawurlencode($signup_notice));
+        exit();
+    }
+}
+
+$signup_open = ns_signup_enabled($conn);
 
 // =========================================================
 // SECURITY ADMIN ACTIONS: LOCK LOGIN, BLOCK IP, UNBLOCK IP, DELETE ALERT
@@ -2946,6 +2977,37 @@ if ($clean_admin_name !== '') {
 
             </a>
 
+            <!-- ID APPROVALS -->
+
+            <a
+                href="pending_registrations.php"
+                class="sidebar-link"
+            >
+
+                <span class="sidebar-icon">
+
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                        <circle cx="9" cy="10" r="2"></circle>
+                        <path d="M6 16c.7-1.5 1.8-2 3-2s2.3.5 3 2"></path>
+                        <path d="M15 9h4"></path>
+                        <path d="M15 13h4"></path>
+                    </svg>
+
+                </span>
+
+                <span>
+                    ID Approvals
+                </span>
+
+            </a>
+
             <!-- MANAGE NOTES -->
 
             <a
@@ -3208,6 +3270,20 @@ if ($clean_admin_name !== '') {
                             </span>
                         </a>
 
+                        <a
+                            href="pending_registrations.php?filter=pending"
+                            class="approval-item"
+                        >
+                            <span class="approval-item-icon">🪪</span>
+                            <span class="approval-item-copy">
+                                <strong>ID approvals</strong>
+                                <small>Registrations AI could not verify</small>
+                            </span>
+                            <span class="approval-item-count" id="approvalRegistrationsCount">
+                                <?php echo (int) $approval_counts['registrations']; ?>
+                            </span>
+                        </a>
+
                         <div class="approval-panel-foot">
                             <span id="approvalReviewCount">
                                 <?php echo (int) $approval_counts['review']; ?>
@@ -3394,7 +3470,38 @@ if ($clean_admin_name !== '') {
 
             <div class="dashboard-grid">
 
-                <!-- LOGIN SECURITY ALERTS (FIRST CARD FOR QUICK VISIBILITY) -->
+                <!-- SIGN-UP APPROVALS & CONTROL (SHOWN BEFORE SECURITY WARNINGS) -->
+                <div class="dashboard-card security-alert-card" id="signupControlCard">
+                    <div class="card-header">
+                        <div class="security-alert-heading">
+                            <div class="security-alert-symbol" aria-hidden="true" style="background:#0ea5e9;">🪪</div>
+                            <div>
+                                <h2>Sign-up Approvals &amp; Control</h2>
+                                <p>ID review queue and public registration access</p>
+                            </div>
+                            <span class="security-alert-count" id="signupPendingCount" title="IDs waiting for admin review"><?php echo (int) $approval_counts['registrations']; ?></span>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="login-lock-panel <?php echo $signup_open ? 'is-open' : 'is-locked'; ?>">
+                            <div class="login-lock-copy">
+                                <strong><?php echo $signup_open ? 'Sign-up Page Is Open' : 'Sign-up Page Temporarily Closed'; ?></strong>
+                                <span><?php echo $signup_open
+                                    ? 'New students can register. Turn this off to pause public sign-up.'
+                                    : 'Students cannot open the registration page. It stays closed until you open it again.'; ?></span>
+                            </div>
+                            <form method="post" id="signupControlForm">
+                                <input type="hidden" name="csrf_token" value="<?php echo e($csrf_token); ?>">
+                                <button type="submit" name="signup_action" value="<?php echo $signup_open ? 'close' : 'open'; ?>" class="security-lock-button <?php echo $signup_open ? 'is-lock' : 'is-unlock'; ?>" id="signupControlButton"><?php echo $signup_open ? 'Close Sign-up' : 'Open Sign-up'; ?></button>
+                            </form>
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; margin:12px 0;">
+                            <a href="pending_registrations.php?filter=pending" class="security-notification-button" style="text-decoration:none; display:inline-block;">Review ID approvals</a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LOGIN SECURITY ALERTS -->
                 <div class="dashboard-card security-alert-card" id="securityAlertCard" data-latest-alert-id="<?php echo (int) $latest_security_alert_id; ?>">
                     <div class="card-header">
                         <div class="security-alert-heading">
@@ -4403,6 +4510,50 @@ if ($clean_admin_name !== '') {
         });
     }
 
+    const signupForm = document.getElementById('signupControlForm');
+    if (signupForm) {
+        signupForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            const button = event.submitter;
+            const action = button ? button.value : '';
+            const isClosing = action === 'close';
+            Swal.fire({
+                icon: isClosing ? 'warning' : 'question',
+                title: isClosing ? 'Close public sign-up?' : 'Open public sign-up?',
+                text: isClosing
+                    ? 'Students will see a notice and cannot open the registration page until you open it again.'
+                    : 'Students will be able to register again.',
+                showCancelButton: true,
+                confirmButtonText: isClosing ? 'Close Sign-up' : 'Open Sign-up',
+                cancelButtonText: 'Cancel',
+                confirmButtonColor: isClosing ? '#dc2626' : '#059669',
+                background: getComputedStyle(document.body).getPropertyValue('--card') || '#fff',
+                color: getComputedStyle(document.body).getPropertyValue('--text') || '#111'
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    const hiddenAction = document.createElement('input');
+                    hiddenAction.type = 'hidden'; hiddenAction.name = 'signup_action'; hiddenAction.value = action;
+                    signupForm.appendChild(hiddenAction);
+                    HTMLFormElement.prototype.submit.call(signupForm);
+                }
+            });
+        });
+    }
+
+    const signupNotice = new URLSearchParams(window.location.search).get('signup_notice');
+    if (signupNotice && window.Swal) {
+        const signupNotices = {
+            signup_closed: ['warning','Sign-up Closed','Students can no longer open the registration page until you open it again.'],
+            signup_opened: ['success','Sign-up Open','Students can register again.'],
+            signup_error: ['error','Action Failed','The sign-up setting could not be updated. Check the PHP error log.']
+        };
+        const entry = signupNotices[signupNotice];
+        if (entry) {
+            Swal.fire({icon:entry[0], title:entry[1], text:entry[2], confirmButtonColor:'#233961'});
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
+    }
+
     const noticeParams = new URLSearchParams(window.location.search);
     const notice = noticeParams.get('security_notice');
     const notices = {
@@ -4572,6 +4723,7 @@ if ($clean_admin_name !== '') {
     var notesEl = document.getElementById('approvalNotesCount');
     var helpEl = document.getElementById('approvalHelpCount');
     var reviewEl = document.getElementById('approvalReviewCount');
+    var registrationsEl = document.getElementById('approvalRegistrationsCount');
 
     if (!bell || !panel || !badge) {
         return;
@@ -4581,6 +4733,7 @@ if ($clean_admin_name !== '') {
         total: parseInt(badge.textContent, 10) || 0,
         notes: parseInt(notesEl ? notesEl.textContent : '0', 10) || 0,
         help: parseInt(helpEl ? helpEl.textContent : '0', 10) || 0,
+        registrations: parseInt(registrationsEl ? registrationsEl.textContent : '0', 10) || 0,
         latest: <?php echo (int) $approval_counts['latest']; ?>
     };
 
@@ -4614,6 +4767,9 @@ if ($clean_admin_name !== '') {
         if (helpEl) {
             helpEl.textContent = String(parseInt(counts.help, 10) || 0);
         }
+        if (registrationsEl) {
+            registrationsEl.textContent = String(parseInt(counts.registrations, 10) || 0);
+        }
         if (reviewEl) {
             reviewEl.textContent = String(parseInt(counts.review, 10) || 0);
         }
@@ -4622,6 +4778,7 @@ if ($clean_admin_name !== '') {
     function showApprovalToast(counts) {
         var notes = parseInt(counts.notes, 10) || 0;
         var help = parseInt(counts.help, 10) || 0;
+        var registrations = parseInt(counts.registrations, 10) || 0;
 
         var parts = [];
         if (notes > 0) {
@@ -4629,6 +4786,9 @@ if ($clean_admin_name !== '') {
         }
         if (help > 0) {
             parts.push(help + ' Helpboard post' + (help === 1 ? '' : 's'));
+        }
+        if (registrations > 0) {
+            parts.push(registrations + ' ID approval' + (registrations === 1 ? '' : 's'));
         }
 
         if (!window.Swal) {

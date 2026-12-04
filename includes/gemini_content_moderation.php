@@ -94,3 +94,413 @@ function ns_ai_moderate_content(string $kind, string $title, string $details, st
         'reason' => trim((string) ($result['reason'] ?? ''))
     ];
 }
+
+/* =========================================================
+   NOTE REVIEW (title + written text + images + PDF + Office files)
+   ========================================================= */
+
+function ns_note_ai_read_bytes(string $path): string
+{
+    if (function_exists('ns_is_remote_file') && ns_is_remote_file($path)) {
+        if (!function_exists('curl_init')) {
+            return '';
+        }
+
+        $ch = curl_init($path);
+
+        if ($ch === false) {
+            return '';
+        }
+
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT => 15,
+            CURLOPT_USERAGENT => 'NoteSphere-AI-Review/1.0'
+        ]);
+
+        $data = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        return $data !== false && $code >= 200 && $code < 300 ? (string) $data : '';
+    }
+
+    return is_readable($path) ? (string) file_get_contents($path) : '';
+}
+
+function ns_note_ai_local_path(string $path): string
+{
+    if (function_exists('ns_is_remote_file') && ns_is_remote_file($path)) {
+        return $path;
+    }
+
+    return dirname(__DIR__) . '/' . ltrim(str_replace('\\', '/', $path), '/');
+}
+
+function ns_note_ai_mime(string $path, string $bytes = ''): string
+{
+    $local = ns_note_ai_local_path($path);
+
+    if (!function_exists('ns_is_remote_file') || !ns_is_remote_file($path)) {
+        if (is_file($local) && function_exists('finfo_open')) {
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            $mime = (string) finfo_file($finfo, $local);
+
+            return $mime !== '' ? $mime : 'application/octet-stream';
+        }
+    }
+
+    if ($bytes !== '' && function_exists('finfo_buffer')) {
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mime = (string) finfo_buffer($finfo, $bytes);
+
+        return $mime !== '' ? $mime : 'application/octet-stream';
+    }
+
+    return 'application/octet-stream';
+}
+
+/**
+ * Minimal ZIP reader for servers without the zip PHP extension.
+ * Handles the usual stored/deflated entries written by Word and Excel.
+ */
+function ns_note_ai_zip_fallback_text(string $bytes): string
+{
+    $text = '';
+    $offset = 0;
+    $length = strlen($bytes);
+
+    while ($offset + 30 <= $length) {
+        $header = substr($bytes, $offset, 4);
+
+        if ($header === 'PK' . "\x05\x06") {
+            break;
+        }
+
+        if ($header !== 'PK' . "\x03\x04") {
+            $offset++;
+            continue;
+        }
+
+        $fields = unpack(
+            'vversion/vflags/vmethod/vtime/vdate/Vcrc/Vcompressed/Voriginal/vnameLen/vextraLen',
+            substr($bytes, $offset + 4, 26)
+        );
+
+        if (!is_array($fields)) {
+            break;
+        }
+
+        $nameLen = (int) $fields['nameLen'];
+        $extraLen = (int) $fields['extraLen'];
+        $name = substr($bytes, $offset + 30, $nameLen);
+        $dataStart = $offset + 30 + $nameLen + $extraLen;
+        $compressed = (int) $fields['compressed'];
+        $data = substr($bytes, $dataStart, $compressed);
+
+        if ((int) $fields['method'] === 8 && function_exists('gzinflate')) {
+            $data = (string) gzinflate($data);
+        } elseif ((int) $fields['method'] !== 0) {
+            $data = '';
+        }
+
+        if (
+            $data !== '' && preg_match(
+                '~(?:word/document\.xml|ppt/slides/slide\d+\.xml|xl/sharedStrings\.xml|xl/worksheets/sheet\d+\.xml)$~',
+                $name
+            )
+        ) {
+            $xml = preg_replace('/<\/(?:w:p|a:p|p|row)>/i', "\n", $data) ?? '';
+            $text .= strip_tags($xml) . "\n";
+
+            if (strlen($text) > 30000) {
+                break;
+            }
+        }
+
+        $offset = $dataStart + $compressed;
+    }
+
+    return $text;
+}
+
+/** Pull readable text out of DOCX / PPTX / XLSX files. */
+function ns_note_ai_office_text(string $bytes): string
+{
+    if (!class_exists('ZipArchive')) {
+        return html_entity_decode(
+            ns_note_ai_zip_fallback_text($bytes),
+            ENT_QUOTES | ENT_SUBSTITUTE,
+            'UTF-8'
+        );
+    }
+
+    $tmp = tempnam(sys_get_temp_dir(), 'nsai_');
+
+    if ($tmp === false || file_put_contents($tmp, $bytes) === false) {
+        return '';
+    }
+
+    $text = '';
+
+    try {
+        $zip = new ZipArchive();
+
+        if ($zip->open($tmp) === true) {
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $name = (string) $zip->getNameIndex($i);
+
+                if (!preg_match(
+                    '~(?:word/document\.xml|ppt/slides/slide\d+\.xml|xl/sharedStrings\.xml|xl/worksheets/sheet\d+\.xml)$~',
+                    $name
+                )) {
+                    continue;
+                }
+
+                $xml = (string) $zip->getFromIndex($i);
+                $xml = preg_replace('/<\/(?:w:p|a:p|p|row)>/i', "\n", $xml) ?? '';
+                $text .= strip_tags($xml) . "\n";
+
+                if (strlen($text) > 30000) {
+                    break;
+                }
+            }
+
+            $zip->close();
+        }
+    } catch (Throwable $error) {
+        $text = '';
+    }
+
+    @unlink($tmp);
+
+    if ($text === '') {
+        $text = ns_note_ai_zip_fallback_text($bytes);
+    }
+
+    return html_entity_decode($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+/**
+ * Review a student note with Gemini.
+ *
+ * @param array<int,string> $files saved note file paths (main file + photos)
+ * @return array{status:string,institute:string,reason:string}
+ *         status: approved | rejected | pending (admin decides)
+ */
+function ns_ai_review_note(
+    string $title,
+    string $description,
+    string $selectedInstitute,
+    string $content,
+    array $files
+): array {
+    $pending = [
+        'status' => 'pending',
+        'institute' => '',
+        'reason' => 'AI could not review this note; waiting for admin approval.'
+    ];
+
+    $apiKey = trim((string) ns_env('GEMINI_API_KEY', ''));
+
+    if ($apiKey === '') {
+        return $pending;
+    }
+
+    $prompt =
+        'You are moderating notes for Colegio de Montalban, a school in the Philippines. ' .
+        'Decide if the submitted material is clearly academic, school-related, and appropriate to share. ' .
+        'Then classify it into exactly one institute: ' .
+        'ICS = Institute of Computing Studies (programming, computer science, software, databases, IT), ' .
+        'ITE = Institute of Technical Education (hardware, electronics, engineering technology, trades, technical drawing), ' .
+        'IBE = Institute of Business Education (accounting, business, finance, marketing, management, economics). ' .
+        'Approve ONLY when the content is clearly academic AND fits one of those three institutes. ' .
+        'Reject spam, advertising, personal ads, gossip, harassment, profanity, puzzles, entertainment, ' .
+        'or anything that does not fit an academic institute. ' .
+        'If the content is unreadable, too short, ambiguous, or you are not confident, set undecided=true. ' .
+        'The student selected "' . $selectedInstitute . '" but you must report the institute the content ' .
+        'actually belongs to, so the system can correct a wrong selection. ' .
+        'Reply ONLY with JSON: ' .
+        '{"academic":true|false,"undecided":true|false,"institute":"ICS|ITE|IBE|","reason":"short explanation"}.' .
+        "\n\nTitle: " . mb_substr($title, 0, 300) .
+        "\nStudent's institute selection: " . $selectedInstitute .
+        "\nDescription: " . mb_substr($description, 0, 800) .
+        "\nWritten note: " . mb_substr($content, 0, 6000);
+
+    $parts = [];
+    $needsAdmin = false;
+    $usedBytes = 0;
+    $usedParts = 0;
+    $extractedText = '';
+
+    foreach ($files as $file) {
+        $path = (string) $file;
+        $bytes = ns_note_ai_read_bytes(ns_note_ai_local_path($path));
+
+        if ($bytes === '') {
+            // Unknown/unreadable file type: an admin must still see it.
+            $needsAdmin = true;
+            continue;
+        }
+
+        $mime = ns_note_ai_mime($path, $bytes);
+        $ext = strtolower(pathinfo(parse_url($path, PHP_URL_PATH) ?: $path, PATHINFO_EXTENSION));
+
+        if ($usedParts >= 8 || $usedBytes + strlen($bytes) > 12 * 1024 * 1024) {
+            $needsAdmin = true;
+            continue;
+        }
+
+        $isImage = strpos($mime, 'image/') === 0 && in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true);
+        $isPdf = $mime === 'application/pdf' || $ext === 'pdf';
+        $isOffice = in_array($ext, ['docx', 'pptx', 'xlsx'], true);
+        $isText = in_array($ext, ['txt', 'csv', 'rtf', 'md'], true) ||
+            strpos($mime, 'text/') === 0;
+
+        if ($isImage || $isPdf) {
+            // Keep individual payloads small enough for a quick API call.
+            if (strlen($bytes) > 4 * 1024 * 1024) {
+                $needsAdmin = true;
+                continue;
+            }
+
+            $parts[] = [
+                'inline_data' => [
+                    'mime_type' => $isPdf ? 'application/pdf' : $mime,
+                    'data' => base64_encode($bytes)
+                ]
+            ];
+
+            $usedParts++;
+            $usedBytes += strlen($bytes);
+        } elseif ($isOffice) {
+            $text = ns_note_ai_office_text($bytes);
+
+            if ($text !== '') {
+                $extractedText .= "\n" . mb_substr($text, 0, 8000);
+            } else {
+                $needsAdmin = true;
+            }
+        } elseif ($isText) {
+            $extractedText .= "\n" . mb_substr(strip_tags($bytes), 0, 8000);
+        } else {
+            // DOC, ZIP, RAR, video, etc. cannot be read reliably here.
+            $needsAdmin = true;
+        }
+    }
+
+    $prompt .= "\nText extracted from uploaded files: " . mb_substr($extractedText, 0, 12000);
+
+    array_unshift($parts, ['text' => $prompt]);
+
+    $payload = json_encode([
+        'contents' => [['parts' => $parts]],
+        'generationConfig' => [
+            'temperature' => 0,
+            'maxOutputTokens' => 200,
+            'responseMimeType' => 'application/json'
+        ]
+    ], JSON_UNESCAPED_SLASHES);
+
+    $primary = trim((string) ns_env('GEMINI_MODEL', 'gemini-3.8-flash'));
+    $models = array_values(array_unique(array_filter([
+        $primary,
+        'gemini-flash-latest',
+        'gemini-2.5-flash'
+    ])));
+
+    $text = '';
+
+    foreach ($models as $model) {
+        $url = 'https://generativelanguage.googleapis.com/v1beta/models/'
+            . rawurlencode($model)
+            . ':generateContent?key=' . rawurlencode($apiKey);
+
+        $ch = curl_init($url);
+
+        if ($ch === false) {
+            continue;
+        }
+
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $payload,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT => 25
+        ]);
+
+        $response = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($response === false || $code === 0 || $code === 404) {
+            continue;
+        }
+
+        if ($code !== 200) {
+            break;
+        }
+
+        $data = json_decode($response, true);
+        $text = (string) ($data['candidates'][0]['content']['parts'][0]['text'] ?? '');
+
+        if ($text !== '') {
+            break;
+        }
+    }
+
+    if ($text === '') {
+        return $pending;
+    }
+
+    $text = preg_replace('/^```(?:json)?\s*|\s*```$/i', '', trim($text));
+    $result = json_decode($text, true);
+
+    if (!is_array($result) || !array_key_exists('academic', $result)) {
+        return $pending;
+    }
+
+    $reason = trim((string) ($result['reason'] ?? ''));
+    $institute = strtoupper(trim((string) ($result['institute'] ?? '')));
+    $validInstitute = in_array($institute, ['ICS', 'ITE', 'IBE'], true);
+
+    if (!empty($result['undecided'])) {
+        return [
+            'status' => 'pending',
+            'institute' => $validInstitute ? $institute : '',
+            'reason' => $reason !== '' ? $reason : 'AI is unsure about this note.'
+        ];
+    }
+
+    if (!(bool) $result['academic']) {
+        return [
+            'status' => 'rejected',
+            'institute' => '',
+            'reason' => $reason !== ''
+                ? $reason
+                : 'This note is not academic or does not fit ICS, ITE, or IBE.'
+        ];
+    }
+
+    if (!$validInstitute) {
+        return [
+            'status' => 'pending',
+            'institute' => '',
+            'reason' => $reason !== ''
+                ? $reason
+                : 'AI could not classify the note into ICS, ITE, or IBE.'
+        ];
+    }
+
+    return [
+        'status' => $needsAdmin ? 'pending' : 'approved',
+        'institute' => $institute,
+        'reason' => $needsAdmin
+            ? 'AI reviewed the readable parts, but some files need manual admin confirmation.'
+            : $reason
+    ];
+}

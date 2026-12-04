@@ -256,6 +256,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_temp_pass'])) {
     <script src="../assets/display-settings-head.js"></script>
 </head>
 <body>
+    <a class="btn-back-fixed" href="../portal.php" aria-label="Close" title="Close">
+        <span class="back-circle"></span>
+    </a>
     <div class="card">
         <h2>NoteSphere Access</h2>
         <p class="subtitle">Enter your official school email to receive your temporary password.</p>

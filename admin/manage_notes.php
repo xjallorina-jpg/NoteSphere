@@ -9,9 +9,11 @@ session_name('NOTESPHERESESSID');
 session_start();
 
 require_once __DIR__ . '/../includes/db_config.php';
+require_once __DIR__ . '/../includes/note_ai_review.php';
 
 /** @var PDO $conn */
 $pdo = $conn;
+ns_note_ai_ensure_columns($pdo);
 
 $admin_name = (string)($_SESSION['full_name'] ?? 'Administrator');
 
@@ -491,7 +493,8 @@ $filter = $_GET['filter'] ?? 'all';
 $allowed_filters = [
     'all',
     'pending',
-    'approved'
+    'approved',
+    'rejected'
 ];
 
 if (
@@ -540,6 +543,20 @@ try {
             ORDER BY notes.created_at DESC
         ";
 
+    } elseif ($filter === 'rejected') {
+
+        $query = "
+            SELECT
+                notes.*,
+                users.full_name AS uploader_name,
+                users.role AS uploader_role
+            FROM notes
+            INNER JOIN users
+                ON notes.user_id = users.user_id
+            WHERE notes.status = 'rejected'
+            ORDER BY notes.created_at DESC
+        ";
+
     } else {
 
         $query = "
@@ -580,6 +597,7 @@ try {
 $total_notes = 0;
 $pending_notes = 0;
 $approved_notes = 0;
+$rejected_notes = 0;
 
 try {
 
@@ -607,7 +625,18 @@ try {
                     END
                 ),
                 0
-            ) AS approved_notes
+            ) AS approved_notes,
+
+            COALESCE(
+                SUM(
+                    CASE
+                        WHEN status = 'rejected'
+                        THEN 1
+                        ELSE 0
+                    END
+                ),
+                0
+            ) AS rejected_notes
 
         FROM notes
     ");
@@ -627,6 +656,10 @@ try {
 
         $approved_notes = (int) (
             $count_data['approved_notes'] ?? 0
+        );
+
+        $rejected_notes = (int) (
+            $count_data['rejected_notes'] ?? 0
         );
     }
 
@@ -1864,6 +1897,55 @@ $page_title = 'Manage Notes';
                 var(--warning);
         }
 
+        .status-rejected {
+
+            background:
+                rgba(220, 38, 38, 0.10);
+
+            color:
+                #dc2626;
+
+            border:
+                1px solid rgba(220, 38, 38, 0.22);
+        }
+
+        .status-rejected::before {
+
+            background:
+                #dc2626;
+        }
+
+        .ai-note-label,
+        .ai-note-reason {
+
+            margin-top:
+                6px;
+
+            font-size:
+                10px;
+
+            line-height:
+                1.5;
+
+            overflow-wrap:
+                anywhere;
+
+            color:
+                var(--muted);
+        }
+
+        .ai-note-reason {
+
+            padding:
+                6px 8px;
+
+            border-radius:
+                7px;
+
+            background:
+                rgba(160, 107, 255, 0.10);
+        }
+
 
         /* =================================================
            ACTION BUTTONS
@@ -2864,6 +2946,20 @@ $page_title = 'Manage Notes';
 
                     </a>
 
+
+                    <a
+                        href="<?php echo e($current_page); ?>?filter=rejected"
+                        class="filter-btn <?php echo $filter === 'rejected' ? 'active' : ''; ?>"
+                    >
+
+                        Rejected by AI
+
+                        <span class="filter-count">
+                            <?php echo number_format($rejected_notes); ?>
+                        </span>
+
+                    </a>
+
                 </div>
 
             </div>
@@ -2890,6 +2986,10 @@ $page_title = 'Manage Notes';
                             } elseif ($filter === 'approved') {
 
                                 echo 'Approved Notes';
+
+                            } elseif ($filter === 'rejected') {
+
+                                echo 'Rejected Notes';
 
                             } else {
 
@@ -2991,7 +3091,7 @@ $page_title = 'Manage Notes';
                                         ?? 'Untitled Note';
 
                                     $note_subject =
-                                        $note['subject']
+                                        $note['institute']
                                         ?? 'General';
 
                                     $note_description =
@@ -3083,6 +3183,13 @@ $page_title = 'Manage Notes';
 
                                             </div>
 
+                                            <?php if (!empty($note['ai_institute'])): ?>
+                                                <div class="ai-note-label">
+                                                    AI institute:
+                                                    <?php echo e($note['ai_institute']); ?>
+                                                </div>
+                                            <?php endif; ?>
+
                                         </td>
 
 
@@ -3111,6 +3218,13 @@ $page_title = 'Manage Notes';
                                                 ?>
 
                                             </div>
+
+                                            <?php if (!empty($note['ai_status'])): ?>
+                                                <div class="ai-note-reason">
+                                                    AI (<?php echo e($note['ai_status']); ?>):
+                                                    <?php echo e($note['ai_reason'] ?? 'No details.'); ?>
+                                                </div>
+                                            <?php endif; ?>
 
 
                                             <?php if ($file_path !== ''): ?>

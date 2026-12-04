@@ -4,21 +4,32 @@
  *
  * Compares uploaded student ID photos against the reference images in assets/
  * (id.jpg = front, id2.jpg = back). Requires GEMINI_API_KEY in .env.
- * Tries several models; temporary 503 outages fall back to manual review.
+ *
+ * Result statuses:
+ *   valid       - Gemini confirmed the submitted ID matches the references.
+ *   invalid     - Gemini confirmed the submitted ID does NOT match.
+ *   unavailable - Gemini could not be reached/read the images (error, timeout,
+ *                 rate limit, 503, bad API response, missing key). The caller
+ *                 must NOT issue an OTP: the ID is queued for admin review.
  */
 declare(strict_types=1);
 
 require_once __DIR__ . '/env.php';
 
-function ns_gemini_id_validate(string $frontPath, string $backPath): array
-{
+function ns_gemini_id_validate(
+    string $frontPath,
+    string $backPath,
+    string $frontMime = 'image/jpeg',
+    string $backMime = 'image/jpeg'
+): array {
     $apiKey = trim((string) ns_env('GEMINI_API_KEY', ''));
 
     if ($apiKey === '') {
         return [
-            'valid' => true,
+            'status' => 'unavailable',
+            'valid' => false,
             'skipped' => true,
-            'reason' => 'Gemini API key is not configured; ID was queued for manual review.'
+            'reason' => 'Gemini API key is not configured. The ID was queued for manual admin review.'
         ];
     }
 
@@ -30,6 +41,7 @@ function ns_gemini_id_validate(string $frontPath, string $backPath): array
     foreach ([$referenceFront, $referenceBack, $frontPath, $backPath] as $file) {
         if (!is_file($file) || !is_readable($file)) {
             return [
+                'status' => 'invalid',
                 'valid' => false,
                 'skipped' => false,
                 'reason' => 'One or more ID images could not be read. Please upload clear photos of both sides.'
@@ -39,23 +51,30 @@ function ns_gemini_id_validate(string $frontPath, string $backPath): array
 
     $prompt =
         'You are validating a Colegio de Montalban (CDM) student ID for registration. ' .
-        'Image 1 is the official FRONT reference design. Image 2 is the official BACK reference design. ' .
+        'Image 1 is the official FRONT reference example. Image 2 is the official BACK reference example. ' .
         'Image 3 is the submitted FRONT. Image 4 is the submitted BACK. ' .
-        'Decide if the submitted images are genuine CDM student ID cards matching the reference design. ' .
+        'Decide if the submitted images are genuine CDM student ID cards matching the reference examples. ' .
         'Checks: the front must show COLEGIO DE MONtalban branding with the green/yellow design, ' .
         'a student photo, student name, student number, course/program and a student signature. ' .
         'The back must show the school-year table, student details/terms and conditions, and most importantly ' .
         'the CDM President signature line for DR. JOY U. MERCADO (CDM President). ' .
         'If the submitted design is different, not CDM, missing the president signature, or the signature is not ' .
-        'consistent with the reference, return valid=false. ' .
+        'consistent with the reference example, return valid=false. ' .
         'Reply ONLY with JSON: {"valid":true|false,"reason":"short explanation"}.';
 
     $parts = [['text' => $prompt]];
 
-    foreach ([$referenceFront, $referenceBack, $frontPath, $backPath] as $file) {
+    $images = [
+        [$referenceFront, 'image/jpeg'],
+        [$referenceBack, 'image/jpeg'],
+        [$frontPath, $frontMime],
+        [$backPath, $backMime]
+    ];
+
+    foreach ($images as [$file, $mime]) {
         $parts[] = [
             'inline_data' => [
-                'mime_type' => 'image/jpeg',
+                'mime_type' => $mime,
                 'data' => base64_encode((string) file_get_contents($file))
             ]
         ];
@@ -71,9 +90,11 @@ function ns_gemini_id_validate(string $frontPath, string $backPath): array
     ], JSON_UNESCAPED_SLASHES);
 
     $primary = trim((string) ns_env('GEMINI_MODEL', 'gemini-3.8-flash'));
-    // One quick attempt only. If the service is busy, fall back to admin
-    // review instead of making the student wait through multiple retries.
-    $models = [$primary];
+
+    // Fallbacks only cover an unavailable/deployed model name; they do not
+    // give a student multiple chances when the service itself is down.
+    $models = [$primary, 'gemini-flash-latest', 'gemini-2.5-flash'];
+    $models = array_values(array_unique(array_filter($models)));
 
     $lastReason = '';
 
@@ -85,11 +106,8 @@ function ns_gemini_id_validate(string $frontPath, string $backPath): array
         $ch = curl_init($url);
 
         if ($ch === false) {
-            return [
-                'valid' => false,
-                'skipped' => false,
-                'reason' => 'Could not start the AI validation request.'
-            ];
+            $lastReason = 'Could not start the AI validation request.';
+            continue;
         }
 
         curl_setopt_array($ch, [
@@ -97,67 +115,72 @@ function ns_gemini_id_validate(string $frontPath, string $backPath): array
             CURLOPT_POSTFIELDS => $payload,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-            CURLOPT_CONNECTTIMEOUT => 2,
-            CURLOPT_TIMEOUT => 12
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT => 10
         ]);
 
         $response = curl_exec($ch);
         $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $error = curl_error($ch);
 
-        // Model unavailable for this key/project — try the next one.
+        curl_close($ch);
+
+        // No connection / timeout / cURL failure: this is a service problem,
+        // not a bad ID. Stop immediately and queue for admin review.
+        if ($response === false || $error !== '' || $httpCode === 0) {
+            $lastReason = 'Gemini could not be reached (connection error).';
+            break;
+        }
+
+        // Model unavailable for this key/project — try the next model.
         if ($httpCode === 404) {
+            $lastReason = 'The AI validation model is unavailable.';
             continue;
         }
 
-        // Temporary high demand / outage — do not reject a student for it.
-        if ($httpCode === 503 || $httpCode === 429 || $httpCode === 0) {
-            $lastReason = 'Gemini is temporarily busy; the ID was queued for manual review.';
-            continue;
+        // Service-wide outage/rate limit: extra attempts only make students wait.
+        if ($httpCode === 429 || $httpCode >= 500) {
+            $lastReason = 'Gemini is temporarily busy. The ID was queued for manual admin review.';
+            break;
         }
 
-        if ($response === false || $error !== '') {
-            return [
-                'valid' => false,
-                'skipped' => false,
-                'reason' => 'AI validation is temporarily unavailable. Please try again later.'
-            ];
+        if ($httpCode >= 400) {
+            $lastReason = 'AI validation request failed (HTTP ' . $httpCode . ').';
+            break;
         }
 
         $data = json_decode($response, true);
         $text = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
 
         if ($text === '') {
-            return [
-                'valid' => false,
-                'skipped' => false,
-                'reason' => 'AI validation returned no result (HTTP ' . $httpCode . ').'
-            ];
+            $lastReason = 'AI validation returned no result (HTTP ' . $httpCode . ').';
+            continue;
         }
 
         $text = preg_replace('/^```(?:json)?\s*|\s*```$/i', '', trim($text));
         $result = json_decode($text, true);
 
         if (!is_array($result) || !array_key_exists('valid', $result)) {
-            return [
-                'valid' => false,
-                'skipped' => false,
-                'reason' => 'AI validation returned an unreadable result.'
-            ];
+            $lastReason = 'AI validation returned an unreadable result.';
+            continue;
         }
 
+        $isInvalid = !(bool) $result['valid'];
+
         return [
-            'valid' => (bool) $result['valid'],
+            'status' => $isInvalid ? 'invalid' : 'valid',
+            'valid' => !$isInvalid,
             'skipped' => false,
             'reason' => trim((string) ($result['reason'] ?? ''))
         ];
     }
 
     return [
-        'valid' => true,
+        'status' => 'unavailable',
+        'valid' => false,
         'skipped' => true,
         'reason' => $lastReason !== ''
             ? $lastReason
-            : 'No available Gemini model could validate the ID; queued for manual review.'
+            : 'AI validation could not be completed; the ID was queued for manual admin review.'
     ];
 }

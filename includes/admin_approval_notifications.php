@@ -8,13 +8,14 @@
 if (!function_exists('ns_admin_approval_counts')) {
 
     /**
-     * @return array{notes:int,help:int,review:int,total:int,latest:int}
+     * @return array{notes:int,help:int,review:int,registrations:int,total:int,latest:int}
      */
     function ns_admin_approval_counts(PDO $pdo): array
     {
         $notes = 0;
         $help = 0;
         $review = 0;
+        $registrations = 0;
         $latest = 0;
 
         // Pending shared notes
@@ -82,11 +83,23 @@ if (!function_exists('ns_admin_approval_counts')) {
             $latest = 0;
         }
 
+        // Registrations whose CDM ID could not be checked by AI.
+        try {
+            $stmt = $pdo->query(
+                "SELECT COUNT(*) FROM `pending_registrations`
+                 WHERE `status` = 'pending'"
+            );
+            $registrations = (int) $stmt->fetchColumn();
+        } catch (Throwable $ignored) {
+            $registrations = 0;
+        }
+
         return [
             'notes' => $notes,
             'help' => $help,
             'review' => $review,
-            'total' => $notes + $help,
+            'registrations' => $registrations,
+            'total' => $notes + $help + $registrations,
             'latest' => $latest,
         ];
     }

@@ -970,8 +970,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </button>
         </form>
 
-        <a class="back-link" href="register.php">
-            Back to Registration
+        <a class="btn-back-fixed" href="register.php" aria-label="Back to registration" title="Back to registration">
+            <span class="back-circle"></span>
         </a>
     </main>
 

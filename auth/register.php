@@ -13,11 +13,61 @@ require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/signup_settings.php';
 require_once __DIR__ . '/../includes/gemini_id_validator.php';
 require_once __DIR__ . '/../includes/id_alert.php';
+require_once __DIR__ . '/../includes/pending_registrations.php';
 
 /** @var PDO $conn */
 if (!ns_signup_enabled($conn)) {
     http_response_code(403);
-    exit('Registration is currently closed by the administrator. Please try again later.');
+
+    $closedMessage =
+        'Registration is currently closed by the administrator. '
+        . 'The sign-up page will stay locked until the admin opens it again.';
+    ?>
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Sign-up Closed | NoteSphere</title>
+        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+        <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+        <style>
+            :root{--bg:#070b0a;--card:#101716;--line:#22302c;--text:#f4fbf7;--muted:#9bb3a9;--accent:#c1d300}
+            *{box-sizing:border-box}
+            body{min-height:100vh;margin:0;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at top,#12201b,var(--bg) 60%);color:var(--text);font-family:'Plus Jakarta Sans',sans-serif}
+            .card{width:100%;max-width:460px;padding:32px;border:1px solid var(--line);border-radius:24px;background:var(--card);text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.45)}
+            h1{font-size:1.5rem;color:var(--accent);margin-bottom:12px}
+            p{color:var(--muted);font-size:.9rem;line-height:1.6;margin-bottom:20px}
+            a{color:var(--accent);font-weight:800;text-decoration:none}
+        </style>
+        <link rel="stylesheet" href="../assets/back-button.css">
+        <script src="../assets/display-settings-head.js"></script>
+    </head>
+    <body>
+        <a class="btn-back-fixed" href="login.php" aria-label="Close" title="Close">
+            <span class="back-circle"></span>
+        </a>
+        <div class="card">
+            <h1>Sign-up closed</h1>
+            <p><?= htmlspecialchars($closedMessage, ENT_QUOTES, 'UTF-8') ?></p>
+            <a href="login.php">Back to login &rarr;</a>
+        </div>
+        <script>
+        Swal.fire({
+            icon: 'info',
+            title: 'Sign-up is temporarily closed',
+            text: <?= json_encode(
+                $closedMessage,
+                JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP
+            ) ?>,
+            confirmButtonText: 'OK'
+        });
+        </script>
+    </body>
+    </html>
+    <?php
+    exit;
 }
 
 require_once __DIR__ . '/../includes/PHPMailer-master/PHPMailer-master/src/Exception.php';
@@ -27,6 +77,10 @@ require_once __DIR__ . '/../includes/PHPMailer-master/PHPMailer-master/src/SMTP.
 /** @var PDO $conn */
 
 $error = '';
+$queueNotice = '';
+
+/** Registration paused because Gemini could not read/check the ID. */
+class IdNeedsReviewException extends RuntimeException {}
 
 $firstName = '';
 $lastName = '';
@@ -68,6 +122,19 @@ function textLength(string $value): int
     return function_exists('mb_strlen')
         ? mb_strlen($value, 'UTF-8')
         : strlen($value);
+}
+
+/** Store upload paths relative to the project root (works on Windows too). */
+function registerRelativePath(string $path): string
+{
+    $normalized = str_replace('\\', '/', $path);
+    $root = rtrim(str_replace('\\', '/', dirname(__DIR__)), '/') . '/';
+
+    if (strpos($normalized, $root) === 0) {
+        return substr($normalized, strlen($root));
+    }
+
+    return ltrim($normalized, '/');
 }
 
 /**
@@ -302,6 +369,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $uploadedIds = [];
+        $uploadedMimes = [];
 
         foreach (['front' => 'id_front', 'back' => 'id_back'] as $side => $field) {
 
@@ -356,39 +424,88 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $uploadedIds[$side] = $destination;
+            $uploadedMimes[$side] = $mime;
 
         }
 
         $idCheck = ns_gemini_id_validate(
             $uploadedIds['front'],
-            $uploadedIds['back']
+            $uploadedIds['back'],
+            $uploadedMimes['front'],
+            $uploadedMimes['back']
         );
 
-        if (!$idCheck['valid']) {
+        $aiReason = trim((string) ($idCheck['reason'] ?? ''));
+        $idStatus = (string) ($idCheck['status'] ?? '');
 
+        if ($idStatus === 'invalid') {
+
+            // Gemini confirmed the ID does not match the CDM example.
+            // Reject here: no OTP and no access to the system.
             ns_notify_admins_invalid_id(
                 $conn,
                 $fullName,
                 $email,
-                (string) ($idCheck['reason'] ?? 'ID did not match the CDM design.')
+                $aiReason !== ''
+                    ? $aiReason
+                    : 'ID did not match the CDM student ID example.'
             );
 
             throw new RuntimeException(
                 'Your ID was not recognized as a valid CDM student ID. '
-                . ($idCheck['reason'] !== ''
-                    ? $idCheck['reason']
+                . ($aiReason !== ''
+                    ? $aiReason
                     : 'Please upload clear photos of the front and back of your CDM ID.')
             );
 
         }
 
-        if (!empty($idCheck['skipped'])) {
+        if ($idStatus !== 'valid') {
 
-            ns_notify_admins_invalid_id(
+            /*
+             * AI error / lost connection / unreadable result:
+             * NEVER issue an OTP here. Save the registration for admin review
+             * and let the admin review the ID and approve it manually.
+             */
+            $queueId = ns_pending_queue(
                 $conn,
-                $fullName,
-                $email,
-                'AI validation unavailable; manual ID review required.'
+                [
+                    'full_name' => $fullName,
+                    'email' => $email,
+                    'course' => $course,
+                    'student_status' => $studentStatus,
+                    'year_level' => $yearLevel,
+                    'section' => $section,
+                    'enrolled_subjects' => $subjects,
+                    'password' => password_hash($password, PASSWORD_DEFAULT),
+                    'id_front_path' => registerRelativePath($uploadedIds['front']),
+                    'id_back_path' => registerRelativePath($uploadedIds['back']),
+                    'ai_reason' => $aiReason
+                ]
+            );
+
+            ns_notify_admins_review(
+                $conn,
+                'ID Needs Admin Review',
+                'Name: ' . $fullName . ' | Email: ' . $email
+                    . ' | Reason: ' . $aiReason
+                    . ' | Queue #' . $queueId,
+                '/NoteSphere/admin/pending_registrations.php',
+                'notesphere-id-review-' . $queueId,
+                'id_review'
+            );
+
+            registerLog(
+                'ID validation unavailable; queued registration #' . $queueId
+                . ' - ' . $aiReason
+            );
+
+            throw new IdNeedsReviewException(
+                'We could not check your ID automatically right now. '
+                . ($aiReason !== '' ? '(' . $aiReason . ') ' : '')
+                . 'No verification code was sent and your account was not created. '
+                . 'Your registration was saved for admin review. Please wait for an email '
+                . 'with your verification code once the admin approves your ID.'
             );
 
         }
@@ -610,16 +727,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'year_level' => $yearLevel,
             'section' => $section,
             'enrolled_subjects' => $subjects,
-            'id_front_path' => str_replace(
-                dirname(__DIR__) . DIRECTORY_SEPARATOR,
-                '',
-                $uploadedIds['front']
-            ),
-            'id_back_path' => str_replace(
-                dirname(__DIR__) . DIRECTORY_SEPARATOR,
-                '',
-                $uploadedIds['back']
-            ),
+            'id_front_path' => registerRelativePath($uploadedIds['front']),
+            'id_back_path' => registerRelativePath($uploadedIds['back']),
             'password' => password_hash(
                 $password,
                 PASSWORD_DEFAULT
@@ -652,6 +761,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'A database error occurred. Please check the ' .
                 'database configuration and try again.';
         }
+
+    } catch (IdNeedsReviewException $e) {
+
+        // No OTP was generated or sent; the request is waiting for admin review.
+        $queueNotice = $e->getMessage();
+
+        registerLog(
+            'Registration queued for admin review: ' . $e->getMessage()
+        );
 
     } catch (RuntimeException $e) {
 
@@ -1165,7 +1283,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         id="backButton"
         aria-label="Go back"
         title="Go back"
-    >&#8592;</button>
+    ></button>
 
     <!-- HEADER -->
 
@@ -2320,7 +2438,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         Swal.fire({
             ...alertTheme,
             title: 'Confirm Registration',
-            text: 'Please check your details. A verification code will be sent to your email.',
+            text: 'Please check your details. A verification code will be sent after your CDM ID is checked.',
             icon: 'question',
             showCancelButton: true,
             confirmButtonText: 'Continue',
@@ -2377,6 +2495,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         title: 'Registration Failed',
         text: <?= json_encode(
             $error,
+            JSON_HEX_TAG |
+            JSON_HEX_APOS |
+            JSON_HEX_QUOT |
+            JSON_HEX_AMP
+        ) ?>,
+        confirmButtonText: 'OK'
+    });
+
+    <?php endif; ?>
+
+    <?php if ($queueNotice !== ''): ?>
+
+    Swal.fire({
+        ...alertTheme,
+        icon: 'info',
+        title: 'For Admin Review',
+        text: <?= json_encode(
+            $queueNotice,
             JSON_HEX_TAG |
             JSON_HEX_APOS |
             JSON_HEX_QUOT |
