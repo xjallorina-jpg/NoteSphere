@@ -2,8 +2,6 @@
 session_name('NOTESPHERESESSID');
 session_start();
 require_once __DIR__ . '/../includes/db_config.php';
-require_once __DIR__ . '/../includes/gemini_content_moderation.php';
-require_once __DIR__ . '/../includes/note_ai_review.php';
 require_once __DIR__ . '/../includes/id_alert.php';
 
 /* NoteSphere - Student Upload / Create Note
@@ -21,7 +19,6 @@ $uploadDirectory = $projectRoot . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SE
 $uploadRelativeDirectory = 'uploads/notes';
 $allowedExtensions = ['pdf','doc','docx','txt','rtf','ppt','pptx','xls','xlsx','csv','jpg','jpeg','png','gif','webp','zip','rar','7z'];
 $imageExtensions = ['jpg','jpeg','png','gif','webp'];
-ns_note_ai_ensure_columns($conn);
 
 $error = ''; $success = ''; $rejectNotice = ''; $activeType = 'upload';
 $title = ''; $description = ''; $institute = strtoupper(trim($_GET['institute'] ?? '')); $content = '';
@@ -231,58 +228,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $conn->commit(); $transactionStarted=false;
 
             /*
-             * AI review: text notes, images, PDFs and Office files are read by
-             * Gemini. It classifies the note into ICS / ITE / IBE and only
-             * auto-approves clearly academic material. Non-academic notes are
-             * rejected with a SweetAlert; anything AI cannot read is left for
-             * the admin.
+             * AI disabled: the administrator handles all note approvals now.
+             * The submitted note stays in the admin approval queue.
              */
-            $aiFiles = $activeType === 'created' ? [] : $savedPaths;
-            $aiReview = ns_ai_review_note(
-                $title,
-                $description,
-                $institute,
-                (string) $noteContent,
-                $aiFiles
+            $reviewMessage = 'Note: ' . $title . ' | Submitted by user #' . $userId
+                . ' | Institute: ' . ($institute !== '' ? $institute : 'General');
+
+            ns_notify_admins_review(
+                $conn,
+                'Note awaiting admin approval',
+                $reviewMessage,
+                '/NoteSphere/admin/manage_notes.php?filter=pending',
+                'notesphere-approval-note-' . $noteId
             );
 
-            $aiStatus = (string) ($aiReview['status'] ?? 'pending');
-            $aiReason = trim((string) ($aiReview['reason'] ?? ''));
-            $detectedInstitute = strtoupper(trim((string) ($aiReview['institute'] ?? '')));
-
-            if ($aiStatus === 'rejected') {
-                ns_note_ai_save_review($conn, $noteId, $aiReview);
-                $_SESSION['notesphere_upload_csrf'] = bin2hex(random_bytes(32));
-                $_SESSION['notesphere_reject_notice'] =
-                    'Your note was not approved because it does not appear to be academic '
-                    . 'material for ICS, ITE, or IBE. '
-                    . ($aiReason !== '' ? 'Reason: ' . $aiReason : 'Please upload academic material.');
-                header('Location: upload_notes.php');
-                exit;
-            }
-
-            ns_note_ai_save_review($conn, $noteId, $aiReview);
-
-            $autoApproved = $aiStatus === 'approved';
-            $reviewMessage = 'Note: ' . $title . ' | Submitted by user #' . $userId
-                . ' | Institute: ' . ($detectedInstitute !== '' ? $detectedInstitute : $institute);
-
-            if ($aiReason !== '') {
-                $reviewMessage .= ' | AI: ' . $aiReason;
-            }
-
-            if (!$autoApproved) {
-                ns_notify_admins_review(
-                    $conn,
-                    'Note awaiting admin approval',
-                    $reviewMessage,
-                    '/NoteSphere/admin/manage_notes.php?filter=pending',
-                    'notesphere-approval-note-' . $noteId
-                );
-            }
-
             $_SESSION['notesphere_upload_csrf']=bin2hex(random_bytes(32));
-            header('Location: upload_notes.php?success=1' . ($autoApproved ? '&auto=1' : ''));
+            header('Location: upload_notes.php?success=1');
             exit;
         } catch (Throwable $e) {
             if ($transactionStarted && $conn->inTransaction()) $conn->rollBack();
@@ -294,9 +255,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 if (isset($_GET['success']) && $_GET['success']==='1') {
-    $success = isset($_GET['auto'])
-        ? 'Your academic note was verified and is now published. Thank you for keeping NoteSphere school-focused.'
-        : 'Your note has been submitted successfully and is waiting for admin approval.';
+    $success = 'Your note has been submitted successfully and is waiting for admin approval.';
 }
 
 if (isset($_SESSION['notesphere_reject_notice'])) {
@@ -413,7 +372,7 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
    </div></div>
   <div class="form-section <?=$activeType==='created'?'':'hidden'?>" id="createSection"><div class="section-heading"><h2>Write Your Note</h2><p>Enter your lesson, reviewer, summary, or other academic material below.</p></div><div class="field"><label class="field-label" for="content">Note Content <span class="required">*</span></label><textarea class="textarea note-editor" id="content" name="content" placeholder="Start writing your notes here..."><?=h($content)?></textarea><div class="storage-foot"><span>Plain-text notes</span><span id="characterCount">0 characters</span></div><span class="help-text">Your written note will be saved in NoteSphere and a text-file copy will be stored with your note.</span></div></div>
   <div class="form-section"><div class="field-grid"><div class="field full"><label class="field-label" for="title">Note Title <span class="required">*</span></label><input class="input" type="text" id="title" name="title" maxlength="255" placeholder="e.g. Introduction to Programming" value="<?=h($title)?>" required></div><div class="field"><label class="field-label" for="institute">Institute <span class="required">*</span></label><select class="select" id="institute" name="institute" required><option value="">Select Institute</option><option value="ICS" <?=$institute==='ICS'?'selected':''?>>ICS</option><option value="IBE" <?=$institute==='IBE'?'selected':''?>>IBE</option><option value="ITE" <?=$institute==='ITE'?'selected':''?>>ITE</option></select></div><div class="field"><label class="field-label" for="description">Short Description</label><input class="input" type="text" id="description" name="description" maxlength="10000" placeholder="Briefly describe your note" value="<?=h($description)?>"></div></div></div>
-  <div class="notice"><span>&#9432;</span><div><strong>AI-assisted review</strong><br>Clearly academic notes for ICS, ITE, or IBE are published automatically. Notes the AI cannot verify are sent to an administrator, and non-academic uploads are rejected.</div></div>
+  <div class="notice"><span>&#9432;</span><div><strong>Admin review</strong><br>Notes are reviewed and approved by the administrator before they are published.</div></div>
   <div class="actions"><a class="btn btn-secondary" href="<?=h($backUrl)?>">Cancel</a><button class="btn btn-primary" type="submit" id="submitButton" <?=$storageLoaded?'':'disabled'?>>Submit Note for Approval</button></div>
  </form>
 </main>

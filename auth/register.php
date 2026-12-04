@@ -11,7 +11,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 
 require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/signup_settings.php';
-require_once __DIR__ . '/../includes/gemini_id_validator.php';
+
 require_once __DIR__ . '/../includes/id_alert.php';
 require_once __DIR__ . '/../includes/pending_registrations.php';
 
@@ -79,7 +79,7 @@ require_once __DIR__ . '/../includes/PHPMailer-master/PHPMailer-master/src/SMTP.
 $error = '';
 $queueNotice = '';
 
-/** Registration paused because Gemini could not read/check the ID. */
+/** Registration paused because the ID could not be verified. */
 class IdNeedsReviewException extends RuntimeException {}
 
 $firstName = '';
@@ -360,7 +360,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
         }
 
-        /* 9B. STUDENT ID VERIFICATION (GEMINI) */
+        /* 9B. STUDENT ID VERIFICATION (ADMIN REVIEW - AI DISABLED) */
 
         $idUploadDir = dirname(__DIR__) . '/uploads/ids';
 
@@ -428,87 +428,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         }
 
-        $idCheck = ns_gemini_id_validate(
-            $uploadedIds['front'],
-            $uploadedIds['back'],
-            $uploadedMimes['front'],
-            $uploadedMimes['back']
+        // AI disabled: the administrator handles all ID reviews now.
+        $aiReason = 'Admin manual ID review requested (AI-assisted check disabled).';
+
+        /*
+         * Admin review flow: the registration is queued for manual admin ID
+         * review instead of relying on the AI check.
+         */
+        $queueId = ns_pending_queue(
+            $conn,
+            [
+                'full_name' => $fullName,
+                'email' => $email,
+                'course' => $course,
+                'student_status' => $studentStatus,
+                'year_level' => $yearLevel,
+                'section' => $section,
+                'enrolled_subjects' => $subjects,
+                'password' => password_hash($password, PASSWORD_DEFAULT),
+                'id_front_path' => registerRelativePath($uploadedIds['front']),
+                'id_back_path' => registerRelativePath($uploadedIds['back']),
+                'ai_reason' => $aiReason
+            ]
         );
 
-        $aiReason = trim((string) ($idCheck['reason'] ?? ''));
-        $idStatus = (string) ($idCheck['status'] ?? '');
+        ns_notify_admins_review(
+            $conn,
+            'ID Needs Admin Review',
+            'Name: ' . $fullName . ' | Email: ' . $email
+                . ' | Reason: ' . $aiReason
+                . ' | Queue #' . $queueId,
+            '/NoteSphere/admin/pending_registrations.php',
+            'notesphere-id-review-' . $queueId,
+            'id_review'
+        );
 
-        if ($idStatus === 'invalid') {
+        registerLog(
+            'AI disabled; queued registration #' . $queueId
+            . ' - ' . $aiReason
+        );
 
-            // Gemini confirmed the ID does not match the CDM example.
-            // Reject here: no OTP and no access to the system.
-            ns_notify_admins_invalid_id(
-                $conn,
-                $fullName,
-                $email,
-                $aiReason !== ''
-                    ? $aiReason
-                    : 'ID did not match the CDM student ID example.'
-            );
-
-            throw new RuntimeException(
-                'Your ID was not recognized as a valid CDM student ID. '
-                . ($aiReason !== ''
-                    ? $aiReason
-                    : 'Please upload clear photos of the front and back of your CDM ID.')
-            );
-
-        }
-
-        if ($idStatus !== 'valid') {
-
-            /*
-             * AI error / lost connection / unreadable result:
-             * NEVER issue an OTP here. Save the registration for admin review
-             * and let the admin review the ID and approve it manually.
-             */
-            $queueId = ns_pending_queue(
-                $conn,
-                [
-                    'full_name' => $fullName,
-                    'email' => $email,
-                    'course' => $course,
-                    'student_status' => $studentStatus,
-                    'year_level' => $yearLevel,
-                    'section' => $section,
-                    'enrolled_subjects' => $subjects,
-                    'password' => password_hash($password, PASSWORD_DEFAULT),
-                    'id_front_path' => registerRelativePath($uploadedIds['front']),
-                    'id_back_path' => registerRelativePath($uploadedIds['back']),
-                    'ai_reason' => $aiReason
-                ]
-            );
-
-            ns_notify_admins_review(
-                $conn,
-                'ID Needs Admin Review',
-                'Name: ' . $fullName . ' | Email: ' . $email
-                    . ' | Reason: ' . $aiReason
-                    . ' | Queue #' . $queueId,
-                '/NoteSphere/admin/pending_registrations.php',
-                'notesphere-id-review-' . $queueId,
-                'id_review'
-            );
-
-            registerLog(
-                'ID validation unavailable; queued registration #' . $queueId
-                . ' - ' . $aiReason
-            );
-
-            throw new IdNeedsReviewException(
-                'We could not check your ID automatically right now. '
-                . ($aiReason !== '' ? '(' . $aiReason . ') ' : '')
-                . 'No verification code was sent and your account was not created. '
-                . 'Your registration was saved for admin review. Please wait for an email '
-                . 'with your verification code once the admin approves your ID.'
-            );
-
-        }
+        throw new IdNeedsReviewException(
+            'Your registration was saved for admin ID review. '
+            . 'No verification code was sent and your account was not created. '
+            . 'Please wait for an email '
+            . 'with your verification code once the admin approves your ID.'
+        );
 
         /* 10. ADMIN-CONFIGURED USER LIMIT */
 
@@ -1864,8 +1829,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             return;
         }
 
-        // Compress locally before upload so the AI check receives a small
-        // image instead of a full-size phone photo.
+        // Compress locally before upload so the stored ID image is smaller
+        // instead of a full-size phone photo.
         function compressPhoto(file, done) {
 
             if (!file || file.type.indexOf('image/') !== 0 || typeof Image === 'undefined') {
