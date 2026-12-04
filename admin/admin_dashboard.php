@@ -10,6 +10,7 @@ session_start();
 require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/admin_approval_notifications.php';
 require_once __DIR__ . '/../includes/signup_settings.php';
+require_once __DIR__ . '/../includes/survey.php';
 
 /** @var PDO $conn */
 
@@ -204,6 +205,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup_action'])) {
 }
 
 $signup_open = ns_signup_enabled($conn);
+
+// =========================================================
+// SYSTEM EVALUATION SURVEY CONTROL
+// =========================================================
+
+$survey_notice = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['survey_action'])) {
+    $surveyToken = (string) ($_POST['csrf_token'] ?? '');
+
+    if (!hash_equals($csrf_token, $surveyToken)) {
+        $survey_notice = 'survey_error';
+    } else {
+        $openSurvey = (string) $_POST['survey_action'] === 'open';
+
+        try {
+            ns_survey_set_enabled($conn, $openSurvey);
+            $survey_notice = $openSurvey ? 'survey_opened' : 'survey_closed';
+        } catch (Throwable $e) {
+            error_log('NoteSphere survey control failed: ' . $e->getMessage());
+            $survey_notice = 'survey_error';
+        }
+    }
+
+    if ($survey_notice !== '') {
+        header('Location: ' . strtok($_SERVER['REQUEST_URI'], '?') . '?survey_notice=' . rawurlencode($survey_notice));
+        exit();
+    }
+}
+
+$surveyOpen = ns_survey_enabled($conn);
+$surveyData = ns_survey_results($conn);
 
 // =========================================================
 // SECURITY ADMIN ACTIONS: LOCK LOGIN, BLOCK IP, UNBLOCK IP, DELETE ALERT
@@ -2878,8 +2910,33 @@ if ($clean_admin_name !== '') {
             background: rgba(160, 107, 255, .12); color: var(--violet);
             font-size: .6rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
         }
+        /* System Evaluation Survey results */
+        .sv-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+        .sv-score { font-size:1.8rem; font-weight:800; color:var(--violet); letter-spacing:-.04em; }
+        .sv-score small { font-size:.7rem; color:var(--muted); font-weight:700; letter-spacing:0; }
+        .sv-meta { color:var(--muted); font-size:.76rem; line-height:1.6; margin-top:4px; }
+        .sv-control { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:14px 0; }
+        .sv-control strong { font-size:.78rem; }
+        .sv-toggle { padding:8px 14px; border:0; border-radius:9px; font:inherit; font-size:.7rem; font-weight:800; cursor:pointer; }
+        .sv-toggle.is-open { background:rgba(220,38,38,.14); color:#ef4444; border:1px solid rgba(220,38,38,.35); }
+        .sv-toggle.is-closed { background:rgba(16,185,129,.14); color:#10b981; border:1px solid rgba(16,185,129,.35); }
+        .sv-sections { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:14px 0; }
+        .sv-section { padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--panel); }
+        .sv-section span { display:block; color:var(--muted); font-size:.64rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
+        .sv-section strong { display:block; margin-top:4px; font-size:1.05rem; }
+        .sv-details { margin-top:12px; }
+        .sv-details summary { cursor:pointer; padding:10px 0; color:var(--violet); font-size:.76rem; font-weight:800; border-top:1px solid var(--border); }
+        .sv-item { padding:10px 0; border-top:1px solid var(--border); }
+        .sv-item-title { display:flex; justify-content:space-between; gap:10px; font-size:.74rem; line-height:1.5; }
+        .sv-item-title b { color:var(--violet); white-space:nowrap; }
+        .sv-mini { display:flex; gap:4px; margin-top:7px; align-items:flex-end; height:28px; }
+        .sv-mini span { flex:1; border-radius:4px 4px 0 0; background:var(--gradient); min-height:2px; position:relative; }
+        .sv-mini span i { position:absolute; bottom:-16px; left:0; right:0; text-align:center; font-style:normal; font-size:.58rem; color:var(--muted); }
+        .sv-mini-wrap { padding-bottom:18px; }
+        .sv-link { display:inline-block; margin-top:12px; color:var(--violet); font-size:.75rem; font-weight:800; text-decoration:none; }
         @media (max-width: 640px) {
             .sat-wrap { grid-template-columns: 1fr; }
+            .sv-sections { grid-template-columns: 1fr; }
         }
     </style>
 
@@ -3680,6 +3737,78 @@ if ($clean_admin_name !== '') {
                             }
                         } catch (Throwable $e) {}
                         ?>
+                    </div>
+                </div>
+
+                <!-- SYSTEM EVALUATION SURVEY RESULTS -->
+                <div class="dashboard-card sat-card" id="surveyResultsCard">
+                    <div class="card-header">
+                        <h2>System Evaluation Survey</h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="sv-head">
+                            <div>
+                                <div class="sv-score">
+                                    <?= $surveyData['answer_count'] > 0 ? e(number_format($surveyData['overall'], 2)) : '—' ?>
+                                    <small>overall / 5</small>
+                                </div>
+                                <div class="sv-meta">
+                                    <?= e(number_format($surveyData['counts']['total'])) ?> of
+                                    <?= e(number_format(array_sum($surveyData['limits']))) ?> respondents
+                                    (<?= e((string) $surveyData['counts']['student']) ?>/<?= e((string) $surveyData['limits']['student']) ?> students ·
+                                    <?= e((string) $surveyData['counts']['professor']) ?>/<?= e((string) $surveyData['limits']['professor']) ?> professors ·
+                                    <?= e((string) $surveyData['counts']['admin']) ?>/<?= e((string) $surveyData['limits']['admin']) ?> admin)
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="sv-control">
+                            <strong><?= $surveyOpen ? 'Survey is open' : 'Survey is closed' ?></strong>
+                            <form method="post" id="surveyControlForm">
+                                <input type="hidden" name="csrf_token" value="<?php echo e($csrf_token); ?>">
+                                <button type="submit" name="survey_action" value="<?= $surveyOpen ? 'close' : 'open' ?>"
+                                        class="sv-toggle <?= $surveyOpen ? 'is-open' : 'is-closed' ?>"
+                                        id="surveyControlButton">
+                                    <?= $surveyOpen ? 'Close Survey' : 'Open Survey' ?>
+                                </button>
+                            </form>
+                            <a class="sv-link" href="../shared/survey.php">Answer the survey &rarr;</a>
+                        </div>
+
+                        <div class="sv-sections">
+                            <?php foreach ($surveyData['sections'] as $code => $section): ?>
+                                <div class="sv-section">
+                                    <span><?= e($code) ?> · <?= e((string) $section['count']) ?> answers</span>
+                                    <strong><?= $section['count'] > 0 ? e(number_format($section['avg'], 2)) : '—' ?></strong>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+
+                        <details class="sv-details">
+                            <summary>View per-question results</summary>
+                            <?php foreach ($surveyData['questions'] as $num => $item): ?>
+                                <?php if ($item['count'] === 0) continue; ?>
+                                <div class="sv-item">
+                                    <div class="sv-item-title">
+                                        <span><?= e((string) $num) ?>. <?= e($NS_SURVEY_QUESTIONS[$num]['en']) ?></span>
+                                        <b><?= e(number_format($item['avg'], 2)) ?> (<?= e((string) $item['count']) ?>)</b>
+                                    </div>
+                                    <div class="sv-mini-wrap">
+                                        <div class="sv-mini">
+                                            <?php for ($rating = 5; $rating >= 1; $rating--): ?>
+                                                <?php $pct = $item['count'] > 0 ? ($item['counts'][$rating] / $item['count']) * 100 : 0; ?>
+                                                <span style="height:<?= e(number_format(max(2, $pct), 1)) ?>%;" title="<?= $rating ?>: <?= e((string) $item['counts'][$rating]) ?>"></span>
+                                            <?php endfor; ?>
+                                        </div>
+                                        <div class="sv-mini">
+                                            <?php for ($rating = 5; $rating >= 1; $rating--): ?>
+                                                <span style="background:transparent;"><i><?= $rating ?></i></span>
+                                            <?php endfor; ?>
+                                        </div>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </details>
                     </div>
                 </div>
 
@@ -4554,6 +4683,51 @@ if ($clean_admin_name !== '') {
         }
     }
 
+    const surveyForm = document.getElementById('surveyControlForm');
+    if (surveyForm) {
+        surveyForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            const button = event.submitter;
+            const action = button ? button.value : '';
+            const isClosing = action === 'close';
+            Swal.fire({
+                icon: isClosing ? 'warning' : 'question',
+                title: isClosing ? 'Close the survey?' : 'Open the survey?',
+                text: isClosing
+                    ? 'The survey link will disappear from student and professor sidebars until you open it again.'
+                    : 'Students and professors will be able to submit their evaluation again.',
+                showCancelButton: true,
+                confirmButtonText: isClosing ? 'Close Survey' : 'Open Survey',
+                cancelButtonText: 'Cancel',
+                reverseButtons: true,
+                confirmButtonColor: isClosing ? '#dc2626' : '#059669',
+                background: getComputedStyle(document.body).getPropertyValue('--card') || '#fff',
+                color: getComputedStyle(document.body).getPropertyValue('--text') || '#111'
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    const hiddenAction = document.createElement('input');
+                    hiddenAction.type = 'hidden'; hiddenAction.name = 'survey_action'; hiddenAction.value = action;
+                    surveyForm.appendChild(hiddenAction);
+                    HTMLFormElement.prototype.submit.call(surveyForm);
+                }
+            });
+        });
+    }
+
+    const surveyNotice = new URLSearchParams(window.location.search).get('survey_notice');
+    if (surveyNotice && window.Swal) {
+        const surveyNotices = {
+            survey_closed: ['warning','Survey Closed','The survey is now hidden from student and professor sidebars.'],
+            survey_opened: ['success','Survey Open','Students and professors can submit their evaluation again.'],
+            survey_error: ['error','Action Failed','The survey setting could not be updated. Check the PHP error log.']
+        };
+        const entry = surveyNotices[surveyNotice];
+        if (entry) {
+            Swal.fire({icon:entry[0], title:entry[1], text:entry[2], confirmButtonColor:'#233961'});
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
+    }
+
     const noticeParams = new URLSearchParams(window.location.search);
     const notice = noticeParams.get('security_notice');
     const notices = {
@@ -4578,7 +4752,7 @@ if ($clean_admin_name !== '') {
         return outputArray;
     }
 
-    const currentUserId = <?php echo (int)$user_id; ?>;
+    const currentUserId = <?php echo (int) ($_SESSION['user_id'] ?? 0); ?>;
 
     async function requestDeviceNotifications() {
         if (!('Notification' in window)) {

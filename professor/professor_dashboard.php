@@ -9,6 +9,7 @@ session_start();
 
 require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/notification_counts.php';
+require_once __DIR__ . '/../includes/survey.php';
 require_once __DIR__ . '/../storage_helper.php';
 
 /** @var PDO $conn */
@@ -2073,7 +2074,35 @@ try {
                     Add Announcement
                 </span>
 
-            </a>          
+            </a>
+
+            <?php if (ns_survey_enabled($conn)): ?>
+
+                <!-- SYSTEM EVALUATION SURVEY -->
+
+                <a
+                    href="../shared/survey.php"
+                >
+
+                    <svg viewBox="0 0 24 24">
+
+                        <path
+                            d="M9 11l3 3L22 4"
+                        ></path>
+
+                        <path
+                            d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"
+                        ></path>
+
+                    </svg>
+
+                    <span>
+                        System Survey
+                    </span>
+
+                </a>
+
+            <?php endif; ?>
         </div>
 
 

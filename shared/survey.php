@@ -1,0 +1,258 @@
+<?php
+/**
+ * NoteSphere System Evaluation Questionnaire (student / professor / admin).
+ */
+declare(strict_types=1);
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_name('NOTESPHERESESSID');
+    session_start();
+}
+
+require_once __DIR__ . '/../includes/db_config.php';
+require_once __DIR__ . '/../includes/survey.php';
+
+/** @var PDO $conn */
+
+$role = strtolower(trim((string) ($_SESSION['role'] ?? '')));
+
+if (
+    !isset($_SESSION['user_id']) ||
+    !in_array($role, ['student', 'professor', 'admin'], true)
+) {
+    header('Location: ../auth/login.php');
+    exit;
+}
+
+$userId = (int) $_SESSION['user_id'];
+$questions = ns_survey_questions_for_role($role);
+
+if (empty($_SESSION['survey_csrf'])) {
+    $_SESSION['survey_csrf'] = bin2hex(random_bytes(32));
+}
+
+$surveyCsrf = (string) $_SESSION['survey_csrf'];
+
+$notice = '';
+$noticeType = 'success';
+
+if (isset($_SESSION['survey_flash'])) {
+    $notice = (string) $_SESSION['survey_flash']['message'];
+    $noticeType = (string) $_SESSION['survey_flash']['type'];
+    unset($_SESSION['survey_flash']);
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $postedToken = (string) ($_POST['csrf_token'] ?? '');
+    $postedDevice = trim((string) ($_POST['device'] ?? ''));
+    $postedInternet = trim((string) ($_POST['internet'] ?? ''));
+
+    if (!hash_equals($surveyCsrf, $postedToken)) {
+        $_SESSION['survey_flash'] = [
+            'message' => 'Your session verification failed. Please reload the page and try again.',
+            'type' => 'error'
+        ];
+
+        header('Location: survey.php');
+        exit;
+    }
+
+    $result = ns_survey_submit(
+        $conn,
+        $userId,
+        $role,
+        $postedDevice,
+        $postedInternet,
+        is_array($_POST['answer'] ?? null) ? $_POST['answer'] : []
+    );
+
+    $_SESSION['survey_flash'] = [
+        'message' => $result['ok']
+            ? 'Thank you! Your evaluation has been recorded.'
+            : $result['error'],
+        'type' => $result['ok'] ? 'success' : 'error'
+    ];
+
+    header('Location: survey.php');
+    exit;
+}
+
+$closed = !ns_survey_enabled($conn);
+$eligibility = $closed
+    ? ['ok' => false, 'error' => 'The survey is currently closed by the administrator.']
+    : ns_survey_check_eligibility($conn, $userId, $role);
+
+$surveyCounts = ns_survey_counts($conn);
+$surveyLimits = ns_survey_limits($conn);
+
+function sv($value): string
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Evaluation | NoteSphere</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        :root{--bg:#070b0a;--card:#101716;--line:#22302c;--text:#f4fbf7;--muted:#9bb3a9;--accent:#c1d300}
+        *{box-sizing:border-box}
+        body{margin:0;min-height:100vh;padding:28px 16px 60px;background:radial-gradient(circle at top,#12201b,var(--bg) 60%);color:var(--text);font-family:'Plus Jakarta Sans',sans-serif}
+        .wrap{max-width:960px;margin:0 auto}
+        h1{font-size:1.9rem;letter-spacing:-.04em;color:var(--accent);margin-bottom:8px}
+        h2{font-size:1.1rem;margin:26px 0 12px}
+        .lead{color:var(--muted);font-size:.9rem;line-height:1.7;margin-bottom:20px}
+        .card{padding:24px;margin-bottom:18px;border:1px solid var(--line);border-radius:20px;background:var(--card);box-shadow:0 18px 50px rgba(0,0,0,.35)}
+        .scale{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:14px 0 6px}
+        .scale span{padding:8px 4px;border:1px solid var(--line);border-radius:9px;text-align:center;font-size:.75rem;color:var(--muted)}
+        .scale strong{display:block;color:var(--text);font-size:1.1rem}
+        .meta-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+        label.field{display:block;font-size:.78rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+        select{width:100%;margin-top:8px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#0a100e;color:var(--text);font-family:inherit}
+        table{width:100%;border-collapse:collapse;font-size:.84rem}
+        th,td{padding:12px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;line-height:1.5}
+        th{color:var(--accent);font-size:.72rem;text-transform:uppercase;letter-spacing:.05em}
+        td.tl{color:var(--muted);font-size:.76rem}
+        .rate-cell{white-space:nowrap;text-align:center}
+        .rate-cell label{display:inline-grid;place-items:center;width:30px;height:30px;margin:0 2px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-weight:800}
+        .rate-cell input{position:absolute;opacity:0;pointer-events:none}
+        .rate-cell input:checked+span{background:var(--accent);color:#0a0a0a;border-color:var(--accent)}
+        button.submit{margin-top:22px;padding:14px 26px;border:0;border-radius:11px;background:var(--accent);color:#0a0a0a;font-family:inherit;font-weight:800;cursor:pointer}
+        .badge{display:inline-block;padding:5px 12px;border-radius:999px;border:1px solid var(--line);font-size:.74rem;font-weight:800;color:var(--accent)}
+        a{color:var(--accent);font-weight:800;text-decoration:none}
+        .empty{color:var(--muted);line-height:1.7}
+        @media(max-width:760px){.meta-grid{grid-template-columns:1fr}th:nth-child(3),td:nth-child(3){display:none}table,tbody,tr,td{display:block;width:100%}thead{display:none}tr{padding:14px 0;border-bottom:1px solid var(--line)}td{border:0;padding:4px 0}.rate-cell{text-align:left}}
+    </style>
+    <link rel="stylesheet" href="../assets/back-button.css">
+    <script src="../assets/display-settings-head.js"></script>
+</head>
+<body>
+<a class="close-button" href="../portal.php" aria-label="Close" title="Close">&times;</a>
+
+<div class="wrap">
+    <h1>NoteSphere System Evaluation Questionnaire</h1>
+    <p class="lead">
+        Read each statement carefully and select your level of agreement using the 5-point scale.
+        Your responses help us improve NoteSphere.
+    </p>
+
+    <div class="card">
+        <span class="badge"><?= sv(ucfirst($role)) ?> &middot; <?= sv((string) ($_SESSION['full_name'] ?? '')) ?></span>
+        <p class="lead" style="margin:12px 0 0;">
+            <?= sv((int) $surveyCounts[$role]) ?> of <?= sv((int) $surveyLimits[$role]) ?>
+            <?= sv($role) ?> responses recorded.
+        </p>
+    </div>
+
+    <?php if ($closed): ?>
+        <div class="card">
+            <h2>Survey closed</h2>
+            <p class="empty">The administrator has turned off the survey. Please check back later.</p>
+        </div>
+    <?php elseif (!$eligibility['ok']): ?>
+        <div class="card">
+            <h2>Thank you</h2>
+            <p class="empty"><?= sv($eligibility['error']) ?></p>
+        </div>
+    <?php else: ?>
+        <form method="POST" action="survey.php">
+            <input type="hidden" name="csrf_token" value="<?= sv($surveyCsrf) ?>">
+            <div class="card">
+                <h2>Demographic Profile</h2>
+                <div class="meta-grid">
+                    <div>
+                        <label class="field">Role</label>
+                        <select disabled><option><?= sv(ucfirst($role)) ?></option></select>
+                    </div>
+                    <div>
+                        <label class="field" for="device">Device Used</label>
+                        <select id="device" name="device" required>
+                            <option value="">Select...</option>
+                            <option value="Desktop">Desktop</option>
+                            <option value="Laptop">Laptop</option>
+                            <option value="Mobile">Mobile</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="field" for="internet">Internet Connection</label>
+                        <select id="internet" name="internet" required>
+                            <option value="">Select...</option>
+                            <option value="Stable">Stable</option>
+                            <option value="Unstable">Unstable</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="scale">
+                    <span><strong>5</strong>Strongly Agree</span>
+                    <span><strong>4</strong>Agree</span>
+                    <span><strong>3</strong>Neither</span>
+                    <span><strong>2</strong>Disagree</span>
+                    <span><strong>1</strong>Strongly Disagree</span>
+                </div>
+            </div>
+
+            <?php
+            $currentSection = '';
+            $lastInSection = [];
+
+            foreach ($questions as $num => $question) {
+                $lastInSection[$question['section']] = (int) $num;
+            }
+
+            foreach ($questions as $num => $question):
+                if ($question['section'] !== $currentSection):
+                    $currentSection = $question['section'];
+                    ?>
+                    <div class="card">
+                        <h2><?= sv($currentSection . '. ' . $NS_SURVEY_SECTIONS[$currentSection]['title']) ?></h2>
+                        <table>
+                            <thead>
+                                <tr><th style="width:55%;">Statement</th><th class="rate-cell">5 4 3 2 1</th></tr>
+                            </thead>
+                            <tbody>
+                    <?php endif; ?>
+                                <tr>
+                                    <td>
+                                        <strong><?= sv($num) ?>. <?= sv($question['en']) ?></strong>
+                                        <div class="tl"><?= sv($question['tl']) ?></div>
+                                    </td>
+                                    <td class="rate-cell">
+                                        <?php for ($rating = 5; $rating >= 1; $rating--): ?>
+                                            <label>
+                                                <input type="radio" name="answer[<?= (int) $num ?>]" value="<?= $rating ?>" required>
+                                                <span><?= $rating ?></span>
+                                            </label>
+                                        <?php endfor; ?>
+                                    </td>
+                                </tr>
+                    <?php if ($num === ($lastInSection[$currentSection] ?? -1)): ?>
+                            </tbody>
+                        </table>
+                    </div>
+                    <?php endif; ?>
+            <?php endforeach; ?>
+            ?>
+
+            <button class="submit" type="submit">Submit Evaluation</button>
+        </form>
+    <?php endif; ?>
+</div>
+
+<?php if ($notice !== ''): ?>
+<script>
+Swal.fire({
+    icon: <?= $noticeType === 'error' ? "'error'" : "'success'" ?>,
+    title: <?= $noticeType === 'error' ? "'Notice'" : "'Thank you'" ?>,
+    text: <?= json_encode($notice, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,
+    confirmButtonText: 'OK'
+});
+</script>
+<?php endif; ?>
+</body>
+</html>

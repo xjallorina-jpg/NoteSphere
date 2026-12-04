@@ -562,6 +562,26 @@ INSERT IGNORE INTO `system_settings`
 VALUES
     (1, '2026-2027', '1st Semester', '2026-2027', '1st Semester', 0);
 
+-- System Evaluation Survey (also created by includes/survey.php).
+ALTER TABLE `system_settings`
+    ADD COLUMN IF NOT EXISTS `survey_enabled` TINYINT(1) NOT NULL DEFAULT 1,
+    ADD COLUMN IF NOT EXISTS `survey_student_limit` INT NOT NULL DEFAULT 98,
+    ADD COLUMN IF NOT EXISTS `survey_professor_limit` INT NOT NULL DEFAULT 44,
+    ADD COLUMN IF NOT EXISTS `survey_admin_limit` INT NOT NULL DEFAULT 1;
+
+CREATE TABLE IF NOT EXISTS `survey_responses` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id` INT UNSIGNED NOT NULL,
+    `role` VARCHAR(20) NOT NULL,
+    `device` VARCHAR(30) NOT NULL,
+    `internet` VARCHAR(20) NOT NULL,
+    `answers` LONGTEXT NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_survey_user` (`user_id`),
+    KEY `idx_survey_role` (`role`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `system_storage` (
     `id` INT NOT NULL,
     `total_storage_tb` DECIMAL(10,2) NOT NULL DEFAULT 10.00,
