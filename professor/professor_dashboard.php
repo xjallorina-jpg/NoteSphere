@@ -2076,7 +2076,9 @@ try {
 
             </a>
 
-            <!-- SYSTEM EVALUATION SURVEY -->
+            <?php if (ns_survey_enabled($conn)): ?>
+
+                <!-- SYSTEM EVALUATION SURVEY -->
 
                 <a
                     href="../shared/survey.php"
@@ -2099,6 +2101,8 @@ try {
                     </span>
 
                 </a>
+
+            <?php endif; ?>
         </div>
 
 
