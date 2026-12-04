@@ -634,11 +634,6 @@ try {
 
     <div class="sidebar-footer">
 
-        <a href="javascript:void(0)" onclick="openStudentGuide()" class="theme-toggle-btn" title="Student Guide">
-            <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; fill: none;"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
-            <span>Student Guide</span>
-        </a>
-
         <a href="javascript:void(0)" onclick="confirmLogout()" class="theme-toggle-btn" style="color: #ff4d4d; border-color: rgba(255, 77, 77, 0.3);">
             <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; fill: none;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline></svg>
             <span>Logout</span>
