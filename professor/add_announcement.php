@@ -5167,11 +5167,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (!toggle || !body) return;
 
-    if (window.location.hash === '#records') {
-        toggle.setAttribute('aria-expanded', 'true');
-        body.hidden = false;
-    }
-
     toggle.addEventListener('click', function () {
 
         const open = toggle.getAttribute('aria-expanded') === 'true';
