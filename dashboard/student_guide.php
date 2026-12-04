@@ -335,16 +335,10 @@
                 <h3><span class="sg-num">7</span> Settings, Help &amp; Logout</h3>
                 <p>
                     <strong>System Settings</strong> holds your account details and theme.
-                    Tap this <strong>?</strong> button any time for this guide, or open the
-                    <a href="system_guide.php">full System Guide</a>. Use <strong>Logout</strong> in the sidebar when done.
+                    Tap this <strong>?</strong> button any time for this guide.
                 </p>
             </section>
 
-        </div>
-
-        <div class="sg-foot">
-            This guide follows the student menu. For the complete walkthrough, open the
-            <a href="system_guide.php">System Guide</a> page.
         </div>
 
     </div>
