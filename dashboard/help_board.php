@@ -1,4 +1,4 @@
-
+﻿
 <?php
 
 /**
@@ -500,7 +500,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'error';
         }
 
-        header("Location: help_board.php");
+        // Show SweetAlert immediately, then redirect
+        // We'll set a flag to show the SweetAlert on the next page load
+        $showSwalFlag = 'helpboard_post_submitted';
+
+        header("Location: help_board.php?swal_flag=" . urlencode($showSwalFlag));
         exit();
     }
 
@@ -3083,7 +3087,7 @@ if (!empty($questions)) {
     <script src="../assets/dashboard-theme-head.js"></script>
 
     <style>
-        /* Help Board — same look as the student home dashboard */
+        /* Help Board â€” same look as the student home dashboard */
         .hb-ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
         .hb-ambient::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,var(--line) 0 1px,transparent 1px 36px),repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 36px);opacity:.35;mask-image:linear-gradient(to bottom,#000,transparent 85%)}
         .hb-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;animation:hbFloat 10s ease-in-out infinite}
@@ -3164,7 +3168,7 @@ if (!empty($questions)) {
                 onclick="window.location.href='student_home.php';"
                 title="Back"
             >
-                ×
+                Ã—
             </button>
 
             <div class="brand">
@@ -3405,14 +3409,14 @@ if (!empty($questions)) {
                             class="warning-close"
                             title="Close warning"
                         >
-                            ×
+                            Ã—
                         </button>
 
                     </form>
 
                     <div class="warning-title">
 
-                        ⚠️
+                        âš ï¸
 
                         <?php
 
@@ -3444,7 +3448,7 @@ if (!empty($questions)) {
                         <?php
 
                         echo date(
-                            'M d, Y · h:i A',
+                            'M d, Y Â· h:i A',
                             strtotime(
                                 $warning['created_at']
                             )
@@ -3743,7 +3747,7 @@ if (!empty($questions)) {
                                     <?php
 
                                     echo date(
-                                        'M d, Y · h:i A',
+                                        'M d, Y Â· h:i A',
                                         strtotime(
                                             $question['created_at']
                                         )
@@ -3766,7 +3770,7 @@ if (!empty($questions)) {
                                 class="menu-btn"
                                 onclick="toggleMenu(<?php echo $question_id; ?>)"
                             >
-                                ⋯
+                                â‹¯
                             </button>
 
                             <div
@@ -3853,7 +3857,7 @@ if (!empty($questions)) {
                             aria-expanded="false"
                             aria-controls="comments-<?php echo $question_id; ?>"
                         >
-                            💬
+                            ðŸ’¬
                             <span>
                                 <?php
                                 echo count(
@@ -3954,7 +3958,7 @@ if (!empty($questions)) {
                                             <?php
 
                                             echo date(
-                                                'M d, Y · h:i A',
+                                                'M d, Y Â· h:i A',
                                                 strtotime(
                                                     $comment['created_at']
                                                 )
@@ -4011,7 +4015,7 @@ if (!empty($questions)) {
                                 class="comment-btn"
                                 title="Send comment"
                             >
-                                ➤
+                                âž¤
                             </button>
 
                         </form>
@@ -4027,7 +4031,7 @@ if (!empty($questions)) {
             <div class="empty-card">
 
                 <div class="empty-icon">
-                    💬
+                    ðŸ’¬
                 </div>
 
                 <h3>
@@ -4476,9 +4480,22 @@ if (!empty($questions)) {
                     match[1] === 'post' ? Number(match[2]) : 0,
                     match[1] === 'comment' ? Number(match[2]) : 0
                 );
-            }
-        })();
 
+        // Show SweetAlert for help board post submission
+        const urlParams = new URLSearchParams(window.location.search);
+        const swalFlag = urlParams.get('swal_flag');
+        if (swalFlag === 'helpboard_post_submitted') {
+            const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+            const isLightTheme = currentTheme === 'light';
+            Swal.fire({
+                icon: 'success',
+                title: 'Question Submitted!',
+                text: 'Your question was submitted and is waiting for admin approval. It will appear in the Help Board after it is approved.',
+                background: isLightTheme ? '#ffffff' : '#111111',
+                color: isLightTheme ? '#17211b' : '#ffffff',
+                confirmButtonColor: isLightTheme ? '#24a812' : '#39ff14',
+                confirmButtonText: 'OK'
+            });
     </script>
     <script src="../assets/dashboard-theme-body.js" defer></script>
 
