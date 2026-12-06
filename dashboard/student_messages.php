@@ -789,16 +789,11 @@ html.ns-messenger-dark .messages-area.theme-sand{--chat-bg:#29251a;--bubble-out:
       <header class="chat-head">
         <div class="chat-person">
           <button class="icon-btn mobile-back" id="mobileBack" type="button" aria-label="Back to conversations">←</button>
-          <a class="mobile-close" href="help_board.php" title="Back to Help Board" aria-label="Back to Help Board">×</a>
           <div class="avatar" id="chatAvatar">N</div>
           <div style="min-width:0"><div class="chat-name" id="chatName">Choose a conversation</div><div class="chat-status" id="chatStatus">Select a person from the left</div></div>
         </div>
         <div class="head-actions">
-
-          <label class="sr-only" for="themeSelect">Conversation background</label>
-          <select class="theme-select" id="themeSelect" title="Change this chat's background" disabled>
-            <option value="default">Theme: Default</option><option value="ocean">Ocean</option><option value="sunset">Sunset</option><option value="forest">Forest</option><option value="lavender">Lavender</option><option value="rose">Rose</option><option value="sand">Sand</option>
-          </select>
+          <!-- Theme selector removed (not needed). -->
         </div>
       </header>
       <div class="messages-area theme-default" id="messagesArea"><div class="empty-state"><div class="empty-icon">✉</div><h2>Your messages, in one place</h2><p>Choose an existing conversation or search for a registered user to start chatting.</p></div></div>
@@ -864,7 +859,8 @@ html.ns-messenger-dark .messages-area.theme-sand{--chat-bg:#29251a;--bubble-out:
   const attachBtn = document.getElementById('attachBtn');
   const recordBtn = document.getElementById('recordBtn');
   const attachInput = document.getElementById('attachInput');
-  const themeSelect = document.getElementById('themeSelect');
+  // Theme selector UI was removed; keep a detached no-op element so JS stays safe.
+  const themeSelect = document.getElementById('themeSelect') || document.createElement('select');
   const notice = document.getElementById('notice');
   const uploadHint = document.getElementById('uploadHint');
   const createGroupBtn=document.getElementById('createGroupBtn');
