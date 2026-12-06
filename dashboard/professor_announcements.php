@@ -447,7 +447,10 @@ if (
 
     $_SERVER['REQUEST_METHOD'] === 'POST' &&
 
-    isset($_POST['submit_task'])
+    (
+        isset($_POST['submit_task']) ||
+        isset($_POST['announcement_id'])
+    )
 
 ) {
 
@@ -2700,7 +2703,7 @@ $announcements = $stmt_ann->fetchAll();
                                 <textarea name="student_note" placeholder="Write your comment or submission details..."></textarea>
                                 <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:10px;flex-wrap:wrap;">
                                     <button type="button" class="outline-btn" onclick="toggleAddWork(<?= (int)$ann['id'] ?>)">Cancel</button>
-                                    <button type="submit" name="submit_task" value="1" class="g-btn">Turn In Work</button>
+                                    <button type="submit" name="submit_task" value="1" class="g-btn" onclick="nsOnTurnIn(this)">Turn In Work</button>
                                 </div>
                             </form>
                         </div>
@@ -3140,6 +3143,26 @@ function closeAnnPreview(){var m=document.getElementById('annPreviewModal');docu
         if (!valid && window.NSLoadingBar) window.NSLoadingBar.hide();
 
         return valid;
+
+    }
+
+    // Immediate feedback when "Turn In Work" is clicked, on every device.
+    function nsOnTurnIn(button) {
+
+        if (window.NSLoadingBar) {
+            window.NSLoadingBar.show('Submitting your work…');
+        }
+
+        button.dataset.nsOriginalText = button.textContent;
+        button.textContent = 'Submitting…';
+
+        // If the page stays (e.g. validation blocks the submit), restore it.
+        setTimeout(function () {
+            if (button.isConnected) {
+                button.textContent = button.dataset.nsOriginalText || 'Turn In Work';
+                if (window.NSLoadingBar) window.NSLoadingBar.hide();
+            }
+        }, 30000);
 
     }
 

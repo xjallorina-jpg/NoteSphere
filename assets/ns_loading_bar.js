@@ -170,8 +170,14 @@
         // include a slow AI review) by treating those fields as an upload too.
         var hasCloudUpload = !!form.querySelector('input[type="hidden"][name$="__url"]');
 
-        if (hasFiles || hasCloudUpload) {
-            show('Uploading your files…');
+        // Turn In Work forms may be submitted with only a comment (no file).
+        // Show the bar for those too so every device gets clear feedback.
+        var isTaskSubmit = !!form.querySelector(
+            'input[name="submit_task"], button[name="submit_task"]'
+        );
+
+        if (hasFiles || hasCloudUpload || isTaskSubmit) {
+            show(hasFiles || hasCloudUpload ? 'Uploading your files…' : 'Submitting your work…');
         }
     }, true);
 
