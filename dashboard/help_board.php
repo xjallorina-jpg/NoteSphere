@@ -4551,22 +4551,8 @@ if (!empty($questions)) {
                     match[1] === 'post' ? Number(match[2]) : 0,
                     match[1] === 'comment' ? Number(match[2]) : 0
                 );
-
-        // Show SweetAlert for help board post submission
-        const urlParams = new URLSearchParams(window.location.search);
-        const swalFlag = urlParams.get('swal_flag');
-        if (swalFlag === 'helpboard_post_submitted') {
-            const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
-            const isLightTheme = currentTheme === 'light';
-            Swal.fire({
-                icon: 'success',
-                title: 'Question Submitted!',
-                text: 'Your question was submitted and is waiting for admin approval. It will appear in the Help Board after it is approved.',
-                background: isLightTheme ? '#ffffff' : '#111111',
-                color: isLightTheme ? '#17211b' : '#ffffff',
-                confirmButtonColor: isLightTheme ? '#24a812' : '#39ff14',
-                confirmButtonText: 'OK'
-            });
+            }
+        })();
     </script>
     <script src="../assets/dashboard-theme-body.js" defer></script>
 
