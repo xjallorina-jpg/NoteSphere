@@ -671,16 +671,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['help_board_message_type'] =
                 'success';
 
-        } catch (PDOException $e) {
+        } catch (Throwable $e) {
 
+            // Comment itself failed: friendly message, NO white screen / raw error.
             $_SESSION['help_board_message'] =
-                'Unable to add your comment. Please try again.';
+                'We couldn\'t add your comment just now. Please check your connection and try again.';
 
             $_SESSION['help_board_message_type'] =
                 'error';
         }
 
-        header("Location: help_board.php");
+        // No blank/white screen: redirect straight back to THIS post.
+        // Absolute path avoids a relative redirect resolving blank on Vercel.
+        header("Location: /dashboard/help_board.php#post-" . $question_id);
         exit();
     }
 
