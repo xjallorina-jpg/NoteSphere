@@ -19,6 +19,15 @@
     var configPromise = null;
     var busy = false;
 
+    // Capture the native fetch BEFORE we override window.fetch below.
+    // uploadFile() must use this native reference; if it used the overridden
+    // window.fetch, the FormData would be intercepted again and again
+    // (prepareFormData -> uploadFile -> fetch -> override -> ...), causing an
+    // infinite loop that makes every upload hang.
+    var nativeFetch = typeof window.fetch === 'function'
+        ? window.fetch.bind(window)
+        : null;
+
     // Max 1 GB per file - matches the server-side limit on uploads.
     var MAX_FILE_BYTES = 1024 * 1024 * 1024;
     var CONFIG_TIMEOUT_MS = 8000;
@@ -123,7 +132,13 @@
             + encodeURIComponent(config.cloudName)
             + '/auto/upload';
 
-        return fetch(endpoint, { method: 'POST', body: form })
+        if (!nativeFetch) {
+            return Promise.reject(new Error('This browser does not support uploads.'));
+        }
+
+        // Use the NATIVE fetch so our own window.fetch override does not
+        // intercept this Cloudinary request and recurse infinitely.
+        return nativeFetch(endpoint, { method: 'POST', body: form })
             .then(function (response) {
                 return response.json().then(function (data) {
                     if (!response.ok || !data.secure_url) {
@@ -343,8 +358,8 @@
             }, true);
 
             // 2. fetch(FormData) used by the chat and AJAX pages.
-            var nativeFetch = window.fetch;
-
+            // Use the module-level native fetch captured at load time;
+            // window.fetch is now the overridden version.
             if (typeof nativeFetch === 'function') {
                 window.fetch = function (input, init) {
                     if (init && typeof FormData !== 'undefined' && init.body instanceof FormData) {
