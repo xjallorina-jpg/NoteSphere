@@ -575,7 +575,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // We'll set a flag to show the SweetAlert on the next page load
         $showSwalFlag = 'helpboard_post_submitted';
 
-        header("Location: help_board.php?swal_flag=" . urlencode($showSwalFlag));
+        // Redirect back to the Help Board so the posted question and the
+        // flash-message SweetAlert are always shown. Use an absolute path to
+        // avoid a relative redirect resolving to a blank page on Vercel.
+        header("Location: /dashboard/help_board.php?swal_flag=" . urlencode($showSwalFlag));
         exit();
     }
 
@@ -1123,7 +1126,8 @@ if (!empty($questions)) {
         })();
     </script>
 
-    <!-- SweetAlert2 -->
+    <!-- Loading bar + SweetAlert2 -->
+    <script src="../assets/ns_loading_bar.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <style>
@@ -3187,6 +3191,14 @@ if (!empty($questions)) {
         .page-heading h1{font-size:clamp(1.9rem,4vw,2.8rem)!important;font-weight:800!important;letter-spacing:-.045em;line-height:1.1}
         .page-heading p{color:var(--muted)!important;line-height:1.7}
 
+        .post-result-banner{display:flex;align-items:flex-start;gap:11px;margin:0 0 22px;padding:14px 17px;border-radius:13px;font-size:.85rem;line-height:1.6;font-weight:600;background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.35);color:#86efac}
+        .post-result-banner.info{background:rgba(76,201,255,.1);border-color:rgba(76,201,255,.35);color:#7dd3fc}
+        .post-result-banner.error{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.35);color:#fca5a5}
+        [data-theme="light"] .post-result-banner{color:#166534;background:#f0fdf4;border-color:#bbf7d0}
+        [data-theme="light"] .post-result-banner.info{color:#075985;background:#f0f9ff;border-color:#bae6fd}
+        [data-theme="light"] .post-result-banner.error{color:#991b1b;background:#fef2f2;border-color:#fecaca}
+        .post-result-banner .prb-icon{flex:0 0 auto;font-size:1rem;line-height:1.4}
+
         .search-box,.create-card,.warning-card,.post-card,.empty-card{
             background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.09),transparent 55%),var(--card)!important;
             border:1px solid var(--line)!important;border-radius:18px!important;
@@ -3438,6 +3450,22 @@ if (!empty($questions)) {
             </p>
 
         </div>
+
+        <!-- =================================================
+             POST RESULT BANNER (server-rendered, always visible)
+        ================================================= -->
+
+        <?php if ($flash_message !== ''): ?>
+
+            <div
+                class="post-result-banner <?php echo $flash_type === 'error' ? 'error' : ($flash_type === 'info' ? 'info' : 'success'); ?>"
+                role="status"
+            >
+                <span class="prb-icon"><?php echo $flash_type === 'error' ? '⚠' : ($flash_type === 'info' ? '⏳' : '✓'); ?></span>
+                <span><?php echo h($flash_message); ?></span>
+            </div>
+
+        <?php endif; ?>
 
         <!-- =================================================
              ADMIN WARNINGS
@@ -4451,83 +4479,7 @@ if (!empty($questions)) {
 
         <?php endif; ?>
 
-        // =====================================================
-        // SWEET ALERT MESSAGE
-        // =====================================================
 
-        <?php if ($flash_message !== ''): ?>
-
-            const currentTheme =
-                document.documentElement
-                    .getAttribute(
-                        'data-theme'
-                    ) || 'dark';
-
-            const isLightTheme =
-                currentTheme === 'light';
-
-            const flashIcon =
-                <?php
-
-                echo json_encode(
-                    $flash_type === 'error'
-                        ? 'error'
-                        : ($flash_type === 'info' ? 'info' : 'success')
-                );
-
-                ?>;
-
-            const flashTitle =
-                <?php
-
-                echo json_encode(
-                    $flash_type === 'error'
-                        ? 'Something went wrong'
-                        : ($flash_type === 'info' ? 'Waiting for Approval' : 'Success')
-                );
-
-                ?>;
-
-            const flashText =
-                <?php
-
-                echo json_encode(
-                    $flash_message
-                );
-
-                ?>;
-
-            Swal.fire({
-
-                icon:
-                    flashIcon,
-
-                title:
-                    flashTitle,
-
-                text:
-                    flashText,
-
-                background:
-                    isLightTheme
-                        ? '#ffffff'
-                        : '#111111',
-
-                color:
-                    isLightTheme
-                        ? '#17211b'
-                        : '#ffffff',
-
-                confirmButtonColor:
-                    isLightTheme
-                        ? '#24a812'
-                        : '#39ff14',
-
-                confirmButtonText:
-                    'OK'
-            });
-
-        <?php endif; ?>
 
         // =====================================================
         // OPEN A NOTIFIED COMMENT AND CLEAR ITS UNREAD BADGE
@@ -4553,6 +4505,17 @@ if (!empty($questions)) {
                 );
             }
         })();
+    </script>
+    <script>
+    // Show the non-blocking top loading bar whenever the post/comment forms
+    // are submitted so the user always gets feedback while the server works.
+    document.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (!form || form.dataset.nsLoadingSkip === '1') return;
+        if (form.id === 'createPostForm' || form.id === 'addCommentForm' || form.querySelector('[name="question_id"]')) {
+            if (window.NSLoadingBar) window.NSLoadingBar.show('Posting to Help Board…');
+        }
+    }, true);
     </script>
     <script src="../assets/dashboard-theme-body.js" defer></script>
 
