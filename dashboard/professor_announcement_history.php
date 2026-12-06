@@ -64,6 +64,7 @@ try {
     <title>Announcement History | NoteSphere</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/dashboard-theme.css">
+    <link rel="stylesheet" href="../assets/back-button.css">
     <script src="../assets/dashboard-theme-head.js"></script>
     <script src="../assets/display-settings-head.js"></script>
     <style>
@@ -84,7 +85,14 @@ try {
         .shell { width:min(100%,1080px); margin:0 auto; padding:26px 20px 56px; }
 
         /* professional back button */
-        .top { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:20px; flex-wrap:wrap; }
+        .top { display:flex; align-items:center; justify-content:flex-start; gap:12px; margin-bottom:20px; }
+        .icon-btn {
+            display:inline-flex; align-items:center; justify-content:center;
+            width:42px; height:42px; border-radius:13px;
+            border:1px solid var(--border); background:var(--card-bg); color:var(--text);
+            font-size:1rem; text-decoration:none; transition:.2s ease;
+        }
+        .icon-btn.danger:hover { border-color:var(--danger); color:var(--danger); box-shadow:0 0 14px rgba(248,113,113,.15); }
         .back {
             display:inline-flex; align-items:center; justify-content:center; gap:8px;
             min-height:42px; padding:10px 16px;
@@ -131,12 +139,8 @@ try {
 <div class="shell">
 
     <div class="top">
-        <a href="professor_announcements.php" class="back" title="Back">
-            <span class="back-arrow" aria-hidden="true">←</span> Back
-        </a>
-        <a href="student_dashboard.php" class="back" title="Dashboard">
-            <span aria-hidden="true">🏠</span> Dashboard
-        </a>
+        <!-- Back button: same × style as dashboard/professor_announcements.php -->
+        <a href="professor_announcements.php" class="icon-btn close-btn danger" title="Back" aria-label="Back">✕</a>
     </div>
 
     <header>
