@@ -19,11 +19,41 @@
     var configPromise = null;
     var busy = false;
 
+    // Max 1 GB per file - matches the server-side limit on uploads.
+    var MAX_FILE_BYTES = 1024 * 1024 * 1024;
+    var CONFIG_TIMEOUT_MS = 8000;
+
+    function formatBytes(bytes) {
+        if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2) + ' GB';
+        if (bytes >= 1048576) return (bytes / 1048576).toFixed(2) + ' MB';
+        if (bytes >= 1024) return (bytes / 1024).toFixed(2) + ' KB';
+        return bytes + ' bytes';
+    }
+
+    function checkFileSize(file) {
+        if (file && typeof file.size === 'number' && file.size > MAX_FILE_BYTES) {
+            throw new Error(
+                'The file "' + (file.name || 'upload') + '" is '
+                + formatBytes(file.size) + '. The maximum allowed size is 1 GB.'
+            );
+        }
+    }
+
     function getConfig() {
         if (!configPromise) {
-            configPromise = fetch(configUrl, { credentials: 'same-origin' })
-                .then(function (response) { return response.ok ? response.json() : null; })
-                .catch(function () { return null; });
+            configPromise = new Promise(function (resolve) {
+                var settled = false;
+                var timer = setTimeout(function () {
+                    if (!settled) { settled = true; resolve(null); }
+                }, CONFIG_TIMEOUT_MS);
+
+                fetch(configUrl, { credentials: 'same-origin' })
+                    .then(function (response) { return response.ok ? response.json() : null; })
+                    .catch(function () { return null; })
+                    .then(function (config) {
+                        if (!settled) { settled = true; clearTimeout(timer); resolve(config); }
+                    });
+            });
         }
 
         return configPromise;
@@ -61,6 +91,9 @@
     }
 
     function uploadFile(file, config) {
+        // Reject oversized files before uploading so the page never hangs.
+        checkFileSize(file);
+
         var form = new FormData();
         form.append('file', file, file.name || 'upload');
         form.append('upload_preset', config.uploadPreset);

@@ -558,7 +558,30 @@ if (
     $hasLocalSubmission = is_array($localSubmission)
         && (int) ($localSubmission['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK;
 
+    // Max 1 GB per submitted file (server-side).
+    $maxFileBytes = 1024 * 1024 * 1024;
+
     if ($cloudSubmission !== null || $hasLocalSubmission) {
+
+        $submission_size = $cloudSubmission !== null
+            ? (int) ($cloudSubmission['size'] ?? 0)
+            : (int) ($localSubmission['size'] ?? 0);
+
+        if ($submission_size <= 0) {
+            header(
+                "Location: professor_announcements.php?prof_id=" .
+                $prof_id . "&error=empty_file"
+            );
+            exit();
+        }
+
+        if ($submission_size > $maxFileBytes) {
+            header(
+                "Location: professor_announcements.php?prof_id=" .
+                $prof_id . "&error=file_too_large"
+            );
+            exit();
+        }
 
         $allowed_extensions = [
             'pdf', 'docx', 'doc', 'zip', 'rar', 'jpg', 'jpeg', 'png', 'txt'
@@ -610,8 +633,33 @@ if (
                     // Store a project-relative URL in the database, not the XAMPP absolute disk path.
                     $file_path = 'uploads/submissions/' . $file_name;
 
+                } else {
+
+                    // Local move failed: report clearly instead of failing silently.
+                    header(
+
+                        "Location: professor_announcements.php?prof_id=" .
+
+                        $prof_id . "&error=upload_failed"
+
+                    );
+
+                    exit();
+
                 }
             }
+        } else {
+
+            header(
+
+                "Location: professor_announcements.php?prof_id=" .
+
+                $prof_id . "&error=invalid_type"
+
+            );
+
+            exit();
+
         }
     }
 
@@ -2207,6 +2255,70 @@ $announcements = $stmt_ann->fetchAll();
 
     <?php if (
 
+        isset($_GET['error']) &&
+
+        $_GET['error'] === 'file_too_large'
+
+    ): ?>
+
+        <div class="alert-box">
+
+            The file is too large. The maximum submission size is 1 GB.
+
+        </div>
+
+    <?php endif; ?>
+
+    <?php if (
+
+        isset($_GET['error']) &&
+
+        $_GET['error'] === 'empty_file'
+
+    ): ?>
+
+        <div class="alert-box">
+
+            The selected file is empty. Please choose a valid file.
+
+        </div>
+
+    <?php endif; ?>
+
+    <?php if (
+
+        isset($_GET['error']) &&
+
+        $_GET['error'] === 'invalid_type'
+
+    ): ?>
+
+        <div class="alert-box">
+
+            This file type is not supported. Accepted: PDF, DOC, DOCX, ZIP, RAR, JPG, JPEG, PNG, TXT.
+
+        </div>
+
+    <?php endif; ?>
+
+    <?php if (
+
+        isset($_GET['error']) &&
+
+        $_GET['error'] === 'upload_failed'
+
+    ): ?>
+
+        <div class="alert-box">
+
+            The file could not be saved. Please try again or contact the administrator.
+
+        </div>
+
+    <?php endif; ?>
+
+    <?php if (
+
         isset($_GET['submitted'])
 
     ): ?>
@@ -2578,10 +2690,11 @@ $announcements = $stmt_ann->fetchAll();
 
                     <?php if (!$is_expired && !$has_submission): ?>
                         <div class="submission-collapsible" id="workBox-<?= (int)$ann['id'] ?>">
-                            <form method="POST" enctype="multipart/form-data" class="sub-form">
+                            <form method="POST" enctype="multipart/form-data" class="sub-form" onsubmit="return nsValidateSubmission(this)">
                                 <input type="hidden" name="announcement_id" value="<?= (int)$ann['id'] ?>">
                                 <label style="font-size:.8rem;font-weight:700;display:block;">Upload File (optional):</label>
-                                <input type="file" name="submission_file" accept=".pdf,.doc,.docx,.zip,.rar,.jpg,.jpeg,.png,.txt">
+                                <input type="file" name="submission_file" accept=".pdf,.doc,.docx,.zip,.rar,.jpg,.jpeg,.png,.txt" onchange="nsCheckSubmissionFile(this)" data-max-bytes="1073741824">
+                                <span class="file-size-hint" style="display:block;margin-top:5px;font-size:.72rem;color:var(--sub-text);">Maximum file size: 1 GB.</span>
                                 <label style="font-size:.8rem;font-weight:700;margin-top:10px;display:block;">Private Comment:</label>
                                 <textarea name="student_note" placeholder="Write your comment or submission details..."></textarea>
                                 <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:10px;flex-wrap:wrap;">
@@ -2955,6 +3068,72 @@ function closeAnnPreview(){var m=document.getElementById('annPreviewModal');docu
             );
 
         }
+
+    }
+
+    // =========================================================
+
+    // FILE SIZE VALIDATION (max 1 GB)
+
+    // =========================================================
+
+    const MAX_SUBMISSION_BYTES = 1024 * 1024 * 1024; // 1 GB
+
+    function nsFormatFileSize(bytes) {
+
+        if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2) + ' GB';
+
+        if (bytes >= 1048576) return (bytes / 1048576).toFixed(2) + ' MB';
+
+        if (bytes >= 1024) return (bytes / 1024).toFixed(2) + ' KB';
+
+        return bytes + ' bytes';
+
+    }
+
+    function nsCheckSubmissionFile(input) {
+
+        const hint = input.parentElement.querySelector('.file-size-hint');
+
+        const file = input.files && input.files[0];
+
+        if (!file) {
+
+            if (hint) hint.textContent = 'Maximum file size: 1 GB.';
+
+            return true;
+
+        }
+
+        if (file.size > MAX_SUBMISSION_BYTES) {
+
+            const msg = 'The selected file is ' + nsFormatFileSize(file.size)
+
+                + '. The maximum submission size is 1 GB. Please choose a smaller file.';
+
+            window.alert(msg);
+
+            input.value = '';
+
+            if (hint) hint.textContent = msg;
+
+            return false;
+
+        }
+
+        if (hint) hint.textContent = 'Selected: ' + file.name + ' (' + nsFormatFileSize(file.size) + ')';
+
+        return true;
+
+    }
+
+    function nsValidateSubmission(form) {
+
+        const input = form.querySelector('input[name="submission_file"]');
+
+        if (!input) return true;
+
+        return nsCheckSubmissionFile(input);
 
     }
 
