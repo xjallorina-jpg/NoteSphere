@@ -3887,7 +3887,7 @@ if (!empty($questions)) {
                             aria-expanded="false"
                             aria-controls="comments-<?php echo $question_id; ?>"
                         >
-                            ðŸ’¬
+                            💬
                             <span>
                                 <?php
                                 echo count(
@@ -3897,7 +3897,6 @@ if (!empty($questions)) {
                                 );
                                 ?>
                             </span>
-                            <span>comments</span>
                         </button>
 
                     </div>
