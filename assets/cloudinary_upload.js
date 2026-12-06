@@ -79,25 +79,18 @@
     }
 
     function showBusy(text) {
+        // Single upload indicator: reuse the top loading bar (window.NSLoadingBar).
+        // Do NOT create a second popup; only one progress UI should appear.
         var bar = loadingBar();
         if (bar) {
             bar.show(text);
         }
 
+        // Remove any legacy bottom popup left over from older versions.
         var el = document.getElementById('ns-upload-busy');
-
-        if (!el) {
-            el = document.createElement('div');
-            el.id = 'ns-upload-busy';
-            el.style.cssText = 'position:fixed;inset:auto 18px 18px auto;z-index:2147483647;' +
-                'padding:13px 18px;border-radius:12px;background:#111;color:#39FF14;' +
-                'border:1px solid #39FF14;font:600 13px/1.4 system-ui,sans-serif;' +
-                'box-shadow:0 12px 30px rgba(0,0,0,.35);max-width:min(360px,calc(100vw - 36px));';
-            document.body.appendChild(el);
+        if (el && el.parentNode) {
+            el.parentNode.removeChild(el);
         }
-
-        el.textContent = text;
-        el.style.display = 'block';
     }
 
     function hideBusy() {
@@ -106,10 +99,10 @@
             bar.hide();
         }
 
+        // Remove any legacy bottom popup left over from older versions.
         var el = document.getElementById('ns-upload-busy');
-
-        if (el) {
-            el.style.display = 'none';
+        if (el && el.parentNode) {
+            el.parentNode.removeChild(el);
         }
     }
 
@@ -320,7 +313,7 @@
 
                 event.preventDefault();
                 busy = true;
-                showBusy('Preparing upload...');
+                showBusy('Uploading your files…');
 
                 prepareForm(form, config)
                     .then(function () {
