@@ -505,6 +505,8 @@ if (
 
     $dl_data = $stmt_check_dl->fetch();
 
+    $deadline_passed = false;
+
     if (
 
         $dl_data &&
@@ -513,33 +515,31 @@ if (
 
     ) {
 
-        $deadline_timestamp = strtotime(
+        $deadline_timestamp = strtotime($dl_data['deadline']);
 
-            $dl_data['deadline']
+        // Accept deadline if strtotime returns false (unparseable date)
+        // so old records are not blocked unintentionally.
+        if ($deadline_timestamp !== false && time() > $deadline_timestamp) {
+
+            $deadline_passed = true;
+
+        }
+
+    }
+
+    if ($deadline_passed) {
+
+        header(
+
+            "Location: professor_announcements.php?prof_id=" .
+
+            $prof_id .
+
+            "&error=deadline_passed"
 
         );
 
-        if (
-
-            $deadline_timestamp !== false &&
-
-            time() > $deadline_timestamp
-
-        ) {
-
-            header(
-
-                "Location: professor_announcements.php?prof_id=" .
-
-                $prof_id .
-
-                "&error=deadline_passed"
-
-            );
-
-            exit();
-
-        }
+        exit();
 
     }
 

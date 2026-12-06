@@ -14,6 +14,7 @@ require_once __DIR__ . '/../includes/signup_settings.php';
 
 require_once __DIR__ . '/../includes/id_alert.php';
 require_once __DIR__ . '/../includes/pending_registrations.php';
+require_once __DIR__ . '/../includes/gemini_id_validator.php';
 
 /** @var PDO $conn */
 if (!ns_signup_enabled($conn)) {
@@ -428,54 +429,73 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         }
 
-        // AI disabled: the administrator handles all ID reviews now.
-        $aiReason = 'Admin manual ID review requested (AI-assisted check disabled).';
-
-        /*
-         * Admin review flow: the registration is queued for manual admin ID
-         * review instead of relying on the AI check.
-         */
-        $queueId = ns_pending_queue(
-            $conn,
-            [
-                'full_name' => $fullName,
-                'email' => $email,
-                'course' => $course,
-                'student_status' => $studentStatus,
-                'year_level' => $yearLevel,
-                'section' => $section,
-                'enrolled_subjects' => $subjects,
-                'password' => password_hash($password, PASSWORD_DEFAULT),
-                'id_front_path' => registerRelativePath($uploadedIds['front']),
-                'id_back_path' => registerRelativePath($uploadedIds['back']),
-                'ai_reason' => $aiReason
-            ]
+        // Validate ID with Gemini AI.
+        $idValidation = ns_gemini_id_validate(
+            $uploadedIds['front'],
+            $uploadedIds['back'],
+            $uploadedMimes['front'],
+            $uploadedMimes['back']
         );
 
-        ns_notify_admins_review(
-            $conn,
-            'ID Needs Admin Review',
-            'Name: ' . $fullName . ' | Email: ' . $email
-                . ' | Reason: ' . $aiReason
-                . ' | Queue #' . $queueId,
-            '/NoteSphere/admin/pending_registrations.php',
-            'notesphere-id-review-' . $queueId,
-            'id_review'
-        );
+        if ($idValidation['status'] === 'invalid') {
+            throw new RuntimeException(
+                'Your ID was not recognized as a valid CDM student ID. '
+                . ($idValidation['reason'] !== ''
+                    ? 'Reason: ' . $idValidation['reason']
+                    : 'Please upload clear photos of the front and back of your CDM ID that match the reference example.')
+            );
+        }
 
-        registerLog(
-            'AI disabled; queued registration #' . $queueId
-            . ' - ' . $aiReason
-        );
+        if ($idValidation['status'] === 'unavailable') {
+            // Gemini service is down/over rate-limit: queue for manual admin review.
+            $aiReason = 'Gemini AI validation unavailable; queued for admin review.';
 
-        throw new IdNeedsReviewException(
-            'Your registration was saved for admin ID review. '
-            . 'No verification code was sent and your account was not created. '
-            . 'Please wait for an email '
-            . 'with your verification code once the admin approves your ID.'
-        );
+            $queueId = ns_pending_queue(
+                $conn,
+                [
+                    'full_name' => $fullName,
+                    'email' => $email,
+                    'course' => $course,
+                    'student_status' => $studentStatus,
+                    'year_level' => $yearLevel,
+                    'section' => $section,
+                    'enrolled_subjects' => $subjects,
+                    'password' => password_hash($password, PASSWORD_DEFAULT),
+                    'id_front_path' => registerRelativePath($uploadedIds['front']),
+                    'id_back_path' => registerRelativePath($uploadedIds['back']),
+                    'ai_reason' => $aiReason
+                ]
+            );
 
-        /* 10. ADMIN-CONFIGURED USER LIMIT */
+            ns_notify_admins_review(
+                $conn,
+                'ID Needs Admin Review',
+                'Name: ' . $fullName . ' | Email: ' . $email
+                    . ' | Reason: ' . $aiReason
+                    . ' | Queue #' . $queueId,
+                '/NoteSphere/admin/pending_registrations.php',
+                'notesphere-id-review-' . $queueId,
+                'id_review'
+            );
+
+            registerLog(
+                'Gemini unavailable; queued registration #' . $queueId
+                . ' - ' . $aiReason
+            );
+
+            throw new IdNeedsReviewException(
+                'We could not check your ID automatically right now. '
+                . ($aiReason !== ''
+                    ? '(' . $aiReason . ') '
+                    : '')
+                . 'No verification code was sent and your account was not created. '
+                . 'Your registration was saved for admin review. Please wait for an '
+                . 'email with your verification code once the admin approves your ID.'
+            );
+        }
+
+        // AI returned 'valid': proceed with normal registration.
+        // No admin queue, no OTP block — the ID is considered verified.
 
         $limitQuery = $conn->query(
             'SELECT max_users
