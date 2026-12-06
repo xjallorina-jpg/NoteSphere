@@ -2692,6 +2692,7 @@ $announcements = $stmt_ann->fetchAll();
                         <div class="submission-collapsible" id="workBox-<?= (int)$ann['id'] ?>">
                             <form method="POST" enctype="multipart/form-data" class="sub-form" onsubmit="return nsValidateSubmission(this)">
                                 <input type="hidden" name="announcement_id" value="<?= (int)$ann['id'] ?>">
+                                <input type="hidden" name="submit_task" value="1">
                                 <label style="font-size:.8rem;font-weight:700;display:block;">Upload File (optional):</label>
                                 <input type="file" name="submission_file" accept=".pdf,.doc,.docx,.zip,.rar,.jpg,.jpeg,.png,.txt" onchange="nsCheckSubmissionFile(this)" data-max-bytes="1073741824">
                                 <span class="file-size-hint" style="display:block;margin-top:5px;font-size:.72rem;color:var(--sub-text);">Maximum file size: 1 GB.</span>

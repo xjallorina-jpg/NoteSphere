@@ -298,6 +298,11 @@
                     return;
                 }
 
+                // Remember which button was clicked. requestSubmit() without a
+                // submitter drops that button's name/value (e.g. submit_task),
+                // so server-side `isset($_POST['...'])` checks would fail.
+                var submitter = event.submitter || null;
+
                 event.preventDefault();
                 busy = true;
                 showBusy('Preparing upload...');
@@ -309,7 +314,19 @@
                         hideBusy();
 
                         try {
-                            if (typeof form.requestSubmit === 'function') {
+                            if (typeof form.requestSubmit === 'function' && submitter) {
+                                form.requestSubmit(submitter);
+                            } else if (typeof form.requestSubmit === 'function') {
+                                // Fallback: re-create the submit button's data as
+                                // a hidden field so the server still sees it.
+                                var button = form.querySelector('button[type="submit"][name]');
+                                if (button && button.name && !form.querySelector('input[name="' + button.name + '"]')) {
+                                    var hidden = document.createElement('input');
+                                    hidden.type = 'hidden';
+                                    hidden.name = button.name;
+                                    hidden.value = button.value || '1';
+                                    form.appendChild(hidden);
+                                }
                                 form.requestSubmit();
                             } else {
                                 HTMLFormElement.prototype.submit.call(form);
