@@ -92,6 +92,26 @@ Set `PUSH_SERVER_URL` to its public URL. All PHP pages use
 `http://127.0.0.1:4000` remains. If the push server is unreachable, page
 loading and uploads are unaffected — only the notification is skipped.
 
+### Push server project (`notesphere-push`) variables
+The push server is its own Vercel project. It needs:
+`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `DB_SSL`,
+`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`.
+
+**IMPORTANT:** `VAPID_PRIVATE_KEY` and `DB_PASS` must be stored as
+**Secret** (not Config), otherwise Vercel flags them "Needs Attention" and
+exposes sensitive values. Generate VAPID keys with
+`npx web-push generate-vapid-keys`; keep the public/private pair identical
+between the push server and any subscriber config.
+
+### Environment scope matters
+Branch/Preview deployments (e.g. `*-git-main-*.vercel.app`) use the
+**Preview** environment, not Production. Every variable the app needs
+(`DB_NAME`, `DB_USER`, `DB_PASS`, `PUSH_SERVER_URL`, `SESSION_LIFETIME`,
+`CLOUDINARY_*`, `MAIL_*`, `GEMINI_*`, `DB_HOST`, `DB_PORT`, `DB_SSL`,
+`DB_SSL_VERIFY`, `DB_SESSIONS`, `APP_TIMEZONE`, `APP_DEBUG`) must exist in
+**both Production and Preview**, otherwise pages silently lose the database
+or push connection on preview URLs.
+
 ## 6. Local lint check
 
 ```powershell
