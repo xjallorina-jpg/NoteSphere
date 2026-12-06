@@ -22,9 +22,52 @@ if (!defined('NOTESPHERE_CLOUDINARY_LOADED')) {
             && preg_match('~^https?://~i', trim($path)) === 1;
     }
 
+    /**
+     * Parse CLOUDINARY_URL=cloudinary://<api_key>:<api_secret>@<cloud_name>.
+     * Secret values stay in env; nothing is hard-coded or exposed to the browser.
+     * @return array{api_key:string,api_secret:string,cloud_name:string}
+     */
+    function ns_cloudinary_url_parts(): array
+    {
+        $empty = ['api_key' => '', 'api_secret' => '', 'cloud_name' => ''];
+        $raw = trim((string) ns_env('CLOUDINARY_URL', ''));
+        if ($raw === '') {
+            return $empty;
+        }
+        // Reject the documented placeholder template.
+        if (strpos($raw, '<your_api_key>') !== false || strpos($raw, '<your_api_secret>') !== false) {
+            return $empty;
+        }
+        $parts = parse_url($raw);
+        if (!is_array($parts)) {
+            return $empty;
+        }
+        return [
+            'api_key' => rawurldecode((string) ($parts['user'] ?? '')),
+            'api_secret' => rawurldecode((string) ($parts['pass'] ?? '')),
+            'cloud_name' => trim((string) ($parts['host'] ?? '')),
+        ];
+    }
+
     function ns_cloudinary_cloud_name(): string
     {
-        return trim((string) ns_env('CLOUDINARY_CLOUD_NAME', ''));
+        $name = trim((string) ns_env('CLOUDINARY_CLOUD_NAME', ''));
+        if ($name !== '') {
+            return $name;
+        }
+        return ns_cloudinary_url_parts()['cloud_name'];
+    }
+
+    function ns_cloudinary_api_key(): string
+    {
+        $key = trim((string) ns_env('CLOUDINARY_API_KEY', ''));
+        return $key !== '' ? $key : ns_cloudinary_url_parts()['api_key'];
+    }
+
+    function ns_cloudinary_api_secret(): string
+    {
+        $secret = trim((string) ns_env('CLOUDINARY_API_SECRET', ''));
+        return $secret !== '' ? $secret : ns_cloudinary_url_parts()['api_secret'];
     }
 
     function ns_cloudinary_upload_preset(): string
