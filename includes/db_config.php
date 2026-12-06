@@ -19,6 +19,7 @@
  */
 
 require_once __DIR__ . '/env.php';
+require_once __DIR__ . '/no_white_screen.php';
 
 /**
  * Storage policy
