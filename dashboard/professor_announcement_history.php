@@ -192,5 +192,26 @@ try {
     </div>
 </div>
 <script src="../assets/dashboard-theme-body.js" defer></script>
+<script>
+/* Keep BOTH theming hooks in sync with the user's saved choice (light/dark),
+   so text + buttons stay visible in either mode across the system. */
+(function () {
+    function readTheme() {
+        try {
+            return (localStorage.getItem('notesphere-theme')
+                || localStorage.getItem('notesphere_theme')
+                || 'dark').toLowerCase();
+        } catch (e) { return 'dark'; }
+    }
+    function apply() {
+        var light = readTheme() === 'light';
+        document.body.classList.toggle('light-mode', light);
+        document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
+        document.documentElement.classList.toggle('light-mode', light);
+    }
+    apply();
+    window.addEventListener('storage', apply);
+})();
+</script>
 </body>
 </html>
