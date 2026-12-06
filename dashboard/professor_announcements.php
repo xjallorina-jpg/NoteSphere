@@ -3133,11 +3133,17 @@ function closeAnnPreview(){var m=document.getElementById('annPreviewModal');docu
 
         if (!input) return true;
 
-        return nsCheckSubmissionFile(input);
+        const valid = nsCheckSubmissionFile(input);
+
+        // Hide the top loading bar when validation blocks the submit.
+        if (!valid && window.NSLoadingBar) window.NSLoadingBar.hide();
+
+        return valid;
 
     }
 
 </script>
+<script src="../assets/ns_loading_bar.js"></script>
 <script src="../assets/cloudinary_upload.js"></script>
     <script src="../assets/dashboard-theme-body.js" defer></script>
 

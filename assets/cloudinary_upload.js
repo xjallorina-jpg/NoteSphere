@@ -65,7 +65,16 @@
         return segment.replace(/[^A-Za-z0-9_-]/g, '') || 'uploads';
     }
 
+    function loadingBar() {
+        return window.NSLoadingBar || null;
+    }
+
     function showBusy(text) {
+        var bar = loadingBar();
+        if (bar) {
+            bar.show(text);
+        }
+
         var el = document.getElementById('ns-upload-busy');
 
         if (!el) {
@@ -83,6 +92,11 @@
     }
 
     function hideBusy() {
+        var bar = loadingBar();
+        if (bar) {
+            bar.hide();
+        }
+
         var el = document.getElementById('ns-upload-busy');
 
         if (el) {
@@ -173,6 +187,8 @@
                     return uploadFile(file, config).then(function (url) {
                         done += 1;
                         showBusy('Uploading file ' + done + ' of ' + total + '...');
+                        var bar = loadingBar();
+                        if (bar) bar.progress(Math.round((done / total) * 100));
 
                         if (multiple) {
                             appendHidden(form, base + '__urls[]', url);
