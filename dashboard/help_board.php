@@ -475,92 +475,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $questionId = (int) $conn->lastInsertId();
 
             /*
-             * AI moderation: clearly academic questions are published at once,
-             * clearly non-academic ones are rejected with a SweetAlert, and
-             * anything the AI cannot read/decide is handed to an admin.
+             * Straight to admin: every new post starts 'pending'. No
+             * auto-approval and no blocking "wait for approval" popup.
+             * AI is used on the ADMIN side to help the admin decide
+             * (see admin/manage_helpboard.php); the student is not blocked.
              */
-            $aiReview = ns_ai_moderate_content('help_post', $title, $details);
-            $aiDecision = $aiReview['approve'];
-            $aiReason = trim((string) ($aiReview['reason'] ?? ''));
-            $autoApproved = false;
+            ns_notify_admins_review(
+                $conn,
+                'Help Board post awaiting approval',
+                'Title: ' . $title . ' | Submitted by user #' . $user_id,
+                '/NoteSphere/admin/manage_helpboard.php?status=pending',
+                'notesphere-approval-help-' . $questionId
+            );
 
-            if ($aiDecision === true && $questionId > 0) {
-
-                $conn->prepare("UPDATE help_questions SET moderation_status='approved' WHERE id=?")
-                     ->execute([$questionId]);
-
-                $autoApproved = true;
-                // Admin still sees every published post.
-                ns_notify_admins_review(
-                    $conn,
-                    'Help Board post published (AI verified)',
-                    'Title: ' . $title . ' | Submitted by user #' . $user_id,
-                    '/NoteSphere/admin/manage_helpboard.php?status=approved',
-                    'notesphere-help-published-' . $questionId,
-                    'content_published'
-                );
-                ns_notify_user(
-                    $conn,
-                    (int)$user_id,
-                    'Your Question Is Live!',
-                    'Your question "' . $title . '" was verified and published on the Help Board.',
-                    'help_approved',
-                    'notesphere-help-approved-' . $questionId
-                );
-                $_SESSION['help_board_message'] =
-                    'Your academic question was verified and is now live on the Help Board.';
-                $_SESSION['help_board_message_type'] = 'success';
-
-            } elseif ($aiDecision === false && $questionId > 0) {
-
-                $conn->prepare("UPDATE help_questions SET moderation_status='rejected' WHERE id=?")
-                     ->execute([$questionId]);
-
-                ns_notify_user(
-                    $conn,
-                    (int)$user_id,
-                    'Question Not Approved',
-                    'Your question "' . $title . '" was not approved because it does not appear academic or school-related.'
-                        . ($aiReason !== '' ? ' Reason: ' . $aiReason : ''),
-                    'help_rejected',
-                    'notesphere-help-rejected-' . $questionId
-                );
-                $_SESSION['help_board_message'] =
-                    'Your question was not approved because it does not appear to be academic '
-                    . 'or school-related. '
-                    . ($aiReason !== '' ? 'Reason: ' . $aiReason : 'Please post an academic question.');
-                $_SESSION['help_board_message_type'] = 'error';
-
-            } else {
-
-                // AI unavailable or undecided: the admin decides.
-                $reviewMessage = 'Title: ' . $title . ' | Submitted by user #' . $user_id;
-
-                if ($aiReason !== '') {
-                    $reviewMessage .= ' | Reason: ' . $aiReason;
-                }
-
-                ns_notify_admins_review(
-                    $conn,
-                    'Help Board post awaiting approval',
-                    $reviewMessage,
-                    '/NoteSphere/admin/manage_helpboard.php?status=pending',
-                    'notesphere-approval-help-' . $questionId
-                );
-
-                ns_notify_user(
-                    $conn,
-                    (int)$user_id,
-                    'Question Submitted',
-                    'Your question "' . $title . '" was posted. AI could not verify it automatically, so it is waiting for admin approval.',
-                    'help_pending',
-                    'notesphere-help-pending-' . $questionId
-                );
-
-                $_SESSION['help_board_message'] =
-                    'Your question was posted. AI could not verify it automatically, so please wait for admin approval. You will get a notification once it is approved.';
-                $_SESSION['help_board_message_type'] = 'info';
-            }
+            // Non-blocking confirmation; student can keep using NoteSphere.
+            $_SESSION['help_board_message'] =
+                'Your post was sent to an admin for review. You can keep using NoteSphere in the meantime.';
+            $_SESSION['help_board_message_type'] = 'success';
 
         } catch (PDOException $e) {
 
@@ -571,14 +502,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'error';
         }
 
-        // Show SweetAlert immediately, then redirect
-        // We'll set a flag to show the SweetAlert on the next page load
-        $showSwalFlag = 'helpboard_post_submitted';
-
-        // Redirect back to the Help Board so the posted question and the
-        // flash-message SweetAlert are always shown. Use an absolute path to
-        // avoid a relative redirect resolving to a blank page on Vercel.
-        header("Location: /dashboard/help_board.php?swal_flag=" . urlencode($showSwalFlag));
+        // No blocking "wait for approval" SweetAlert. Non-blocking flash only.
+        // Absolute path avoids a relative redirect resolving to a blank page on Vercel.
+        header("Location: /dashboard/help_board.php?posted=1");
         exit();
     }
 

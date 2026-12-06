@@ -9,6 +9,8 @@ session_name('NOTESPHERESESSID');
 session_start();
 require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/user_notifications.php';
+// AI assistant to help the admin approve/reject pending Help Board posts.
+require_once __DIR__ . '/../includes/gemini_content_moderation.php';
 
 if (
     !isset($_SESSION['user_id'], $_SESSION['role']) ||
@@ -2006,6 +2008,16 @@ tbody tr:hover {
 
                         $details = (string)($post['details'] ?? '');
 
+                        // AI assistant for the admin: suggest approve/reject + reason.
+                        $aiSuggestion = null;
+                        if ($pending && function_exists('ns_ai_moderate_content')) {
+                            $aiSuggestion = ns_ai_moderate_content(
+                                'help_post',
+                                (string)($post['title'] ?? ''),
+                                $details
+                            );
+                        }
+
                         if (function_exists('mb_strimwidth')) {
                             $shortDetails = mb_strimwidth(
                                 $details,
@@ -2076,6 +2088,19 @@ tbody tr:hover {
 
                             <td>
                                 <div class="row-actions">
+
+                                    <?php if ($pending && $aiSuggestion !== null): ?>
+                                        <?php
+                                        $aiApprove = $aiSuggestion['approve'] ?? null;
+                                        $aiReason  = trim((string)($aiSuggestion['reason'] ?? ''));
+                                        $aiText = $aiApprove === true ? 'AI suggests APPROVE'
+                                            : ($aiApprove === false ? 'AI suggests REJECT'
+                                            : 'AI unsure — needs your review');
+                                        ?>
+                                        <div class="ai-suggestion" style="width:100%;margin:4px 0 8px;padding:8px 10px;border:1px solid #7c3aed;border-radius:8px;font-size:.78rem;line-height:1.5;">
+                                            🤖 <strong><?= hb_e($aiText) ?></strong><?= $aiReason !== '' ? ' — ' . hb_e($aiReason) : '' ?>
+                                        </div>
+                                    <?php endif; ?>
 
                                     <?php if ($hasStatus && !$approved): ?>
                                         <form
