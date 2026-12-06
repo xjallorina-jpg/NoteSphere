@@ -860,7 +860,11 @@ $active_year     = trim((string) (
     ?? '2026-2027'
 )) ?: '2026-2027';
 
-$stmtAnn = $pdo->prepare(
+// ?view=<id> opens a single announcement (e.g. from History), even if already
+// read and even if it belongs to another academic period, with all attachments.
+$viewAnnId = isset($_GET['view']) ? (int) $_GET['view'] : 0;
+
+$selectAnn =
     'SELECT a.*,
             s.submission_text, s.file_path, s.grade, s.feedback,
             s.submitted_at AS sub_date,
@@ -868,22 +872,35 @@ $stmtAnn = $pdo->prepare(
      FROM announcements a
      LEFT JOIN announcement_submissions s
             ON a.id = s.announcement_id AND s.student_id = ?
-     WHERE a.professor_id = ?
-       AND NOT EXISTS (
-           SELECT 1 FROM announcement_reads ar
-           WHERE ar.announcement_id = a.id AND ar.student_id = ?
-       )
-       AND (a.status = \'active\' OR a.status IS NULL)
-       AND NOT (
-           COALESCE(TRIM(a.semester), \'\') <> \'\'
-           AND COALESCE(TRIM(a.academic_year), \'\') <> \'\'
-           AND (TRIM(a.semester) <> ? OR TRIM(a.academic_year) <> ?)
-       )
-     ORDER BY a.created_at DESC'
-);
-// Only show announcements for the admin-set current semester + school year;
-// untagged posts stay visible, posts pinned to another period are hidden.
-$stmtAnn->execute([$student_id, $prof_id, $student_id, $active_semester, $active_year]);
+     WHERE a.professor_id = ? ';
+
+if ($viewAnnId > 0) {
+    $stmtAnn = $pdo->prepare(
+        $selectAnn
+        . 'AND a.id = ?
+           AND (a.status = \'active\' OR a.status IS NULL)
+         ORDER BY a.created_at DESC'
+    );
+    $stmtAnn->execute([$student_id, $prof_id, $viewAnnId]);
+} else {
+    $stmtAnn = $pdo->prepare(
+        $selectAnn
+        . 'AND NOT EXISTS (
+               SELECT 1 FROM announcement_reads ar
+               WHERE ar.announcement_id = a.id AND ar.student_id = ?
+           )
+           AND (a.status = \'active\' OR a.status IS NULL)
+           AND NOT (
+               COALESCE(TRIM(a.semester), \'\') <> \'\'
+               AND COALESCE(TRIM(a.academic_year), \'\') <> \'\'
+               AND (TRIM(a.semester) <> ? OR TRIM(a.academic_year) <> ?)
+           )
+         ORDER BY a.created_at DESC'
+    );
+    // Only show announcements for the admin-set current semester + school year;
+    // untagged posts stay visible, posts pinned to another period are hidden.
+    $stmtAnn->execute([$student_id, $prof_id, $student_id, $active_semester, $active_year]);
+}
 $announcements = $stmtAnn->fetchAll(PDO::FETCH_ASSOC);
 
 $unreadCount = count($announcements);

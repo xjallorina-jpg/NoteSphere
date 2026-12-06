@@ -218,7 +218,8 @@ try {
                         </div>
 
                         <div style="border-top: 1px solid var(--border); padding-top: 10px; font-size: 0.78rem;">
-                            <a href="professor_announcements.php?prof_id=<?php echo $item['professor_id']; ?>" style="color: var(--neon); text-decoration: none; font-weight: 600;">View Full Post →</a>
+                            <a href="professor_announcements.php?prof_id=<?php echo (int)$item['professor_id']; ?>&amp;view=<?php echo (int)$item['announcement_id']; ?>"
+                               style="color: var(--neon); text-decoration: none; font-weight: 600; border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px;">View →</a>
                         </div>
                     </div>
                 </div>
