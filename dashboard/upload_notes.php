@@ -5,6 +5,7 @@ require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/gemini_content_moderation.php';
 require_once __DIR__ . '/../includes/note_ai_review.php';
 require_once __DIR__ . '/../includes/id_alert.php';
+require_once __DIR__ . '/../includes/user_notifications.php';
 
 /* NoteSphere - Student Upload / Create Note
    Upgrade: camera capture + multi-image attachments in one note.
@@ -251,6 +252,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($aiStatus === 'rejected') {
                 ns_note_ai_save_review($conn, $noteId, $aiReview);
+                ns_notify_user(
+                    $conn,
+                    $userId,
+                    'Note Not Approved',
+                    'Your note "' . $title . '" was not approved because it does not appear to be academic material. '
+                        . ($aiReason !== '' ? 'Reason: ' . $aiReason : 'Please upload academic material.'),
+                    'note_rejected',
+                    'notesphere-note-rejected-' . $noteId
+                );
                 $_SESSION['notesphere_upload_csrf'] = bin2hex(random_bytes(32));
                 $_SESSION['notesphere_reject_notice'] =
                     'Your note was not approved because it does not appear to be academic '
@@ -270,18 +280,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $reviewMessage .= ' | AI: ' . $aiReason;
             }
 
-            if (!$autoApproved) {
-                ns_notify_admins_review(
+            // Admin always sees the upload, whether AI published it or it is
+            // waiting for a manual decision. The admin can still approve it.
+            ns_notify_admins_review(
+                $conn,
+                $autoApproved ? 'Note published (AI verified)' : 'Note awaiting admin approval',
+                $reviewMessage,
+                '/NoteSphere/admin/manage_notes.php?filter=' . ($autoApproved ? 'approved' : 'pending'),
+                'notesphere-approval-note-' . $noteId,
+                $autoApproved ? 'content_published' : 'content_review'
+            );
+
+            if ($autoApproved) {
+                ns_notify_user(
                     $conn,
-                    'Note awaiting admin approval',
-                    $reviewMessage,
-                    '/NoteSphere/admin/manage_notes.php?filter=pending',
-                    'notesphere-approval-note-' . $noteId
+                    $userId,
+                    'Your Note Is Live!',
+                    'Your note "' . $title . '" was verified and published. Thank you for keeping NoteSphere school-focused.',
+                    'note_approved',
+                    'notesphere-note-approved-' . $noteId
+                );
+            } else {
+                ns_notify_user(
+                    $conn,
+                    $userId,
+                    'Note Submitted',
+                    'Your note "' . $title . '" was uploaded. AI could not verify it automatically, so it is waiting for admin approval.',
+                    'note_pending',
+                    'notesphere-note-pending-' . $noteId
                 );
             }
 
             $_SESSION['notesphere_upload_csrf']=bin2hex(random_bytes(32));
-            header('Location: upload_notes.php?success=1' . ($autoApproved ? '&auto=1' : ''));
+            header('Location: upload_notes.php?success=1' . ($autoApproved ? '&auto=1' : '&pending=1'));
             exit;
         } catch (Throwable $e) {
             if ($transactionStarted && $conn->inTransaction()) $conn->rollBack();
@@ -295,7 +326,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if (isset($_GET['success']) && $_GET['success']==='1') {
     $success = isset($_GET['auto'])
         ? 'Your academic note was verified and is now published. Thank you for keeping NoteSphere school-focused.'
-        : 'Your note has been submitted successfully and is waiting for admin approval.';
+        : 'Your note was uploaded. AI could not verify it automatically, so it is waiting for admin approval. You will get a notification once it is approved.';
 }
 
 if (isset($_SESSION['notesphere_reject_notice'])) {
@@ -425,14 +456,15 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
 
  if (urlParams.get('success') === '1') {
    const autoApproved = urlParams.get('auto') === '1';
+    const needsApproval = urlParams.get('pending') === '1';
     const successText = autoApproved
       ? 'AI verified your academic note and it is now published. Thank you for keeping NoteSphere school-focused.'
-      : 'Your note has been submitted. Please wait while the administrator reviews and approves it.';
+      : 'Your note has been submitted. AI could not verify it automatically, so please wait for admin approval. You will get a notification once it is approved.';
    const showSuccess = () => {
      if (window.Swal) {
        Swal.fire({
-         icon: 'success',
-         title: autoApproved ? 'Note Published!' : 'Note Submitted Successfully!',
+         icon: autoApproved ? 'success' : 'info',
+         title: autoApproved ? 'Note Published!' : (needsApproval ? 'Waiting for Approval' : 'Note Submitted Successfully!'),
          text: successText,
          confirmButtonText: 'Okay',
          confirmButtonColor: lightMode ? '#22a447' : '#39FF14',

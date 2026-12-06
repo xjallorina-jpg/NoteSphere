@@ -115,8 +115,9 @@ function ns_gemini_id_validate(
             CURLOPT_POSTFIELDS => $payload,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-            CURLOPT_CONNECTTIMEOUT => 3,
-            CURLOPT_TIMEOUT => 10
+            // Fast ID check; an unavailable AI falls back to admin review.
+            CURLOPT_CONNECTTIMEOUT => 2,
+            CURLOPT_TIMEOUT => 6
         ]);
 
         $response = curl_exec($ch);

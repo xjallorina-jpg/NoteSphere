@@ -8,6 +8,7 @@
 session_name('NOTESPHERESESSID');
 session_start();
 require_once __DIR__ . '/../includes/db_config.php';
+require_once __DIR__ . '/../includes/user_notifications.php';
 
 if (
     !isset($_SESSION['user_id'], $_SESSION['role']) ||
@@ -477,6 +478,36 @@ try {
                 );
 
                 $update->execute($values);
+
+                if ($update->rowCount() > 0 && function_exists('ns_notify_user')) {
+                    $ownerStmt = $conn->prepare(
+                        'SELECT student_id, title FROM help_questions WHERE ' . hb_qi($idCol) . ' = ? LIMIT 1'
+                    );
+                    $ownerStmt->execute([$postId]);
+                    $ownerRow = $ownerStmt->fetch(PDO::FETCH_ASSOC);
+
+                    if ($ownerRow && (int) ($ownerRow['student_id'] ?? 0) > 0) {
+                        if ($action === 'help_approve') {
+                            ns_notify_user(
+                                $conn,
+                                (int) $ownerRow['student_id'],
+                                'Your Question Is Live!',
+                                'Your question "' . (string) ($ownerRow['title'] ?? '') . '" was approved by the administrator and is now live on the Help Board.',
+                                'help_approved',
+                                'notesphere-help-approved-' . $postId
+                            );
+                        } else {
+                            ns_notify_user(
+                                $conn,
+                                (int) $ownerRow['student_id'],
+                                'Question Not Approved',
+                                'Your question "' . (string) ($ownerRow['title'] ?? '') . '" was not approved by the administrator.',
+                                'help_rejected',
+                                'notesphere-help-rejected-' . $postId
+                            );
+                        }
+                    }
+                }
 
                 hb_redirect(
                     'success',

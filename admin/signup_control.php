@@ -44,7 +44,7 @@ try {
     $alerts = $conn->query(
         "SELECT `notification_id`, `title`, `message`, `created_at`, `is_read`
          FROM `notifications`
-         WHERE `type` IN ('id_validation_failed', 'content_review', 'id_review')
+         WHERE `type` IN ('id_validation_failed', 'content_review', 'id_review', 'content_published')
          ORDER BY `created_at` DESC
          LIMIT 20"
     )->fetchAll(PDO::FETCH_ASSOC);

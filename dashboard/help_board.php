@@ -27,6 +27,7 @@ require_once __DIR__ . '/../includes/notification_counts.php';
 require_once __DIR__ . '/../includes/gemini_content_moderation.php';
 
 require_once __DIR__ . '/../includes/id_alert.php';
+require_once __DIR__ . '/../includes/user_notifications.php';
 
 /** @var PDO $conn */
 
@@ -489,6 +490,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                      ->execute([$questionId]);
 
                 $autoApproved = true;
+                // Admin still sees every published post.
+                ns_notify_admins_review(
+                    $conn,
+                    'Help Board post published (AI verified)',
+                    'Title: ' . $title . ' | Submitted by user #' . $user_id,
+                    '/NoteSphere/admin/manage_helpboard.php?status=approved',
+                    'notesphere-help-published-' . $questionId,
+                    'content_published'
+                );
+                ns_notify_user(
+                    $conn,
+                    (int)$user_id,
+                    'Your Question Is Live!',
+                    'Your question "' . $title . '" was verified and published on the Help Board.',
+                    'help_approved',
+                    'notesphere-help-approved-' . $questionId
+                );
                 $_SESSION['help_board_message'] =
                     'Your academic question was verified and is now live on the Help Board.';
                 $_SESSION['help_board_message_type'] = 'success';
@@ -498,6 +516,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $conn->prepare("UPDATE help_questions SET moderation_status='rejected' WHERE id=?")
                      ->execute([$questionId]);
 
+                ns_notify_user(
+                    $conn,
+                    (int)$user_id,
+                    'Question Not Approved',
+                    'Your question "' . $title . '" was not approved because it does not appear academic or school-related.'
+                        . ($aiReason !== '' ? ' Reason: ' . $aiReason : ''),
+                    'help_rejected',
+                    'notesphere-help-rejected-' . $questionId
+                );
                 $_SESSION['help_board_message'] =
                     'Your question was not approved because it does not appear to be academic '
                     . 'or school-related. '
@@ -521,10 +548,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'notesphere-approval-help-' . $questionId
                 );
 
+                ns_notify_user(
+                    $conn,
+                    (int)$user_id,
+                    'Question Submitted',
+                    'Your question "' . $title . '" was posted. AI could not verify it automatically, so it is waiting for admin approval.',
+                    'help_pending',
+                    'notesphere-help-pending-' . $questionId
+                );
+
                 $_SESSION['help_board_message'] =
-                    'Your question was submitted and is waiting for admin approval. '
-                    . 'It will appear in the Help Board after it is approved.';
-                $_SESSION['help_board_message_type'] = 'success';
+                    'Your question was posted. AI could not verify it automatically, so please wait for admin approval. You will get a notification once it is approved.';
+                $_SESSION['help_board_message_type'] = 'info';
             }
 
         } catch (PDOException $e) {
@@ -4437,7 +4472,7 @@ if (!empty($questions)) {
                 echo json_encode(
                     $flash_type === 'error'
                         ? 'error'
-                        : 'success'
+                        : ($flash_type === 'info' ? 'info' : 'success')
                 );
 
                 ?>;
@@ -4448,7 +4483,7 @@ if (!empty($questions)) {
                 echo json_encode(
                     $flash_type === 'error'
                         ? 'Something went wrong'
-                        : 'Success'
+                        : ($flash_type === 'info' ? 'Waiting for Approval' : 'Success')
                 );
 
                 ?>;

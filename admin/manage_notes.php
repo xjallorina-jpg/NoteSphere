@@ -10,6 +10,7 @@ session_start();
 
 require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/note_ai_review.php';
+require_once __DIR__ . '/../includes/user_notifications.php';
 
 /** @var PDO $conn */
 $pdo = $conn;
@@ -331,6 +332,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($action === 'approve') {
 
                 try {
+                    // Look up the owner and title before approving so the
+                    // student can be notified once the note goes live.
+                    $ownerStmt = $pdo->prepare(
+                        'SELECT user_id, title FROM notes WHERE id = ? LIMIT 1'
+                    );
+                    $ownerStmt->execute([$note_id]);
+                    $ownerRow = $ownerStmt->fetch(PDO::FETCH_ASSOC);
+
                     $stmt = $pdo->prepare("
                         UPDATE notes
                         SET status = 'approved'
@@ -343,6 +352,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ]);
 
                     if ($stmt->rowCount() > 0) {
+
+                        if (
+                            $ownerRow &&
+                            (int) ($ownerRow['user_id'] ?? 0) > 0 &&
+                            function_exists('ns_notify_user')
+                        ) {
+                            ns_notify_user(
+                                $pdo,
+                                (int) $ownerRow['user_id'],
+                                'Your Note Is Live!',
+                                'Your note "' . (string) ($ownerRow['title'] ?? '') . '" was approved by the administrator and is now published.',
+                                'note_approved',
+                                'notesphere-note-approved-' . $note_id
+                            );
+                        }
 
                         $message =
                             'Note successfully approved!';

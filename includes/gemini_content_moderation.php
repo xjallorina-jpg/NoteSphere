@@ -63,8 +63,9 @@ function ns_ai_moderate_content(string $kind, string $title, string $details, st
         CURLOPT_POSTFIELDS => $payload,
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-        CURLOPT_CONNECTTIMEOUT => 2,
-        CURLOPT_TIMEOUT => 12
+        // Fast path: never keep the student waiting on a slow AI call.
+        CURLOPT_CONNECTTIMEOUT => 1,
+        CURLOPT_TIMEOUT => 6
     ]);
 
     $response = curl_exec($ch);
@@ -429,8 +430,9 @@ function ns_ai_review_note(
             CURLOPT_POSTFIELDS => $payload,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-            CURLOPT_CONNECTTIMEOUT => 3,
-            CURLOPT_TIMEOUT => 25
+            // Fast note review: a slow/unavailable AI falls back to admin.
+            CURLOPT_CONNECTTIMEOUT => 2,
+            CURLOPT_TIMEOUT => 8
         ]);
 
         $response = curl_exec($ch);
