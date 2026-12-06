@@ -118,8 +118,11 @@
             form.append('folder', config.folder + '/' + folderForPage());
         }
 
-        form.append('use_filename', 'true');
-        form.append('unique_filename', 'true');
+        // Unsigned Cloudinary upload presets reject `use_filename` and
+        // `unique_filename` ("parameter is not allowed when using unsigned
+        // upload; only upload_preset..."). Omit them; Cloudinary generates
+        // a safe unique public id. The original name is still sent to PHP
+        // separately as `<field>__name`, so previews keep the real filename.
 
         var endpoint = 'https://api.cloudinary.com/v1_1/'
             + encodeURIComponent(config.cloudName)

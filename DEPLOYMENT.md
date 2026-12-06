@@ -52,8 +52,9 @@ CLOUDINARY_UPLOAD_PRESET=your-unsigned-preset
 CLOUDINARY_FOLDER=notesphere
 ```
 
-The preset accepts `auto/upload` with `use_filename=true` and
-`unique_filename=true`. URLs are validated server-side against
+The preset accepts `auto/upload`. The app does **not** send `use_filename`
+or `unique_filename` (those parameters are rejected for unsigned uploads;
+only `upload_preset` is required). URLs are validated server-side against
 `https://res.cloudinary.com/<your cloud name>/...` before being stored.
 
 Existing records that still contain local `uploads/...` paths keep working:

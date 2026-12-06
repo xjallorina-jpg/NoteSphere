@@ -134,6 +134,225 @@ function ns_video_mime(string $extension): ?string
     return $types[strtolower($extension)] ?? null;
 }
 
+/* ============================================================
+   LIBREOFFICE PREVIEW (office documents -> PDF, server-side)
+   ============================================================ */
+
+/** Office formats LibreOffice can convert to PDF for preview. */
+const NS_OFFICE_EXTENSIONS = ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp'];
+
+/** Can we spawn an external process on this host? (Not allowed on Vercel serverless.) */
+function ns_proc_available(): bool
+{
+    $disabled = array_map('trim', explode(',', (string) ini_get('disable_functions')));
+    $execDisabled = in_array('exec', $disabled, true) || in_array('shell_exec', $disabled, true);
+    return !$execDisabled
+        && function_exists('exec')
+        && !ns_is_vercel();
+}
+
+/** Locate the LibreOffice `soffice` binary on this server, if present. */
+function ns_soffice_bin(): ?string
+{
+    // Admin can pin the location; works even where auto-detection can't reach it.
+    foreach (['LIBREOFFICE_BIN', 'SOFFICE_BIN', 'LIBREOFFICE_PATH'] as $envKey) {
+        $value = trim((string) (getenv($envKey) ?: ''));
+        if ($value !== '' && is_file($value)) {
+            return $value;
+        }
+    }
+
+    $paths = [
+        'C:\\Program Files\\LibreOffice\\program\\soffice.exe',
+        'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe',
+        'C:\\Program Files\\LibreOffice\\program\\soffice.com',
+        'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.com',
+        '/usr/bin/soffice',
+        '/usr/local/bin/soffice',
+        '/usr/lib/libreoffice/program/soffice',
+        '/opt/libreoffice/program/soffice',
+    ];
+    foreach ($paths as $path) {
+        if (is_file($path)) {
+            return $path;
+        }
+    }
+
+    // Fall back to PATH lookup when process spawning is allowed.
+    if (ns_proc_available()) {
+        $cmd = PHP_OS_FAMILY === 'Windows' ? 'where soffice' : 'command -v soffice';
+        $out = [];
+        @exec($cmd . ' 2>&1', $out, $code);
+        if (isset($out[0])) {
+            $found = trim((string) $out[0]);
+            if ($found !== '' && is_file($found)) {
+                return $found;
+            }
+        }
+    }
+
+    return null;
+}
+
+/** Resolve a stored attachment to a real local file, downloading remote files when needed. */
+function ns_resolve_local_file(string $storedPath, string $workDir): ?string
+{
+    $storedPath = trim(str_replace('\\', '/', $storedPath));
+    if ($storedPath === '') {
+        return null;
+    }
+
+    if (preg_match('~^https?://~i', $storedPath)) {
+        // Remote (e.g. Cloudinary) file: download a temp copy for LibreOffice.
+        $ext = strtolower(pathinfo((string) parse_url($storedPath, PHP_URL_PATH), PATHINFO_EXTENSION));
+        $tmp = rtrim($workDir, '/\\') . DIRECTORY_SEPARATOR . 'src_' . bin2hex(random_bytes(6)) . ($ext !== '' ? '.' . $ext : '');
+        $copied = @copy($storedPath, $tmp);
+        if (!$copied) {
+            // cURL fallback for hosts where copy() can't fetch streams.
+            $ch = @curl_init($storedPath);
+            if ($ch) {
+                @curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                @curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+                @curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+                $data = @curl_exec($ch);
+                @curl_close($ch);
+                if (is_string($data) && $data !== '') {
+                    $copied = (bool) @file_put_contents($tmp, $data);
+                }
+            }
+        }
+        return $copied && is_file($tmp) ? $tmp : null;
+    }
+
+    $rel = ltrim($storedPath, '/');
+    $rel = preg_replace('~^(?:\./|(?:\.\./))+~', '', $rel) ?? $rel;
+    $root = realpath(__DIR__ . '/..');
+    $candidates = [
+        __DIR__ . '/../' . $rel,
+        __DIR__ . '/../uploads/' . basename($rel),
+        ($root !== false ? $root : __DIR__ . '/..') . DIRECTORY_SEPARATOR . $rel,
+        $storedPath,
+    ];
+    foreach ($candidates as $candidate) {
+        $real = realpath($candidate);
+        if ($real !== false && is_file($real)) {
+            return $real;
+        }
+    }
+    return null;
+}
+
+/** Convert an office document to PDF with LibreOffice. Returns cached PDF path or null. */
+function ns_office_to_pdf(string $storedPath, string $ext): ?string
+{
+    if (!in_array(strtolower($ext), NS_OFFICE_EXTENSIONS, true)) {
+        return null;
+    }
+
+    $workDir = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'notesphere-office-preview';
+    if (!is_dir($workDir) && !@mkdir($workDir, 0777, true) && !is_dir($workDir)) {
+        return null;
+    }
+    if (!is_writable($workDir)) {
+        return null;
+    }
+
+    $source = ns_resolve_local_file($storedPath, $workDir);
+    if ($source === null || !is_file($source)) {
+        return null;
+    }
+
+    $mtime = @filemtime($source) ?: 0;
+    $size  = @filesize($source) ?: 0;
+    $cacheKey = md5($source . '|' . $mtime . '|' . $size . '|' . strtolower($ext));
+    $cachedPdf = $workDir . DIRECTORY_SEPARATOR . $cacheKey . '.pdf';
+
+    if (is_file($cachedPdf) && filesize($cachedPdf) > 0) {
+        return $cachedPdf;
+    }
+
+    // Optional remote LibreOffice-as-a-service (e.g. Gotenberg) for Vercel,
+    // where `soffice` cannot run. Set LIBREOFFICE_REMOTE_URL to enable.
+    $remoteUrl = trim((string) (getenv('LIBREOFFICE_REMOTE_URL') ?: ''));
+    if ($remoteUrl !== '' && class_exists('CURLFile')) {
+        if (ns_office_to_pdf_remote($remoteUrl, $source, $cachedPdf)) {
+            return is_file($cachedPdf) && filesize($cachedPdf) > 0 ? $cachedPdf : null;
+        }
+        return null;
+    }
+
+    $soffice = ns_soffice_bin();
+    if ($soffice === null || !ns_proc_available()) {
+        // No local LibreOffice and no remote converter (e.g. Vercel serverless).
+        return null;
+    }
+
+    // LibreOffice outputs PDF next to a copied input with a clean basename.
+    $tmpInput = $workDir . DIRECTORY_SEPARATOR . $cacheKey . '_input.' . strtolower($ext);
+    @copy($source, $tmpInput);
+    if (!is_file($tmpInput)) {
+        return null;
+    }
+
+    // Isolated profile dir avoids lock/profile conflicts across parallel calls.
+    $profileDir = $workDir . DIRECTORY_SEPARATOR . 'lo-profile-' . $cacheKey;
+    @mkdir($profileDir, 0777, true);
+
+    $command =
+        escapeshellarg($soffice)
+        . ' -env:UserInstallation=' . escapeshellarg('file:///' . str_replace('\\', '/', $profileDir))
+        . ' --headless --norestore --nolockcheck --convert-to pdf --outdir '
+        . escapeshellarg($workDir) . ' '
+        . escapeshellarg($tmpInput) . ' 2>&1';
+
+    $out = [];
+    @exec($command, $out, $code);
+
+    $generated = $workDir . DIRECTORY_SEPARATOR . $cacheKey . '_input.pdf';
+    if (is_file($generated) && filesize($generated) > 0) {
+        @rename($generated, $cachedPdf);
+    }
+
+    @unlink($tmpInput);
+
+    return is_file($cachedPdf) && filesize($cachedPdf) > 0 ? $cachedPdf : null;
+}
+
+/** Send an office document to a remote LibreOffice converter (Gotenberg-compatible). */
+function ns_office_to_pdf_remote(string $remoteUrl, string $sourceFile, string $targetPdf): bool
+{
+    $ch = @curl_init(rtrim($remoteUrl, '/') . '/forms/libreoffice/convert');
+    if (!$ch) {
+        return false;
+    }
+    $fields = ['files' => new CURLFile($sourceFile)];
+    @curl_setopt($ch, CURLOPT_POST, true);
+    @curl_setopt($ch, CURLOPT_POSTFIELDS, $fields);
+    @curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    @curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+    $data = @curl_exec($ch);
+    $code = (int) @curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    @curl_close($ch);
+    if ($code >= 200 && $code < 300 && is_string($data) && $data !== '' && substr($data, 0, 4) === '%PDF') {
+        return (bool) @file_put_contents($targetPdf, $data);
+    }
+    return false;
+}
+
+/** Stream a generated PDF file to the browser as an inline preview. */
+function ns_serve_pdf(string $pdfPath, string $downloadName): void
+{
+    while (ob_get_level() > 0) {
+        @ob_end_clean();
+    }
+    header('Content-Type: application/pdf');
+    header('Content-Disposition: inline; filename="' . preg_replace('~[^A-Za-z0-9._-]+~', '_', $downloadName) . '.pdf"');
+    header('Content-Length: ' . (string) filesize($pdfPath));
+    header('X-Content-Type-Options: nosniff');
+    @readfile($pdfPath);
+    exit();
+}
+
 /** Small presentation helper for file chips. */
 function ns_file_icon(string $extension): string
 {
@@ -294,11 +513,22 @@ if (isset($_GET['preview_attachment'])) {
         $isAudio      = in_array($ext, ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac'], true);
         $isPdf        = $ext === 'pdf';
         $isText       = in_array($ext, ['txt', 'log', 'md', 'json', 'xml', 'csv'], true);
+        $isOffice     = in_array($ext, NS_OFFICE_EXTENSIONS, true);
         $isDocx       = $ext === 'docx';
         $isSheet      = in_array($ext, ['xlsx', 'xls', 'csv'], true);
         $isPptx       = $ext === 'pptx';
         $backUrl      = 'professor_announcements.php?prof_id=' . $prof_id . '#announcement-' . $previewAnnouncementId;
         $previewTitle = (string) ($previewAnnouncement['title'] ?? 'Announcement');
+
+        // LibreOffice: convert office documents (DOC/DOCX/XLS/XLSX/PPT/PPTX/ODT/ODS/ODP)
+        // to a real PDF on the server and stream it. No client-side office libraries.
+        // Falls back to the browser-side preview below when LibreOffice isn't available.
+        if ($isOffice) {
+            $officePdf = ns_office_to_pdf($storedPath, $ext);
+            if ($officePdf !== null) {
+                ns_serve_pdf($officePdf, pathinfo($previewName, PATHINFO_FILENAME));
+            }
+        }
         ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -506,7 +736,11 @@ if (
             ? (string) $cloudSubmission['name']
             : (string) ($localSubmission['name'] ?? '');
         $file_extension = strtolower(pathinfo($original_name, PATHINFO_EXTENSION));
-        $allowed_extensions = ['pdf', 'docx', 'doc', 'zip', 'rar', 'jpg', 'jpeg', 'png', 'txt'];
+        // Accept common document, archive and image/photo formats.
+        $allowed_extensions = [
+            'pdf', 'docx', 'doc', 'zip', 'rar', 'txt',
+            'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'heic', 'heif',
+        ];
 
         if (!in_array($file_extension, $allowed_extensions, true)) {
             header('Location: professor_announcements.php?prof_id=' . $prof_id . '&error=invalid_type');
@@ -972,7 +1206,7 @@ $unreadCount = count($announcements);
             'deadline_passed' => 'This task can no longer be submitted because the deadline has passed.',
             'empty_file'     => 'The selected file is empty. Please choose a valid file.',
             'file_too_large' => 'The file is too large. The maximum submission size is 1 GB.',
-            'invalid_type'   => 'Unsupported file type. Accepted: PDF, DOC, DOCX, ZIP, RAR, JPG, JPEG, PNG, TXT.',
+            'invalid_type'   => 'Unsupported file type. Accepted: PDF, DOC, DOCX, ZIP, RAR, TXT + images (JPG, JPEG, PNG, GIF, WEBP, BMP, HEIC).',
             'upload_failed'  => 'The file could not be saved. Please try again or contact the administrator.',
             'submit_failed'  => 'Your work could not be submitted. Please try again.',
         ];
@@ -1115,7 +1349,8 @@ $unreadCount = count($announcements);
                                 $pathExt   = (string) (parse_url($stored, PHP_URL_PATH) ?: $stored);
                                 $ext       = strtolower(pathinfo($pathExt, PATHINFO_EXTENSION));
                                 $url       = ns_attachment_url($stored);
-                                $canPreview = in_array($ext, ['pdf', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'avif', 'svg', 'mp4', 'm4v', 'webm', 'ogv', 'mov', 'mp3', 'wav', 'm4a', 'aac', 'flac', 'txt', 'log', 'md', 'json', 'xml', 'csv', 'docx', 'xlsx', 'xls', 'pptx'], true);
+                                $canPreview = in_array($ext, ['pdf', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'avif', 'svg', 'mp4', 'm4v', 'webm', 'ogv', 'mov', 'mp3', 'wav', 'm4a', 'aac', 'flac', 'txt', 'log', 'md', 'json', 'xml', 'csv'], true)
+                                    || in_array($ext, NS_OFFICE_EXTENSIONS, true);
                                 $previewHref = 'professor_announcements.php?prof_id=' . $prof_id
                                     . '&preview_attachment=' . $annId . '&preview_file=' . (int) $index;
                                 $isRemote = (bool) preg_match('~^https?://~i', $stored);
@@ -1214,10 +1449,10 @@ $unreadCount = count($announcements);
                                 <div class="field">
                                     <label for="file-<?= $annId ?>">Attach a file (optional)</label>
                                     <input type="file" id="file-<?= $annId ?>" name="submission_file"
-                                           accept=".pdf,.doc,.docx,.zip,.rar,.jpg,.jpeg,.png,.txt"
+                                           accept=".pdf,.doc,.docx,.zip,.rar,.txt,.jpg,.jpeg,.png,.gif,.webp,.bmp,.heic,.heif,image/*"
                                            data-max-bytes="1073741824"
                                            onchange="nsCheckWorkFile(this)">
-                                    <p class="field-note file-size-hint">Accepted: PDF, DOC, DOCX, ZIP, RAR, JPG, JPEG, PNG, TXT · Max 1 GB.</p>
+                                    <p class="field-note file-size-hint">Accepted: PDF, DOC, DOCX, ZIP, RAR, TXT + images (JPG, JPEG, PNG, GIF, WEBP, BMP, HEIC) · Max 1 GB.</p>
                                 </div>
                                 <div class="work-actions">
                                     <button type="button" class="btn ghost" onclick="nsToggleWork(<?= $annId ?>)">Cancel</button>
@@ -1291,7 +1526,7 @@ $unreadCount = count($announcements);
         const hint = input.parentElement.querySelector('.file-size-hint');
         const file = input.files && input.files[0];
         if (!file) {
-            if (hint) hint.textContent = 'Accepted: PDF, DOC, DOCX, ZIP, RAR, JPG, JPEG, PNG, TXT · Max 1 GB.';
+            if (hint) hint.textContent = 'Accepted: PDF, DOC, DOCX, ZIP, RAR, TXT + images (JPG, JPEG, PNG, GIF, WEBP, BMP, HEIC) · Max 1 GB.';
             return true;
         }
         if (file.size > NS_MAX_WORK_BYTES) {

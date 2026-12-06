@@ -229,8 +229,7 @@ if (!defined('NOTESPHERE_CLOUDINARY_LOADED')) {
         $post = [
             'upload_preset' => ns_cloudinary_upload_preset(),
             'folder' => $folder,
-            'use_filename' => 'true',
-            'unique_filename' => 'true',
+            // Unsigned presets reject `use_filename`/`unique_filename`; omit them.
             'file' => new CURLFile($tmpPath, $mime, $originalName),
         ];
 
