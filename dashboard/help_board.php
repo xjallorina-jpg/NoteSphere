@@ -1,4 +1,4 @@
-﻿
+
 <?php
 
 /**
@@ -3441,7 +3441,7 @@ if (!empty($questions)) {
 
                     <div class="warning-title">
 
-                        âš ï¸
+                        ⚠️
 
                         <?php
 
@@ -3794,8 +3794,10 @@ if (!empty($questions)) {
                                 type="button"
                                 class="menu-btn"
                                 onclick="toggleMenu(<?php echo $question_id; ?>)"
+                                aria-label="Post actions"
+                                title="Post actions"
                             >
-                                â‹¯
+                                ⋯
                             </button>
 
                             <div
@@ -4039,8 +4041,9 @@ if (!empty($questions)) {
                                 type="submit"
                                 class="comment-btn"
                                 title="Send comment"
+                                aria-label="Send comment"
                             >
-                                âž¤
+                                ➤
                             </button>
 
                         </form>
