@@ -1198,7 +1198,6 @@ $unreadCount = count($announcements);
         <a href="student_home.php" class="icon-btn danger" title="Back to Dashboard">✕</a>
         <div class="top-actions">
             <a href="professor_announcement_history.php" class="icon-btn" title="Announcement history">🕘 History</a>
-            <a href="submission_history.php?prof_id=<?= (int) $prof_id ?>" class="icon-btn" title="History & Grades">📊 Grades</a>
             <a href="messages.php?prof_id=<?= (int) $prof_id ?>" class="icon-btn" title="Consultation chat">💬</a>
             <span class="icon-btn count-pill" title="Unread announcements"><?= $unreadCount ?> new</span>
         </div>
