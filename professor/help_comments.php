@@ -228,7 +228,7 @@ $profile_pic = !empty($current_user['profile_pic']) ? $current_user['profile_pic
             <a href="help_history.php" class="nav-icon-btn" title="My Post History">📜</a>
             <a href="help_notifications.php" class="nav-icon-btn" title="Notifications">🔔</a>
             <a href="profile.php"><img src="<?php echo htmlspecialchars($profile_pic); ?>" alt="Profile" class="nav-profile-pic"></a>
-            <a href="student_dashboard.php" class="nav-icon-btn" title="Back to Dashboard">🚪</a>
+            <a href="student_dashboard.php" class="nav-icon-btn back-btn" title="Back to Dashboard" aria-label="Back to Dashboard">🚪</a>
         </div>
     </header>
 

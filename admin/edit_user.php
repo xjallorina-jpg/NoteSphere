@@ -327,10 +327,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             error_log('Update email failed: ' . $e->getMessage());
         }
 
-        redirectWithMessage(
-            'User account updated successfully.',
-            'success'
-        );
+        // After a successful edit, return to Manage Users and show the
+        // SweetAlert there instead of leaving the administrator on this form.
+        $_SESSION['swal'] = [
+            'icon' => 'success',
+            'title' => 'User Updated',
+            'text' => 'User account updated successfully.'
+        ];
+
+        header('Location: manage_users.php');
+        exit();
 
     } catch (PDOException $e) {
 

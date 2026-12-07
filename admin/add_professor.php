@@ -678,6 +678,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; -webkit-font-smooth
     <link rel="stylesheet" href="admin_dark_controls.css">
     <link rel="stylesheet" href="../assets/back-button.css">
     <script src="../assets/display-settings-head.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 
 <body>
@@ -1262,5 +1263,21 @@ if (subjectInput.value.trim() !== '') {
     checkSubjectCodes(false);
 }
 </script>
+
+<?php if ($success !== ''): ?>
+<script>
+Swal.fire({
+    icon: 'success',
+    title: 'Account Created',
+    text: <?= json_encode($success) ?>,
+    confirmButtonText: 'Create Another Account',
+    confirmButtonColor: '#233961',
+    allowOutsideClick: false
+}).then(function () {
+    window.location.href = 'add_professor.php';
+});
+</script>
+<?php endif; ?>
+
 </body>
 </html>

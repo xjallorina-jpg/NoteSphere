@@ -234,6 +234,12 @@ if (!defined('NOTESPHERE_CLOUDINARY_LOADED')) {
         return $items;
     }
 
+    /** Last server-side Cloudinary error, when available. */
+    function ns_cloudinary_last_error(): string
+    {
+        return trim((string) ($GLOBALS['ns_cloudinary_last_error'] ?? ''));
+    }
+
     /**
      * Upload a server-side temp file to Cloudinary.
      *
@@ -244,11 +250,18 @@ if (!defined('NOTESPHERE_CLOUDINARY_LOADED')) {
         string $originalName,
         string $subdir = ''
     ): ?string {
+        $GLOBALS['ns_cloudinary_last_error'] = '';
+
         if (!ns_cloudinary_enabled() || !is_file($tmpPath)) {
+            $GLOBALS['ns_cloudinary_last_error'] = !ns_cloudinary_enabled()
+                ? 'Cloudinary is not configured.'
+                : 'The temporary upload file does not exist.';
+
             return null;
         }
 
         if (!function_exists('curl_init')) {
+            $GLOBALS['ns_cloudinary_last_error'] = 'PHP cURL is not available.';
             error_log('NoteSphere Cloudinary upload skipped: cURL is not available.');
 
             return null;
@@ -279,6 +292,7 @@ if (!defined('NOTESPHERE_CLOUDINARY_LOADED')) {
         $ch = curl_init($endpoint);
 
         if ($ch === false) {
+            $GLOBALS['ns_cloudinary_last_error'] = 'Could not start the Cloudinary request.';
             return null;
         }
 
@@ -295,22 +309,45 @@ if (!defined('NOTESPHERE_CLOUDINARY_LOADED')) {
         $response = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $error = curl_error($ch);
+        curl_close($ch);
 
         if ($response === false || $error !== '') {
-            error_log('NoteSphere Cloudinary upload failed: ' . $error);
+            $GLOBALS['ns_cloudinary_last_error'] = $error !== '' ? $error : 'Cloudinary request failed.';
+            error_log('NoteSphere Cloudinary upload failed: ' . $GLOBALS['ns_cloudinary_last_error']);
 
             return null;
         }
 
-        $decoded = json_decode((string) $response, true);
+        $responseText = (string) $response;
+        $decoded = json_decode($responseText, true);
 
         if ($status < 200 || $status >= 300 || !is_array($decoded)) {
-            error_log('NoteSphere Cloudinary upload rejected: ' . substr((string) $response, 0, 500));
+            $cloudinaryError = '';
+            if (is_array($decoded) && !empty($decoded['error']['message'])) {
+                $cloudinaryError = trim((string) $decoded['error']['message']);
+            }
+            $GLOBALS['ns_cloudinary_last_error'] = $cloudinaryError !== ''
+                ? 'Cloudinary HTTP ' . $status . ': ' . $cloudinaryError
+                : 'Cloudinary HTTP ' . $status . ': ' . substr($responseText, 0, 500);
+            error_log('NoteSphere Cloudinary upload rejected: ' . substr($responseText, 0, 500));
 
             return null;
         }
 
-        return ns_validate_cloudinary_url((string) ($decoded['secure_url'] ?? ''));
+        $secureUrl = (string) ($decoded['secure_url'] ?? '');
+        if ($secureUrl === '') {
+            $GLOBALS['ns_cloudinary_last_error'] = 'Cloudinary returned no secure_url.';
+            return null;
+        }
+
+        $validatedUrl = ns_validate_cloudinary_url($secureUrl);
+        if ($validatedUrl === null) {
+            $GLOBALS['ns_cloudinary_last_error'] =
+                'Cloudinary returned a URL outside the configured cloud/account.';
+            return null;
+        }
+
+        return $validatedUrl;
     }
 
     /**
@@ -344,7 +381,10 @@ if (!defined('NOTESPHERE_CLOUDINARY_LOADED')) {
             $url = ns_cloudinary_upload_file($tmpPath, $originalName, $subdir);
 
             if ($url === null) {
-                throw new RuntimeException('Cloud storage upload failed. Please try again.');
+                $reason = ns_cloudinary_last_error();
+                throw new RuntimeException(
+                    'Cloud storage upload failed.' . ($reason !== '' ? ' Reason: ' . $reason : ' Please try again.')
+                );
             }
 
             return [
@@ -420,7 +460,10 @@ if (!defined('NOTESPHERE_CLOUDINARY_LOADED')) {
                 $url = ns_cloudinary_upload_file($tmp, $filename, $subdir);
 
                 if ($url === null) {
-                    throw new RuntimeException('Cloud storage upload failed. Please try again.');
+                    $reason = ns_cloudinary_last_error();
+                    throw new RuntimeException(
+                        'Cloud storage upload failed.' . ($reason !== '' ? ' Reason: ' . $reason : ' Please try again.')
+                    );
                 }
 
                 return $url;

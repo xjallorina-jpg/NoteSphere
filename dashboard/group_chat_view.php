@@ -42,7 +42,7 @@ $msgs = $stmt->fetchAll(PDO::FETCH_ASSOC);
   <input type="text" name="message" required>
   <button type="submit">Send</button>
 </form>
-<a href="group_chat.php">Back</a>
+<a href="group_chat.php" class="back-btn" title="Back to Group Chats" aria-label="Back to Group Chats">Back</a>
     <script src="../assets/dashboard-theme-body.js" defer></script>
 
 <?php include __DIR__ . '/student_guide.php'; ?>

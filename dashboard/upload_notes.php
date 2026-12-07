@@ -24,7 +24,7 @@ $allowedExtensions = ['pdf','doc','docx','txt','rtf','ppt','pptx','xls','xlsx','
 $imageExtensions = ['jpg','jpeg','png','gif','webp'];
 ns_note_ai_ensure_columns($conn);
 
-$error = ''; $success = ''; $rejectNotice = ''; $activeType = 'upload';
+$error = ''; $success = ''; $rejectNotice = ''; $activeType = '';
 $title = ''; $description = ''; $institute = strtoupper(trim($_GET['institute'] ?? '')); $content = '';
 $storageLimitBytes = 0; $usedStorageBytes = 0; $remainingStorageBytes = 0; $storageLoaded = false;
 
@@ -106,6 +106,29 @@ function ensureStorageAvailable(int $size, int $remaining): void {
 
     if ($size < 0) throw new RuntimeException('Unable to determine the file size.');
     if ($size > $remaining) throw new RuntimeException('Not enough storage space. Your remaining storage is '.formatBytes($remaining).'. Please remove some files or contact the administrator.');
+}
+function noteUploadFailureReason(string $tmpName, string $destination): string {
+    $reasons=[];
+    $destinationDirectory=dirname($destination);
+    if ($tmpName==='') $reasons[]='PHP did not provide a temporary upload path.';
+    elseif (!is_file($tmpName)) $reasons[]='The temporary uploaded file no longer exists.';
+    elseif (!is_readable($tmpName)) $reasons[]='The temporary uploaded file is not readable.';
+    elseif (!is_uploaded_file($tmpName)) $reasons[]='PHP cannot verify that this file was uploaded in this request.';
+
+    if (!is_dir($destinationDirectory)) $reasons[]='The destination directory does not exist.';
+    elseif (!is_writable($destinationDirectory)) $reasons[]='The destination directory is not writable.';
+    elseif (is_file($destination) && !is_writable($destination)) $reasons[]='The destination file exists and is not writable.';
+
+    $lastError=error_get_last();
+    if (is_array($lastError) && trim((string)($lastError['message'] ?? '')) !== '') {
+        $reasons[]='PHP last error: '.trim((string)$lastError['message']);
+    }
+
+    if (!$reasons) $reasons[]='PHP move_uploaded_file() returned false. Check PHP upload limits, server permissions, or try Cloudinary/cloud storage.';
+
+    $message='Unable to save one of the selected files. Reason: '.implode(' ',$reasons);
+    error_log($message.' | Temporary: '.$tmpName.' | Destination: '.$destination);
+    return $message;
 }
 function uploadErrorMessage(int $code): string {
     if ($code === UPLOAD_ERR_INI_SIZE || $code === UPLOAD_ERR_FORM_SIZE) return 'A selected file exceeds the configured PHP upload limit. This is a server setting, not your NoteSphere storage quota.';
@@ -208,12 +231,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         else $attachmentPaths[]=['path'=>$relative,'original'=>$item['original'],'mime'=>$item['mime']!==''?$item['mime']:'application/octet-stream','size'=>(int)$item['size']];
                         continue;
                     }
-                    $fileName='upload_'.$userId.'_'.bin2hex(random_bytes(12)).'.'.$item['ext'];
-                    $relative=$uploadRelativeDirectory.'/'.$fileName; $absolute=$uploadDirectory.DIRECTORY_SEPARATOR.$fileName;
-                    if (!move_uploaded_file($item['tmp'],$absolute)) throw new RuntimeException('Unable to save one of the selected files.');
-                    $savedPaths[]=$relative; $savedAbsolutePaths[]=$absolute;
-                    if (!empty($item['main'])) $mainPath=$relative;
-                    else $attachmentPaths[]=['path'=>$relative,'original'=>$item['original'],'mime'=>function_exists('mime_content_type') ? (mime_content_type($absolute) ?: 'application/octet-stream') : 'application/octet-stream','size'=>(int)filesize($absolute)];
+                    $originalName=(string)$item['original']; $tmpName=(string)$item['tmp'];
+                    $mime=function_exists('mime_content_type') ? (mime_content_type($tmpName) ?: 'application/octet-stream') : 'application/octet-stream';
+
+                    if (ns_cloudinary_enabled()) {
+                        // Server-side fallback when the browser did not send a
+                        // Cloudinary hidden URL. Also avoids writing to Vercel's
+                        // read-only deployment filesystem.
+                        $cloudUploadedUrl=ns_cloudinary_upload_file($tmpName,$originalName,'notes');
+                        if ($cloudUploadedUrl===null) {
+                            $cloudinaryReason=ns_cloudinary_last_error();
+                            throw new RuntimeException(
+                                'Unable to save one of the selected files. Reason: cloud storage upload failed. '
+                                .($cloudinaryReason!=='' ? 'Cloudinary said: '.$cloudinaryReason.' ' : '')
+                                .'Check the Cloudinary upload preset, allowed file type/size, service response, or try a smaller file.'
+                            );
+                        }
+                        $relative=$cloudUploadedUrl;
+                        $savedPaths[]=$relative;
+                        if (!empty($item['main'])) $mainPath=$relative;
+                        else $attachmentPaths[]=['path'=>$relative,'original'=>$originalName,'mime'=>$mime,'size'=>(int)$item['size']];
+                    } else {
+                        $fileName='upload_'.$userId.'_'.bin2hex(random_bytes(12)).'.'.$item['ext'];
+                        $relative=$uploadRelativeDirectory.'/'.$fileName; $absolute=$uploadDirectory.DIRECTORY_SEPARATOR.$fileName;
+                        if (function_exists('error_clear_last')) error_clear_last();
+                        if (!move_uploaded_file($tmpName,$absolute)) throw new RuntimeException(noteUploadFailureReason($tmpName,$absolute));
+                        $savedPaths[]=$relative; $savedAbsolutePaths[]=$absolute;
+                        if (!empty($item['main'])) $mainPath=$relative;
+                        else $attachmentPaths[]=['path'=>$relative,'original'=>$originalName,'mime'=>$mime,'size'=>(int)filesize($absolute)];
+                    }
                 }
                 if ($mainPath===null && $savedPaths) $mainPath=$savedPaths[0];
             }
@@ -233,9 +279,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             /*
              * AI review: text notes, images, PDFs and Office files are read by
-             * Gemini. Clearly academic notes are approved and published at once.
-             * Non-academic notes are rejected; anything AI cannot read is left
-             * for the administrator.
+             * Gemini. AI supplies an assessment and suggestions, but every note
+             * remains pending until an administrator approves it. Non-academic
+             * or unreadable content can still be reviewed/rejected by the admin;
+             * it is not silently published or discarded.
              */
             $aiFiles = $activeType === 'created' ? [] : $savedPaths;
             $aiReview = ns_ai_review_note(
@@ -250,69 +297,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $aiReason = trim((string) ($aiReview['reason'] ?? ''));
             $detectedInstitute = strtoupper(trim((string) ($aiReview['institute'] ?? '')));
 
-            if ($aiStatus === 'rejected') {
-                ns_note_ai_save_review($conn, $noteId, $aiReview);
-                ns_notify_user(
-                    $conn,
-                    $userId,
-                    'Note Not Approved',
-                    'Your note "' . $title . '" was not approved because it does not appear to be academic material. '
-                        . ($aiReason !== '' ? 'Reason: ' . $aiReason : 'Please upload academic material.'),
-                    'note_rejected',
-                    'notesphere-note-rejected-' . $noteId
-                );
-                $_SESSION['notesphere_upload_csrf'] = bin2hex(random_bytes(32));
-                $_SESSION['notesphere_reject_notice'] =
-                    'Your note was not approved because it does not appear to be academic '
-                    . 'material for ICS, ITE, or IBE. '
-                    . ($aiReason !== '' ? 'Reason: ' . $aiReason : 'Please upload academic material.');
-                header('Location: upload_notes.php');
-                exit;
+            // Keep the AI verdict in ai_status/ai_reason, but not in publication status.
+            ns_note_ai_save_review($conn, $noteId, $aiReview, 'pending');
+
+            if ($aiStatus === 'approved') {
+                $aiSuggestion = 'AI suggests APPROVE';
+            } elseif ($aiStatus === 'rejected') {
+                $aiSuggestion = 'AI suggests REJECT';
+            } else {
+                $aiSuggestion = 'AI needs administrator review';
             }
 
-            ns_note_ai_save_review($conn, $noteId, $aiReview);
-
-            $autoApproved = $aiStatus === 'approved';
             $reviewMessage = 'Note: ' . $title . ' | Submitted by user #' . $userId
-                . ' | Institute: ' . ($detectedInstitute !== '' ? $detectedInstitute : $institute);
+                . ' | Institute: ' . ($detectedInstitute !== '' ? $detectedInstitute : $institute)
+                . ' | ' . $aiSuggestion;
 
             if ($aiReason !== '') {
-                $reviewMessage .= ' | AI: ' . $aiReason;
+                $reviewMessage .= ' | AI reason: ' . $aiReason;
             }
 
-            // Admin always sees the upload, whether AI published it or it is
-            // waiting for a manual decision. The admin can still approve it.
+            // Every upload needs a final administrator decision.
             ns_notify_admins_review(
                 $conn,
-                $autoApproved ? 'Note published (AI verified)' : 'Note awaiting admin approval',
+                'Note awaiting admin approval',
                 $reviewMessage,
-                '/NoteSphere/admin/manage_notes.php?filter=' . ($autoApproved ? 'approved' : 'pending'),
+                '/NoteSphere/admin/manage_notes.php?filter=pending',
                 'notesphere-approval-note-' . $noteId,
-                $autoApproved ? 'content_published' : 'content_review'
+                'content_review'
             );
 
-            if ($autoApproved) {
-                ns_notify_user(
-                    $conn,
-                    $userId,
-                    'Your Note Is Live!',
-                    'Your note "' . $title . '" was verified and published. Thank you for keeping NoteSphere school-focused.',
-                    'note_approved',
-                    'notesphere-note-approved-' . $noteId
-                );
-            } else {
-                ns_notify_user(
-                    $conn,
-                    $userId,
-                    'Note Submitted',
-                    'Your note "' . $title . '" was uploaded. AI could not verify it automatically, so it is waiting for admin approval.',
-                    'note_pending',
-                    'notesphere-note-pending-' . $noteId
-                );
-            }
+            ns_notify_user(
+                $conn,
+                $userId,
+                'Note Submitted',
+                'Your note "' . $title . '" was uploaded. AI has assisted the review, '
+                    . 'and it is waiting for administrator approval.',
+                'note_pending',
+                'notesphere-note-pending-' . $noteId
+            );
 
             $_SESSION['notesphere_upload_csrf']=bin2hex(random_bytes(32));
-            header('Location: upload_notes.php?success=1' . ($autoApproved ? '&auto=1' : '&pending=1'));
+            header('Location: upload_notes.php?success=1&pending=1');
             exit;
         } catch (Throwable $e) {
             if ($transactionStarted && $conn->inTransaction()) $conn->rollBack();
@@ -324,9 +349,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 if (isset($_GET['success']) && $_GET['success']==='1') {
-    $success = isset($_GET['auto'])
-        ? 'Your academic note was verified and is now published. Thank you for keeping NoteSphere school-focused.'
-        : 'Your note was uploaded. AI could not verify it automatically, so it is waiting for admin approval. You will get a notification once it is approved.';
+    $success =
+        'Your note was uploaded. AI has assisted the review, ' .
+        'and it is waiting for administrator approval. You will get a notification once it is approved.';
 }
 
 if (isset($_SESSION['notesphere_reject_notice'])) {
@@ -446,7 +471,7 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
 </head>
 <body>
 <div class="up-ambient" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
-<a class="close-button" href="view_notes_institutes.php?institute=<?=h($institute)?>" aria-label="Return to institute" title="Back to Institute">&times;</a>
+<a class="back-btn" href="view_notes_institutes.php?institute=<?=h($institute)?>" aria-label="Return to institute" title="Back to Institute">&times;</a>
 <main class="page">
  <div class="page-heading"><div class="eyebrow">Student Workspace</div><h1>Share Your Knowledge</h1><p class="subtitle">Upload your existing academic files or create your own notes directly in NoteSphere.</p></div>
  <?php if($error!==''):?><div class="alert error" role="alert"><strong>Unable to submit:</strong> <?=h($error)?></div><?php endif;?>
@@ -483,7 +508,7 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
     </div></div>
   <div class="form-section <?=$activeType==='created'?'':'hidden'?>" id="createSection"><div class="section-heading"><h2>Write Your Note</h2><p>Enter your lesson, reviewer, summary, or other academic material below.</p></div><div class="field"><label class="field-label" for="content">Note Content <span class="required">*</span></label><textarea class="textarea note-editor" id="content" name="content" placeholder="Start writing your notes here..."><?=h($content)?></textarea><div class="storage-foot"><span>Plain-text notes</span><span id="characterCount">0 characters</span></div><span class="help-text">Your written note will be saved in NoteSphere and a text-file copy will be stored with your note.</span></div></div>
   <div class="form-section"><div class="field-grid"><div class="field full"><label class="field-label" for="title">Note Title <span class="required">*</span></label><input class="input" type="text" id="title" name="title" maxlength="255" placeholder="e.g. Introduction to Programming" value="<?=h($title)?>" required></div><div class="field"><label class="field-label" for="institute">Institute <span class="required">*</span></label><select class="select" id="institute" name="institute" required><option value="">Select Institute</option><option value="ICS" <?=$institute==='ICS'?'selected':''?>>ICS</option><option value="IBE" <?=$institute==='IBE'?'selected':''?>>IBE</option><option value="ITE" <?=$institute==='ITE'?'selected':''?>>ITE</option></select></div><div class="field"><label class="field-label" for="description">Short Description</label><input class="input" type="text" id="description" name="description" maxlength="10000" placeholder="Briefly describe your note" value="<?=h($description)?>"></div></div></div>
-  <div class="notice"><span>&#9432;</span><div><strong>AI-assisted review</strong><br>Clearly academic notes for ICS, ITE, or IBE are published automatically. Notes the AI cannot verify are sent to an administrator, and non-academic uploads are rejected.</div></div>
+  <div class="notice"><span>&#9432;</span><div><strong>AI-assisted review</strong><br>AI checks academic relevance, readable content, and institute classification to help the administrator. Every upload remains pending until an administrator approves or rejects it.</div></div>
   <div class="actions"><a class="btn btn-secondary" href="<?=h($backUrl)?>">Cancel</a><button class="btn btn-primary" type="submit" id="submitButton" <?=$storageLoaded?'':'disabled'?>>Submit Note for Approval</button></div>
  </form>
 </main>
@@ -501,10 +526,22 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
       ? 'AI verified your academic note and it is now published. Thank you for keeping NoteSphere school-focused.'
       : 'Your note has been submitted. AI could not verify it automatically, so please wait for admin approval. You will get a notification once it is approved.';
    const showSuccess = () => {
+     if (window.NSLoadingBar) window.NSLoadingBar.hide();
+     const legacyBottomLoading = document.getElementById('ns-upload-busy');
+     if (legacyBottomLoading && legacyBottomLoading.parentNode) legacyBottomLoading.parentNode.removeChild(legacyBottomLoading);
+
+     const cleanProcessedUrl = () => {
+       const cleanUrl = new URL(window.location.href);
+       cleanUrl.searchParams.delete('success');
+       cleanUrl.searchParams.delete('auto');
+       cleanUrl.searchParams.delete('pending');
+       window.history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+     };
+
      if (window.Swal) {
        Swal.fire({
-         icon: autoApproved ? 'success' : 'info',
-         title: autoApproved ? 'Note Published!' : (needsApproval ? 'Waiting for Approval' : 'Note Submitted Successfully!'),
+         icon: 'success',
+         title: 'Note Submitted Successfully!',
          text: successText,
          confirmButtonText: 'Okay',
          confirmButtonColor: lightMode ? '#22a447' : '#39FF14',
@@ -513,17 +550,12 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
          allowOutsideClick: false,
          allowEscapeKey: true
        }).then(() => {
-         const cleanUrl = new URL(window.location.href);
-         cleanUrl.searchParams.delete('success');
-          cleanUrl.searchParams.delete('auto');
-         window.history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+         // The process is finished; remain on this upload page after OK.
+         cleanProcessedUrl();
        });
      } else {
        window.alert(successText);
-       const cleanUrl = new URL(window.location.href);
-       cleanUrl.searchParams.delete('success');
-          cleanUrl.searchParams.delete('auto');
-       window.history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+       cleanProcessedUrl();
      }
    };
    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showSuccess, {once:true});
@@ -564,8 +596,8 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
   const MAX_BYTES=1024*1024*1024;
   function fmtBytes(n){n=Math.max(0,Number(n)||0);if(n>=1073741824)return (n/1073741824).toFixed(2)+' GB';if(n>=1048576)return (n/1048576).toFixed(2)+' MB';if(n>=1024)return (n/1024).toFixed(1)+' KB';return n+' B';}
   function fileKind(name,type){const ext=(name||'').split('.').pop().toLowerCase();if(['jpg','jpeg','png','gif','webp','bmp','avif','svg'].includes(ext)||String(type||'').indexOf('image/')===0)return{icon:'🖼️',label:'Image',image:true};if(ext==='pdf')return{icon:'📕',label:'PDF Document',image:false};if(['doc','docx'].includes(ext))return{icon:'📘',label:'Word Document',image:false};if(['ppt','pptx'].includes(ext))return{icon:'📙',label:'Presentation',image:false};if(['xls','xlsx','csv'].includes(ext))return{icon:'📗',label:'Spreadsheet',image:false};if(['txt','rtf'].includes(ext))return{icon:'📄',label:'Text File',image:false};if(['zip','rar','7z'].includes(ext))return{icon:'🗜️',label:'Archive',image:false};return{icon:'📎',label:'File',image:false};}
-  function method(){const c=document.querySelector('input[name="note_type"]:checked');return c?c.value:'upload';}
-  function updateMethod(){const up=method()==='upload';uploadSection.classList.toggle('hidden',!up);createSection.classList.toggle('hidden',up);content.required=!up;fileInput.required=false;galleryPicker.disabled=!up;cameraPicker.disabled=!up;}
+  function method(){const c=document.querySelector('input[name="note_type"]:checked');return c?c.value:'';}
+  function updateMethod(){const up=method()==='upload';const created=method()==='created';uploadSection.classList.toggle('hidden',!up);createSection.classList.toggle('hidden',!created);content.required=created;fileInput.required=false;galleryPicker.disabled=!up;cameraPicker.disabled=!up;fileInput.disabled=!up;}
   function updateCount(){count.textContent=content.value.length.toLocaleString()+' characters';}
   function renderMainFile(){const f=fileInput.files&&fileInput.files[0];if(!f){mainCard.classList.remove('show');fileName.textContent='No main file selected.';return;}const k=fileKind(f.name,f.type);mfIcon.textContent=k.icon;mfIcon.classList.toggle('image',k.image);mfName.textContent=f.name;mfSub.textContent=k.label+' · '+fmtBytes(f.size);fileName.textContent='Selected main file: '+f.name;mainCard.classList.add('show');}
   function checkMainSize(){const f=fileInput.files&&fileInput.files[0];if(f&&f.size>MAX_BYTES){window.alert('The file "'+f.name+'" is '+fmtBytes(f.size)+'. The maximum allowed size is 1 GB.');fileInput.value='';renderMainFile();return false;}return true;}
@@ -588,7 +620,28 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
   cameraBtn.addEventListener('click',e=>{e.stopPropagation();cameraPicker.click();});
   galleryPicker.addEventListener('change',()=>{addPhotoFiles(galleryPicker.files);galleryPicker.value='';});
   cameraPicker.addEventListener('change',()=>{addPhotoFiles(cameraPicker.files);cameraPicker.value='';});
-  form.addEventListener('submit',e=>{const cloudReady=form.dataset.nsCloudReady==='1'||!!form.querySelector('input[name="note_file__url"]');if(method()==='upload'&&!cloudReady&&fileInput.files.length===0&&photos.length===0){e.preventDefault();window.alert('Please choose a main file or add at least one photo.');upZone.scrollIntoView({behavior:'smooth',block:'center'});return;}if(method()==='created'&&content.value.trim()===''){e.preventDefault();window.alert('Please write your note before submitting.');content.focus();return;}submit.disabled=true;submit.textContent='Submitting…';if(window.NSLoadingBar)window.NSLoadingBar.show('Submitting your note…');});
+  form.addEventListener('submit',e=>{
+    const cloudReady=form.dataset.nsCloudReady==='1'||!!form.querySelector('input[name="note_file__url"]');
+    if(method()===''){
+      e.preventDefault();
+      if(window.Swal)Swal.fire({icon:'warning',title:'Choose a note type',text:'Please choose Upload Existing Note or Create a Note.',confirmButtonText:'OK'});
+      else window.alert('Please choose Upload Existing Note or Create a Note.');
+      return;
+    }
+    if(method()==='upload'&&!cloudReady&&fileInput.files.length===0&&photos.length===0){
+      e.preventDefault();
+      window.alert('Please choose a main file or add at least one photo.');
+      upZone.scrollIntoView({behavior:'smooth',block:'center'});
+      return;
+    }
+    if(method()==='created'&&content.value.trim()===''){
+      e.preventDefault();
+      window.alert('Please write your note before submitting.');
+      content.focus();
+      return;
+    }
+    submit.disabled=true;submit.textContent='Submitting…';if(window.NSLoadingBar)window.NSLoadingBar.show('Submitting your note…');
+  });
   updateMethod();updateCount();renderPhotos();renderMainFile();
 })();
 </script>

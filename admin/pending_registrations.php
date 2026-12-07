@@ -2,9 +2,9 @@
 /**
  * NoteSphere - manual ID review queue.
  *
- * Registrations land here when Gemini cannot check the submitted CDM ID
- * (connection error, outage, unreadable response). Approving sends the
- * student a one-time code; no account exists until that code is verified.
+ * Registrations land here for administrator approval, with Gemini's
+ * assessment shown to assist review. Approving sends the student a one-time
+ * code; no account exists until that code is verified.
  */
 session_name('NOTESPHERESESSID');
 session_start();
@@ -245,8 +245,8 @@ function pendingCount(array $rows, string $status): int
 <div class="wrap">
     <h1>ID Approvals</h1>
     <p class="lead">
-        Registrations whose CDM ID could not be checked by AI are held here.
-        Compare both photos with the reference example, then approve or reject.
+        Registration requests are held here for admin approval.
+        Review the submitted ID, AI notes, and reference examples, then approve or reject.
         <strong>No verification code is sent until you approve.</strong>
     </p>
 
@@ -319,6 +319,21 @@ function pendingCount(array $rows, string $status): int
                         <span>BACK (submitted)</span>
                         <a href="<?= htmlspecialchars($backUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener">
                             <img src="<?= htmlspecialchars($backUrl, ENT_QUOTES, 'UTF-8') ?>" alt="Submitted back of ID">
+                        </a>
+                    </div>
+                </div>
+
+                <div class="photos reference-photos" aria-label="Reference CDM ID examples">
+                    <div class="photo">
+                        <span>FRONT (reference example)</span>
+                        <a href="../assets/id-small.jpg" target="_blank" rel="noopener">
+                            <img src="../assets/id-small.jpg" alt="Official front ID reference example">
+                        </a>
+                    </div>
+                    <div class="photo">
+                        <span>BACK (reference example)</span>
+                        <a href="../assets/id2-small.jpg" target="_blank" rel="noopener">
+                            <img src="../assets/id2-small.jpg" alt="Official back ID reference example">
                         </a>
                     </div>
                 </div>

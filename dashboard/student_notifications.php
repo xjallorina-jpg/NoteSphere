@@ -38,13 +38,18 @@ try {
 if (isset($_GET['open']) && ctype_digit((string)$_GET['open'])) {
     $notification_id = (int) $_GET['open'];
     try {
-        $stmt = $conn->prepare('SELECT question_id, comment_id, announcement_id FROM notifications WHERE notification_id = ? AND user_id = ? LIMIT 1');
+        $stmt = $conn->prepare('SELECT type, question_id, comment_id, announcement_id FROM notifications WHERE notification_id = ? AND user_id = ? LIMIT 1');
         $stmt->execute([$notification_id, $user_id]);
         $notification = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if ($notification) {
             $mark = $conn->prepare('UPDATE notifications SET is_read = 1 WHERE notification_id = ? AND user_id = ?');
             $mark->execute([$notification_id, $user_id]);
+
+            if ((string)($notification['type'] ?? '') === 'academic_period') {
+                header('Location: student_home.php');
+                exit();
+            }
 
             $question_id = (int)($notification['question_id'] ?? 0);
             $comment_id = (int)($notification['comment_id'] ?? 0);

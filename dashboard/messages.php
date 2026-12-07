@@ -1456,13 +1456,8 @@ else {
 
                     <a
                         href="professor_dashboard.php"
-                        class="close-btn"
+                        class="close-btn back-btn"
                         title="Exit"
-                        style="
-                            width: 32px;
-                            height: 32px;
-                            font-size: 0.9rem;
-                        "
                     >
                         ✕
                     </a>
@@ -1630,8 +1625,9 @@ else {
                             }
 
                         ?>"
-                        class="close-btn"
-                        title="Back"
+                        class="back-btn"
+                        title="<?php echo $role === 'student' ? 'Back to Professor Announcements' : 'Back to Conversations'; ?>"
+                        aria-label="<?php echo $role === 'student' ? 'Back to Professor Announcements' : 'Back to Conversations'; ?>"
                     >
                         ✕
                     </a>

@@ -484,7 +484,7 @@ $my_uploads = $history_stmt->fetchAll();
                 <div>
                     <h2>Results for: <span style="color: var(--neon);"><?php echo htmlspecialchars(!empty($selected_institute) ? $selected_institute : $search); ?></span></h2>
                 </div>
-                <a href="view_notes.php" class="back-hub-btn">← Back to Hub</a>
+                <a href="view_notes.php" class="back-hub-btn back-btn">← Back to Hub</a>
             </div>
 
             <?php if (count($notes) > 0): ?>

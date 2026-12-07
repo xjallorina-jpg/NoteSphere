@@ -293,7 +293,7 @@ foreach ($raw_notifications as $n) {
         <div class="history-title-wrap">
             <h2>🔔 Notifications</h2>
         </div>
-        <a href="help_board.php" class="close-btn" title="Close & Return">
+        <a href="help_board.php" class="close-btn back-btn" title="Close & Return">
             &#10005;
         </a>
     </div>

@@ -836,7 +836,7 @@ $my_questions = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         <a
             href="help_board.php"
-            class="close-btn"
+            class="close-btn back-btn"
             title="Close & Return"
         >
 

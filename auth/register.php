@@ -80,7 +80,7 @@ require_once __DIR__ . '/../includes/PHPMailer-master/PHPMailer-master/src/SMTP.
 $error = '';
 $queueNotice = '';
 
-/** Registration paused because the ID could not be verified. */
+/** Registration paused until an administrator approves the ID. */
 class IdNeedsReviewException extends RuntimeException {}
 
 $firstName = '';
@@ -361,7 +361,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
         }
 
-        /* 9B. STUDENT ID VERIFICATION (ADMIN REVIEW - AI DISABLED) */
+        /* 9B. STUDENT ID VERIFICATION (ADMIN APPROVAL + AI ASSISTANCE) */
 
         $idUploadDir = dirname(__DIR__) . '/uploads/ids';
 
@@ -437,18 +437,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $uploadedMimes['back']
         );
 
-        if ($idValidation['status'] === 'invalid') {
-            throw new RuntimeException(
-                'Your ID was not recognized as a valid CDM student ID. '
-                . ($idValidation['reason'] !== ''
-                    ? 'Reason: ' . $idValidation['reason']
-                    : 'Please upload clear photos of the front and back of your CDM ID that match the reference example.')
-            );
-        }
+        if (
+            $idValidation['status'] === 'valid' ||
+            $idValidation['status'] === 'invalid' ||
+            $idValidation['status'] === 'unavailable'
+        ) {
+            // AI is an assistant, not the final decision: every ID goes to an
+            // administrator before an OTP is sent.
+            if ($idValidation['status'] === 'valid') {
+                $aiReason = 'AI suggests APPROVE; administrator confirmation is required.';
+                $notificationTitle = 'AI Suggests Approval';
+                $userMessage =
+                    'AI checked your ID, but your registration still needs administrator approval.';
+                $logPrefix = 'AI-suggested registration';
+            } elseif ($idValidation['status'] === 'invalid') {
+                $aiReason = 'AI suggests REJECT; administrator review is required.';
+                $notificationTitle = 'AI Suggests Rejection';
+                $userMessage =
+                    'AI could not match your ID, but your registration was saved for administrator review.';
+                $logPrefix = 'AI-rejected-suggestion registration';
+            } else {
+                $aiReason = 'AI could not verify the ID automatically; administrator review is required.';
+                $notificationTitle = 'ID Needs Admin Review';
+                $userMessage =
+                    'We could not check your ID automatically right now.';
+                $logPrefix = 'AI-unavailable registration';
+            }
 
-        if ($idValidation['status'] === 'unavailable') {
-            // Gemini service is down/over rate-limit: queue for manual admin review.
-            $aiReason = 'Gemini AI validation unavailable; queued for admin review.';
+            if (trim((string) ($idValidation['reason'] ?? '')) !== '') {
+                $aiReason .= ' AI note: ' . trim((string) $idValidation['reason']);
+            }
 
             $queueId = ns_pending_queue(
                 $conn,
@@ -469,7 +487,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             ns_notify_admins_review(
                 $conn,
-                'ID Needs Admin Review',
+                $notificationTitle,
                 'Name: ' . $fullName . ' | Email: ' . $email
                     . ' | Reason: ' . $aiReason
                     . ' | Queue #' . $queueId,
@@ -479,23 +497,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
             registerLog(
-                'Gemini unavailable; queued registration #' . $queueId
+                $logPrefix . '; queued registration #' . $queueId
                 . ' - ' . $aiReason
             );
 
             throw new IdNeedsReviewException(
-                'We could not check your ID automatically right now. '
-                . ($aiReason !== ''
-                    ? '(' . $aiReason . ') '
-                    : '')
+                $userMessage . ' '
                 . 'No verification code was sent and your account was not created. '
                 . 'Your registration was saved for admin review. Please wait for an '
                 . 'email with your verification code once the admin approves your ID.'
             );
         }
 
-        // AI returned 'valid': proceed with normal registration.
-        // No admin queue, no OTP block — the ID is considered verified.
+        // All registration statuses require administrator approval above.
 
         $limitQuery = $conn->query(
             'SELECT max_users

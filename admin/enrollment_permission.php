@@ -1633,7 +1633,7 @@ unset($_SESSION['error_message']);
 
                 <button
                     type="button"
-                    class="close-btn"
+                    class="close-btn back-btn"
                     onclick="goBack()"
                     title="Back to Admin Dashboard"
                     aria-label="Back to Admin Dashboard"

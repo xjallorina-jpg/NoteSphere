@@ -10,7 +10,6 @@ session_start();
 require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/admin_approval_notifications.php';
 require_once __DIR__ . '/../includes/signup_settings.php';
-require_once __DIR__ . '/../includes/survey.php';
 
 /** @var PDO $conn */
 
@@ -118,6 +117,12 @@ if (isset($_GET['approval_counts_json']) && $_GET['approval_counts_json'] === '1
     header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 
     try {
+        // Opening the bell marks flagged-content notices as seen, which
+        // immediately lowers the approval badge instead of leaving it stuck.
+        if ((string) ($_REQUEST['mark_review_read'] ?? '') === '1') {
+            ns_admin_mark_review_notifications_read($conn);
+        }
+
         echo json_encode([
             'ok' => true,
             'counts' => ns_admin_approval_counts($conn)
@@ -205,38 +210,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup_action'])) {
 }
 
 $signup_open = ns_signup_enabled($conn);
-
-// =========================================================
-// SYSTEM EVALUATION SURVEY CONTROL
-// =========================================================
-
-$survey_notice = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['survey_action'])) {
-    $surveyToken = (string) ($_POST['csrf_token'] ?? '');
-
-    if (!hash_equals($csrf_token, $surveyToken)) {
-        $survey_notice = 'survey_error';
-    } else {
-        $openSurvey = (string) $_POST['survey_action'] === 'open';
-
-        try {
-            ns_survey_set_enabled($conn, $openSurvey);
-            $survey_notice = $openSurvey ? 'survey_opened' : 'survey_closed';
-        } catch (Throwable $e) {
-            error_log('NoteSphere survey control failed: ' . $e->getMessage());
-            $survey_notice = 'survey_error';
-        }
-    }
-
-    if ($survey_notice !== '') {
-        header('Location: ' . strtok($_SERVER['REQUEST_URI'], '?') . '?survey_notice=' . rawurlencode($survey_notice));
-        exit();
-    }
-}
-
-$surveyOpen = ns_survey_enabled($conn);
-$surveyData = ns_survey_results($conn);
-$surveyRows = ns_survey_response_rows($conn);
 
 // =========================================================
 // SECURITY ADMIN ACTIONS: LOCK LOGIN, BLOCK IP, UNBLOCK IP, DELETE ALERT
@@ -2911,60 +2884,8 @@ if ($clean_admin_name !== '') {
             background: rgba(160, 107, 255, .12); color: var(--violet);
             font-size: .6rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
         }
-        /* System Evaluation Survey results (Google Forms style) */
-        .sv-hero { position:relative; margin:-4px -4px 16px; padding:16px 18px; border:1px solid var(--border); border-radius:14px; background:radial-gradient(circle at 8% 0%,rgba(255,110,180,.14),transparent 50%),radial-gradient(circle at 92% 100%,rgba(76,201,255,.12),transparent 50%),var(--panel); overflow:hidden; }
-        .sv-hero::before { content:''; position:absolute; inset:0 0 auto; height:3px; background:var(--gradient); }
-        .sv-hero-top { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
-        .sv-score { font-size:2rem; font-weight:800; color:var(--violet); letter-spacing:-.05em; line-height:1; }
-        .sv-score small { display:block; margin-top:5px; font-size:.66rem; color:var(--muted); font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
-        .sv-pill { display:inline-block; padding:5px 11px; border-radius:999px; font-size:.64rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
-        .sv-pill.open { background:rgba(16,185,129,.14); color:#10b981; border:1px solid rgba(16,185,129,.35); }
-        .sv-pill.closed { background:rgba(220,38,38,.14); color:#ef4444; border:1px solid rgba(220,38,38,.35); }
-        .sv-progress-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:14px; }
-        .sv-progress-tile { padding:10px 11px; border:1px solid var(--border); border-radius:10px; background:rgba(255,255,255,.025); }
-        .sv-progress-tile b { display:block; font-size:.66rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
-        .sv-progress-tile strong { display:block; margin:5px 0 7px; font-size:1rem; }
-        .sv-track { height:6px; border-radius:999px; background:rgba(160,107,255,.14); overflow:hidden; }
-        .sv-track i { display:block; height:100%; border-radius:999px; background:var(--gradient); }
-        .sv-control { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 14px; }
-        .sv-toggle { padding:8px 14px; border:0; border-radius:9px; font:inherit; font-size:.7rem; font-weight:800; cursor:pointer; }
-        .sv-toggle.is-open { background:rgba(220,38,38,.14); color:#ef4444; border:1px solid rgba(220,38,38,.35); }
-        .sv-toggle.is-closed { background:rgba(16,185,129,.14); color:#10b981; border:1px solid rgba(16,185,129,.35); }
-        .sv-link { color:var(--violet); font-size:.75rem; font-weight:800; text-decoration:none; }
-        .sv-tabs { display:flex; gap:6px; margin:12px 0 14px; border-bottom:1px solid var(--border); }
-        .sv-tab { padding:9px 15px; border:0; background:transparent; color:var(--muted); font:inherit; font-size:.72rem; font-weight:800; cursor:pointer; border-radius:9px 9px 0 0; }
-        .sv-tab.active { background:rgba(160,107,255,.12); color:var(--violet); box-shadow:inset 0 -2px 0 var(--violet); }
-        .sv-panel[hidden] { display:none!important; }
-        .sv-sections { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-bottom:12px; }
-        .sv-section { padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--panel); }
-        .sv-section span { display:block; color:var(--muted); font-size:.64rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
-        .sv-section strong { display:block; margin:4px 0 7px; font-size:1.05rem; }
-        .sv-details summary { cursor:pointer; padding:11px 0; color:var(--violet); font-size:.74rem; font-weight:800; border-top:1px solid var(--border); }
-        .sv-item { padding:10px 0; border-top:1px solid var(--border); }
-        .sv-item-title { display:flex; justify-content:space-between; gap:10px; font-size:.74rem; line-height:1.5; }
-        .sv-item-title b { color:var(--violet); white-space:nowrap; }
-        .sv-mini { display:flex; gap:4px; margin-top:7px; align-items:flex-end; height:26px; }
-        .sv-mini span { flex:1; border-radius:4px 4px 0 0; background:var(--gradient); min-height:2px; }
-        .sv-mini-labels { display:flex; gap:4px; margin-top:3px; }
-        .sv-mini-labels span { flex:1; text-align:center; font-size:.58rem; color:var(--muted); }
-        .sv-response { padding:12px 0; border-top:1px solid var(--border); }
-        .sv-response summary { list-style:none; cursor:pointer; }
-        .sv-response summary::-webkit-details-marker { display:none; }
-        .sv-response-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
-        .sv-response-head strong { font-size:.8rem; }
-        .sv-response-head small { display:block; color:var(--muted); font-size:.66rem; margin-top:3px; }
-        .sv-response-meta { color:var(--muted); font-size:.68rem; }
-        .sv-response-answers { margin-top:10px; display:grid; gap:6px; }
-        .sv-answer { display:flex; justify-content:space-between; gap:10px; padding:7px 9px; border-radius:8px; background:rgba(255,255,255,.025); font-size:.7rem; line-height:1.5; }
-        .sv-answer b { color:var(--violet); white-space:nowrap; }
-        .sv-empty { padding:20px 0; color:var(--muted); font-size:.76rem; line-height:1.7; text-align:center; }
         @media (max-width: 640px) {
             .sat-wrap { grid-template-columns: 1fr; }
-            .sv-progress-grid, .sv-sections { grid-template-columns: 1fr; }
-            .sv-control { align-items: stretch; flex-direction: column; }
-            .sv-toggle, .sv-link { width: 100%; text-align: center; }
-            .sv-item-title { flex-direction: column; gap: 4px; }
-            .sv-answer { flex-direction: column; gap: 4px; }
         }
     </style>
 
@@ -3362,7 +3283,7 @@ if ($clean_admin_name !== '') {
                             <span class="approval-item-icon">🪪</span>
                             <span class="approval-item-copy">
                                 <strong>ID approvals</strong>
-                                <small>Registrations AI could not verify</small>
+                                <small>Signups waiting for review</small>
                             </span>
                             <span class="approval-item-count" id="approvalRegistrationsCount">
                                 <?php echo (int) $approval_counts['registrations']; ?>
@@ -3765,129 +3686,6 @@ if ($clean_admin_name !== '') {
                             }
                         } catch (Throwable $e) {}
                         ?>
-                    </div>
-                </div>
-
-                <!-- SYSTEM EVALUATION SURVEY RESULTS -->
-                <div class="dashboard-card sat-card" id="surveyResultsCard">
-                    <div class="card-header">
-                        <h2>System Evaluation Survey</h2>
-                    </div>
-                    <div class="card-body">
-
-                        <div class="sv-hero">
-                            <div class="sv-hero-top">
-                                <div class="sv-score">
-                                    <?= $surveyData['answer_count'] > 0 ? e(number_format($surveyData['overall'], 2)) : '—' ?>
-                                    <small>overall rating / 5</small>
-                                </div>
-                                <span class="sv-pill <?= $surveyOpen ? 'open' : 'closed' ?>">
-                                    <?= $surveyOpen ? 'Survey open' : 'Survey closed' ?>
-                                </span>
-                            </div>
-
-                            <div class="sv-progress-grid">
-                                <?php
-                                $svRoles = [
-                                    'student' => 'Students',
-                                    'professor' => 'Professors',
-                                    'admin' => 'Admin'
-                                ];
-                                foreach ($svRoles as $svRole => $svLabel):
-                                    $svCount = (int) $surveyData['counts'][$svRole];
-                                    $svLimit = (int) $surveyData['limits'][$svRole];
-                                    $svPct = $svLimit > 0 ? min(100, ($svCount / $svLimit) * 100) : 0;
-                                ?>
-                                    <div class="sv-progress-tile">
-                                        <b><?= e($svLabel) ?></b>
-                                        <strong><?= e((string) $svCount) ?> / <?= e((string) $svLimit) ?></strong>
-                                        <div class="sv-track"><i style="width:<?= e(number_format($svPct, 1)) ?>%;"></i></div>
-                                    </div>
-                                <?php endforeach; ?>
-                            </div>
-                        </div>
-
-                        <div class="sv-control">
-                            <form method="post" id="surveyControlForm">
-                                <input type="hidden" name="csrf_token" value="<?php echo e($csrf_token); ?>">
-                                <button type="submit" name="survey_action" value="<?= $surveyOpen ? 'close' : 'open' ?>"
-                                        class="sv-toggle <?= $surveyOpen ? 'is-open' : 'is-closed' ?>"
-                                        id="surveyControlButton">
-                                    <?= $surveyOpen ? 'Close Survey' : 'Open Survey' ?>
-                                </button>
-                            </form>
-                            <a class="sv-link" href="../shared/survey.php">Answer the survey &rarr;</a>
-                        </div>
-
-                        <div class="sv-tabs" role="tablist">
-                            <button type="button" class="sv-tab active" id="svTabSummary" role="tab" aria-selected="true">Summary</button>
-                            <button type="button" class="sv-tab" id="svTabResponses" role="tab" aria-selected="false">Responses (<?= e((string) count($surveyRows)) ?>)</button>
-                        </div>
-
-                        <div class="sv-panel" id="svPanelSummary" role="tabpanel">
-                            <div class="sv-sections">
-                                <?php foreach ($surveyData['sections'] as $code => $section): ?>
-                                    <?php $svSectionPct = $section['count'] > 0 ? ($section['avg'] / 5) * 100 : 0; ?>
-                                    <div class="sv-section">
-                                        <span><?= e($code) ?> · <?= e((string) $section['count']) ?> answers</span>
-                                        <strong><?= $section['count'] > 0 ? e(number_format($section['avg'], 2)) : '—' ?></strong>
-                                        <div class="sv-track"><i style="width:<?= e(number_format($svSectionPct, 1)) ?>%;"></i></div>
-                                    </div>
-                                <?php endforeach; ?>
-                            </div>
-
-                            <details class="sv-details">
-                                <summary>View per-question results</summary>
-                                <?php foreach ($surveyData['questions'] as $num => $item): ?>
-                                    <?php if ($item['count'] === 0) continue; ?>
-                                    <div class="sv-item">
-                                        <div class="sv-item-title">
-                                            <span><?= e((string) $num) ?>. <?= e($NS_SURVEY_QUESTIONS[$num]['en']) ?></span>
-                                            <b><?= e(number_format($item['avg'], 2)) ?> (<?= e((string) $item['count']) ?>)</b>
-                                        </div>
-                                        <div class="sv-mini">
-                                            <?php for ($rating = 5; $rating >= 1; $rating--): ?>
-                                                <?php $pct = $item['count'] > 0 ? ($item['counts'][$rating] / $item['count']) * 100 : 0; ?>
-                                                <span style="height:<?= e(number_format(max(2, $pct), 1)) ?>%;" title="<?= $rating ?>: <?= e((string) $item['counts'][$rating]) ?>"></span>
-                                            <?php endfor; ?>
-                                        </div>
-                                        <div class="sv-mini-labels">
-                                            <?php for ($rating = 5; $rating >= 1; $rating--): ?>
-                                                <span><?= $rating ?></span>
-                                            <?php endfor; ?>
-                                        </div>
-                                    </div>
-                                <?php endforeach; ?>
-                            </details>
-                        </div>
-
-                        <div class="sv-panel" id="svPanelResponses" role="tabpanel" hidden>
-                            <?php if (count($surveyRows) === 0): ?>
-                                <div class="sv-empty">No responses yet. Submitted evaluations will appear here with the respondent's details and answers.</div>
-                            <?php else: ?>
-                                <?php foreach ($surveyRows as $svIndex => $svRow): ?>
-                                    <details class="sv-response">
-                                        <summary class="sv-response-head">
-                                            <span>
-                                                <strong>Response <?= e((string) ($svIndex + 1)) ?> · <?= e($svRow['name']) ?></strong>
-                                                <small><?= e($svRow['email']) ?> · <?= e(ucfirst($svRow['role'])) ?> · <?= e($svRow['created_at']) ?></small>
-                                            </span>
-                                            <span class="sv-response-meta"><?= e($svRow['device']) ?> · <?= e($svRow['internet']) ?> internet</span>
-                                        </summary>
-                                        <div class="sv-response-answers">
-                                            <?php foreach ($svRow['answers'] as $svNum => $svRating): ?>
-                                                <?php if (!isset($NS_SURVEY_QUESTIONS[$svNum])) continue; ?>
-                                                <div class="sv-answer">
-                                                    <span><?= e((string) $svNum) ?>. <?= e($NS_SURVEY_QUESTIONS[$svNum]['en']) ?></span>
-                                                    <b><?= e((string) $svRating) ?> / 5</b>
-                                                </div>
-                                            <?php endforeach; ?>
-                                        </div>
-                                    </details>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                        </div>
-
                     </div>
                 </div>
 
@@ -4762,71 +4560,6 @@ if ($clean_admin_name !== '') {
         }
     }
 
-    const summaryTab = document.getElementById('svTabSummary');
-    const responsesTab = document.getElementById('svTabResponses');
-    const summaryPanel = document.getElementById('svPanelSummary');
-    const responsesPanel = document.getElementById('svPanelResponses');
-
-    function showSurveyPanel(which) {
-        if (!summaryTab || !responsesTab || !summaryPanel || !responsesPanel) return;
-
-        const showSummary = which === 'summary';
-        summaryTab.classList.toggle('active', showSummary);
-        responsesTab.classList.toggle('active', !showSummary);
-        summaryTab.setAttribute('aria-selected', showSummary ? 'true' : 'false');
-        responsesTab.setAttribute('aria-selected', showSummary ? 'false' : 'true');
-        summaryPanel.hidden = !showSummary;
-        responsesPanel.hidden = showSummary;
-    }
-
-    if (summaryTab) summaryTab.addEventListener('click', function () { showSurveyPanel('summary'); });
-    if (responsesTab) responsesTab.addEventListener('click', function () { showSurveyPanel('responses'); });
-
-    const surveyForm = document.getElementById('surveyControlForm');
-    if (surveyForm) {
-        surveyForm.addEventListener('submit', function (event) {
-            event.preventDefault();
-            const button = event.submitter;
-            const action = button ? button.value : '';
-            const isClosing = action === 'close';
-            Swal.fire({
-                icon: isClosing ? 'warning' : 'question',
-                title: isClosing ? 'Close the survey?' : 'Open the survey?',
-                text: isClosing
-                    ? 'The survey link will disappear from student and professor sidebars until you open it again.'
-                    : 'Students and professors will be able to submit their evaluation again.',
-                showCancelButton: true,
-                confirmButtonText: isClosing ? 'Close Survey' : 'Open Survey',
-                cancelButtonText: 'Cancel',
-                reverseButtons: true,
-                confirmButtonColor: isClosing ? '#dc2626' : '#059669',
-                background: getComputedStyle(document.body).getPropertyValue('--card') || '#fff',
-                color: getComputedStyle(document.body).getPropertyValue('--text') || '#111'
-            }).then(function (result) {
-                if (result.isConfirmed) {
-                    const hiddenAction = document.createElement('input');
-                    hiddenAction.type = 'hidden'; hiddenAction.name = 'survey_action'; hiddenAction.value = action;
-                    surveyForm.appendChild(hiddenAction);
-                    HTMLFormElement.prototype.submit.call(surveyForm);
-                }
-            });
-        });
-    }
-
-    const surveyNotice = new URLSearchParams(window.location.search).get('survey_notice');
-    if (surveyNotice && window.Swal) {
-        const surveyNotices = {
-            survey_closed: ['warning','Survey Closed','The survey is now hidden from student and professor sidebars.'],
-            survey_opened: ['success','Survey Open','Students and professors can submit their evaluation again.'],
-            survey_error: ['error','Action Failed','The survey setting could not be updated. Check the PHP error log.']
-        };
-        const entry = surveyNotices[surveyNotice];
-        if (entry) {
-            Swal.fire({icon:entry[0], title:entry[1], text:entry[2], confirmButtonColor:'#233961'});
-            window.history.replaceState({}, document.title, window.location.pathname);
-        }
-    }
-
     const noticeParams = new URLSearchParams(window.location.search);
     const notice = noticeParams.get('security_notice');
     const notices = {
@@ -5010,12 +4743,36 @@ if ($clean_admin_name !== '') {
         latest: <?php echo (int) $approval_counts['latest']; ?>
     };
 
+    // Opening the bell counts as seeing the flagged-content notices, so those
+    // notices are marked read and the badge drops immediately.
+    function markReviewRead() {
+        fetch(window.location.pathname + '?approval_counts_json=1&mark_review_read=1&t=' + Date.now(), {
+            cache: 'no-store',
+            credentials: 'same-origin'
+        })
+            .then(function (response) { return response.json(); })
+            .then(function (data) {
+                if (data.ok && data.counts) {
+                    renderCounts(data.counts);
+                    lastCounts.total = parseInt(data.counts.total, 10) || 0;
+                    lastCounts.latest = parseInt(data.counts.latest, 10) || 0;
+                }
+            })
+            .catch(function (error) {
+                console.debug('Review notice acknowledgement unavailable.', error);
+            });
+    }
+
     // Toggle dropdown.
     bell.addEventListener('click', function (event) {
         event.stopPropagation();
         var willOpen = panel.hidden;
         panel.hidden = !willOpen;
         bell.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+
+        if (willOpen) {
+            markReviewRead();
+        }
     });
 
     document.addEventListener('click', function (event) {

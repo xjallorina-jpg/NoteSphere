@@ -1,18 +1,30 @@
-/* NoteSphere — one back/close button design for the entire system */
-html body .close-button,
-html body .back-btn,
-html body .back-circle-btn,
-html body .btn-back,
-html body .close-btn-card,
-html body .mobile-back,
-html body .close-dashboard,
-html body .close-dashboard-btn,
-html body .close-nav-btn,
-html body .ns-auth-close,
-html body .mobile-close,
-html body .back-circle,
-html body .btn-back-fixed .back-circle,
-html body .back-link {
+/* NoteSphere — one circular back/close button design for the entire system */
+html body :is(
+    .close-button,
+    .back-btn,
+    .back-circle-btn,
+    .btn-back,
+    .close-btn-card,
+    .mobile-back,
+    .close-dashboard,
+    .close-dashboard-btn,
+    .close-nav-btn,
+    .ns-auth-close,
+    .mobile-close,
+    .back-circle,
+    .back-link,
+    .ns-back-btn,
+    .back-x,
+    .pv-close,
+    .ag-close,
+    .sg-close,
+    .pg-close,
+    .modal-close,
+    .close-modal-btn,
+    .subject-popup-close,
+    .as-back-link,
+    .back-hub-btn
+) {
     width:40px!important;
     height:40px!important;
     min-width:40px!important;
@@ -24,9 +36,9 @@ html body .back-link {
     align-items:center!important;
     justify-content:center!important;
     box-sizing:border-box!important;
-    border:1px solid var(--line, rgba(255,255,255,.1))!important;
+    border:1px solid var(--border, var(--line, rgba(255,255,255,.12)))!important;
     border-radius:50%!important;
-    background:var(--panel-solid, #14112a)!important;
+    background:var(--card, var(--panel-solid, #14112a))!important;
     color:var(--text, #f8f6ff)!important;
     font-size:0!important;
     line-height:1!important;
@@ -34,36 +46,62 @@ html body .back-link {
     box-shadow:0 10px 30px rgba(4,2,16,.3)!important;
     backdrop-filter:blur(12px);
     -webkit-backdrop-filter:blur(12px);
-    transition:border-color .2s ease,background .2s ease,transform .2s ease!important;
+    transition:border-color .2s ease,background .2s ease,color .2s ease,transform .2s ease!important;
 }
-html body .close-button > *,
-html body .back-btn > *,
-html body .back-circle-btn > *,
-html body .btn-back > *,
-html body .close-btn-card > *,
-html body .mobile-back > *,
-html body .close-dashboard > *,
-html body .close-dashboard-btn > *,
-html body .close-nav-btn > *,
-html body .ns-auth-close > *,
-html body .mobile-close > *,
-html body .back-circle > *,
-html body .btn-back-fixed .back-circle > *,
-html body .back-link > * {display:none!important}
-html body .close-button::before,
-html body .back-btn::before,
-html body .back-circle-btn::before,
-html body .btn-back::before,
-html body .close-btn-card::before,
-html body .mobile-back::before,
-html body .close-dashboard::before,
-html body .close-dashboard-btn::before,
-html body .close-nav-btn::before,
-html body .ns-auth-close::before,
-html body .mobile-close::before,
-html body .back-circle::before,
-html body .btn-back-fixed .back-circle::before,
-html body .back-link::before {
+html body :is(
+    .close-button,
+    .back-btn,
+    .back-circle-btn,
+    .btn-back,
+    .close-btn-card,
+    .mobile-back,
+    .close-dashboard,
+    .close-dashboard-btn,
+    .close-nav-btn,
+    .ns-auth-close,
+    .mobile-close,
+    .back-circle,
+    .back-link,
+    .ns-back-btn,
+    .back-x,
+    .pv-close,
+    .ag-close,
+    .sg-close,
+    .pg-close,
+    .modal-close,
+    .close-modal-btn,
+    .subject-popup-close,
+    .as-back-link,
+    .back-hub-btn
+) > * {
+    display:none!important;
+}
+html body :is(
+    .close-button,
+    .back-btn,
+    .back-circle-btn,
+    .btn-back,
+    .close-btn-card,
+    .mobile-back,
+    .close-dashboard,
+    .close-dashboard-btn,
+    .close-nav-btn,
+    .ns-auth-close,
+    .mobile-close,
+    .back-circle,
+    .back-link,
+    .ns-back-btn,
+    .back-x,
+    .pv-close,
+    .ag-close,
+    .sg-close,
+    .pg-close,
+    .modal-close,
+    .close-modal-btn,
+    .subject-popup-close,
+    .as-back-link,
+    .back-hub-btn
+)::before {
     content:'×';
     text-decoration:none!important;
     font-family:'Plus Jakarta Sans',system-ui,sans-serif!important;
@@ -87,47 +125,69 @@ html body .btn-back-fixed {
         left:calc(15px + env(safe-area-inset-left, 0px))!important;
     }
 }
-html body .close-button:hover,
-html body .back-btn:hover,
-html body .back-circle-btn:hover,
-html body .btn-back:hover,
-html body .close-btn-card:hover,
-html body .mobile-back:hover,
-html body .close-dashboard:hover,
-html body .close-dashboard-btn:hover,
-html body .close-nav-btn:hover,
-html body .ns-auth-close:hover,
-html body .mobile-close:hover,
-html body .back-circle:hover,
-html body .btn-back-fixed .back-circle:hover,
-html body .back-link:hover {
+html body :is(
+    .close-button,
+    .back-btn,
+    .back-circle-btn,
+    .btn-back,
+    .close-btn-card,
+    .mobile-back,
+    .close-dashboard,
+    .close-dashboard-btn,
+    .close-nav-btn,
+    .ns-auth-close,
+    .mobile-close,
+    .back-circle,
+    .back-link,
+    .ns-back-btn,
+    .back-x,
+    .pv-close,
+    .ag-close,
+    .sg-close,
+    .pg-close,
+    .modal-close,
+    .close-modal-btn,
+    .subject-popup-close,
+    .as-back-link,
+    .back-hub-btn
+):hover {
     border-color:#a06bff!important;
     background:rgba(160,107,255,.12)!important;
     color:var(--text, #f8f6ff)!important;
     transform:scale(1.05)!important;
 }
-html[data-theme="light"] .close-button,
-html[data-theme="light"] .back-btn,
-html[data-theme="light"] .back-circle-btn,
-html[data-theme="light"] .btn-back,
-html[data-theme="light"] .close-btn-card,
-html[data-theme="light"] .mobile-back,
-html[data-theme="light"] .close-dashboard,
-html[data-theme="light"] .close-dashboard-btn,
-html[data-theme="light"] .close-nav-btn,
-html[data-theme="light"] .ns-auth-close,
-html[data-theme="light"] .mobile-close,
-html[data-theme="light"] .back-circle,
-html[data-theme="light"] .btn-back-fixed .back-circle,
-html[data-theme="light"] .back-link {
+html[data-theme="light"] :is(
+    .close-button,
+    .back-btn,
+    .back-circle-btn,
+    .btn-back,
+    .close-btn-card,
+    .mobile-back,
+    .close-dashboard,
+    .close-dashboard-btn,
+    .close-nav-btn,
+    .ns-auth-close,
+    .mobile-close,
+    .back-circle,
+    .back-link,
+    .ns-back-btn,
+    .back-x,
+    .pv-close,
+    .ag-close,
+    .sg-close,
+    .pg-close,
+    .modal-close,
+    .close-modal-btn,
+    .subject-popup-close,
+    .as-back-link,
+    .back-hub-btn
+) {
     background:#ffffff!important;
     box-shadow:0 10px 30px rgba(70,40,140,.12)!important;
 }
 
 /* Chat header buttons — mobile only */
-html body .mobile-close,
-html body .mobile-back{display:none!important}
+html body :is(.mobile-close, .mobile-back){display:none!important}
 @media (max-width:800px){
-    html body .mobile-close,
-    html body .mobile-back{display:inline-grid!important}
+    html body :is(.mobile-close, .mobile-back){display:inline-grid!important}
 }

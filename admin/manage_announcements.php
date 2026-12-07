@@ -246,6 +246,16 @@ if ($admin_initial === '') {
 
 $message = '';
 $error = '';
+$flash = $_SESSION['manage_announcements_flash'] ?? null;
+unset($_SESSION['manage_announcements_flash']);
+
+if (is_array($flash) && !empty($flash['message'])) {
+    if (($flash['type'] ?? '') === 'success') {
+        $message = (string) $flash['message'];
+    } else {
+        $error = (string) $flash['message'];
+    }
+}
 
 // =========================================================
 // HANDLE POST ACTIONS
@@ -363,6 +373,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// After a delete action, go back to the announcements page (keeping any
+// active summary filter) so the SweetAlert appears on a normal page instead
+// of a raw POST response.
+if (
+    $_SERVER['REQUEST_METHOD'] === 'POST' &&
+    ($message !== '' || $error !== '')
+) {
+    $_SESSION['manage_announcements_flash'] = [
+        'type' => $message !== '' ? 'success' : 'error',
+        'message' => $message !== '' ? $message : $error
+    ];
+
+    $keep = [];
+
+    foreach (['period', 'sy', 'sem', 'month', 'week'] as $queryKey) {
+        $queryValue = trim((string) ($_GET[$queryKey] ?? ''));
+
+        if ($queryValue !== '') {
+            $keep[$queryKey] = $queryValue;
+        }
+    }
+
+    $redirectUrl = 'manage_announcements.php';
+
+    if ($keep) {
+        $redirectUrl .= '?' . http_build_query($keep);
+    }
+
+    header('Location: ' . $redirectUrl);
+    exit();
+}
+
 // =========================================================
 // FETCH ALL PROFESSOR ANNOUNCEMENTS
 // =========================================================
@@ -393,7 +435,218 @@ try {
     }
 }
 
-$professor_count = count($announcements);
+$all_announcements = $announcements;
+$professor_count = count($all_announcements);
+
+// =========================================================
+// ANNOUNCEMENT SUMMARY (SEMESTER / MONTH / WEEK)
+// =========================================================
+
+$period = strtolower(trim((string) ($_GET['period'] ?? 'all')));
+
+if (!in_array($period, ['all', 'semester', 'month', 'week'], true)) {
+    $period = 'all';
+}
+
+$filterSy = trim((string) ($_GET['sy'] ?? ''));
+$filterSem = trim((string) ($_GET['sem'] ?? ''));
+$filterMonth = trim((string) ($_GET['month'] ?? ''));
+$filterWeek = trim((string) ($_GET['week'] ?? ''));
+
+$summarySemesters = [];
+$summaryMonths = [];
+$summaryWeeks = [];
+$professorSet = [];
+
+foreach ($all_announcements as $row) {
+    $timestamp = !empty($row['created_at'])
+        ? strtotime((string) $row['created_at'])
+        : false;
+
+    if ($timestamp === false) {
+        $timestamp = time();
+    }
+
+    $sy = trim((string) ($row['academic_year'] ?? ''));
+    $sem = trim((string) ($row['semester'] ?? ''));
+
+    if ($sy === '') {
+        $sy = 'Unassigned school year';
+    }
+
+    if ($sem === '') {
+        $sem = 'Unassigned semester';
+    }
+
+    $professor = trim((string) ($row['professor_name'] ?? ''));
+
+    if ($professor === '') {
+        $professor = 'Unknown professor';
+    }
+
+    $professorKey = strtolower($professor);
+    $professorSet[$professorKey] = $professor;
+
+    $semesterKey = $sy . '||' . $sem;
+
+    if (!isset($summarySemesters[$semesterKey])) {
+        $summarySemesters[$semesterKey] = [
+            'label' => $sy . ' · ' . $sem,
+            'sy' => $sy,
+            'sem' => $sem,
+            'count' => 0,
+            'professors' => [],
+            'latest' => 0
+        ];
+    }
+
+    $summarySemesters[$semesterKey]['count']++;
+    $summarySemesters[$semesterKey]['professors'][$professorKey] = true;
+    $summarySemesters[$semesterKey]['latest'] = max(
+        $summarySemesters[$semesterKey]['latest'],
+        $timestamp
+    );
+
+    $monthKey = date('Y-m', $timestamp);
+
+    if (!isset($summaryMonths[$monthKey])) {
+        $summaryMonths[$monthKey] = [
+            'label' => date('F Y', $timestamp),
+            'count' => 0,
+            'professors' => []
+        ];
+    }
+
+    $summaryMonths[$monthKey]['count']++;
+    $summaryMonths[$monthKey]['professors'][$professorKey] = true;
+
+    $weekKey = date('o-\WW', $timestamp);
+
+    if (!isset($summaryWeeks[$weekKey])) {
+        $weekStart = strtotime($weekKey . '-1');
+        $weekEnd = strtotime($weekKey . '-7');
+
+        $summaryWeeks[$weekKey] = [
+            'label' => 'Week ' . date('W', $timestamp) . ' · '
+                . date('M d', $weekStart) . ' – '
+                . date('M d, Y', $weekEnd),
+            'count' => 0,
+            'professors' => []
+        ];
+    }
+
+    $summaryWeeks[$weekKey]['count']++;
+    $summaryWeeks[$weekKey]['professors'][$professorKey] = true;
+}
+
+krsort($summarySemesters);
+krsort($summaryMonths);
+krsort($summaryWeeks);
+
+// Filter the visible list without changing the summary totals.
+$filteredAnnouncements = [];
+
+foreach ($all_announcements as $row) {
+    $timestamp = !empty($row['created_at'])
+        ? strtotime((string) $row['created_at'])
+        : false;
+
+    if ($timestamp === false) {
+        $timestamp = time();
+    }
+
+    if ($period === 'semester') {
+        $rowSy = trim((string) ($row['academic_year'] ?? ''));
+        $rowSem = trim((string) ($row['semester'] ?? ''));
+
+        $syMatches = $filterSy === 'Unassigned school year'
+            ? $rowSy === ''
+            : $rowSy === $filterSy;
+        $semMatches = $filterSem === 'Unassigned semester'
+            ? $rowSem === ''
+            : $rowSem === $filterSem;
+
+        if ($filterSy !== '' && !$syMatches) {
+            continue;
+        }
+
+        if ($filterSem !== '' && !$semMatches) {
+            continue;
+        }
+    } elseif ($period === 'month') {
+        $wantedMonth = $filterMonth !== '' ? $filterMonth : date('Y-m');
+
+        if (date('Y-m', $timestamp) !== $wantedMonth) {
+            continue;
+        }
+    } elseif ($period === 'week') {
+        $wantedWeek = $filterWeek !== '' ? $filterWeek : date('o-\WW');
+
+        if (date('o-\WW', $timestamp) !== $wantedWeek) {
+            continue;
+        }
+    }
+
+    $filteredAnnouncements[] = $row;
+}
+
+$announcements = $filteredAnnouncements;
+$filtered_count = count($announcements);
+$active_filter_label = '';
+
+if ($period === 'semester') {
+    $parts = [];
+
+    if ($filterSy !== '') {
+        $parts[] = 'SY ' . $filterSy;
+    }
+
+    if ($filterSem !== '') {
+        $parts[] = $filterSem;
+    }
+
+    $active_filter_label = $parts ? implode(' · ', $parts) : 'All semesters';
+} elseif ($period === 'month') {
+    $monthLabelKey = $filterMonth !== '' ? $filterMonth : date('Y-m');
+    $monthLabelDate = strtotime($monthLabelKey . '-01');
+    $active_filter_label = $monthLabelDate !== false
+        ? date('F Y', $monthLabelDate)
+        : $monthLabelKey;
+} elseif ($period === 'week') {
+    $weekLabelKey = $filterWeek !== '' ? $filterWeek : date('o-\WW');
+    $weekStart = strtotime($weekLabelKey . '-1');
+    $weekEnd = strtotime($weekLabelKey . '-7');
+
+    if ($weekStart !== false && $weekEnd !== false) {
+        $active_filter_label = 'Week ' . date('W', $weekStart) . ' · '
+            . date('M d', $weekStart) . ' – ' . date('M d, Y', $weekEnd);
+    } else {
+        $active_filter_label = $weekLabelKey;
+    }
+}
+
+$syOptions = [];
+$semOptions = [];
+
+foreach ($summarySemesters as $semesterGroup) {
+    $syOptions[$semesterGroup['sy']] = true;
+    $semOptions[$semesterGroup['sem']] = true;
+}
+
+ksort($syOptions);
+ksort($semOptions);
+
+$latestAnnouncementTs = 0;
+
+foreach ($all_announcements as $row) {
+    $timestamp = !empty($row['created_at'])
+        ? strtotime((string) $row['created_at'])
+        : false;
+
+    if ($timestamp !== false) {
+        $latestAnnouncementTs = max($latestAnnouncementTs, $timestamp);
+    }
+}
 
 ?>
 <!DOCTYPE html>
@@ -1385,6 +1638,241 @@ $professor_count = count($announcements);
             color: var(--pink);
             box-shadow: 0 10px 28px var(--glow);
         }
+
+        /* =================================================
+           ANNOUNCEMENT SUMMARY
+        ================================================= */
+
+        .summary-card {
+            overflow: hidden;
+        }
+
+        .summary-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 18px;
+            flex-wrap: wrap;
+        }
+
+        .summary-stats {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+            padding: 0 26px 20px;
+        }
+
+        .summary-stat {
+            padding: 14px 16px;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: linear-gradient(
+                150deg,
+                rgba(255, 255, 255, .7),
+                rgba(160, 107, 255, .06)
+            );
+        }
+
+        .summary-stat span {
+            display: block;
+            color: var(--muted);
+            font-size: .64rem;
+            font-weight: 800;
+            letter-spacing: .09em;
+            text-transform: uppercase;
+        }
+
+        .summary-stat strong {
+            display: block;
+            margin-top: 6px;
+            color: var(--text);
+            font-size: 1.3rem;
+            font-weight: 800;
+            letter-spacing: -.03em;
+        }
+
+        .summary-filter {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 0 26px 18px;
+        }
+
+        .summary-filter select {
+            min-height: 38px;
+            padding: 8px 11px;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            background: var(--card);
+            color: var(--text);
+            font: inherit;
+            font-size: .74rem;
+            font-weight: 600;
+        }
+
+        .summary-filter button {
+            min-height: 38px;
+            padding: 8px 13px;
+            border: 0;
+            border-radius: 9px;
+            background: var(--gradient);
+            color: #fff;
+            font: inherit;
+            font-size: .72rem;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .summary-clear {
+            display: inline-flex;
+            align-items: center;
+            min-height: 38px;
+            padding: 8px 13px;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            color: var(--muted);
+            font-size: .72rem;
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        .summary-clear:hover {
+            color: var(--text);
+            border-color: rgba(160, 107, 255, .4);
+        }
+
+        .summary-active {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 0 26px 18px;
+            padding: 11px 14px;
+            border: 1px solid rgba(160, 107, 255, .3);
+            border-radius: 11px;
+            background: rgba(160, 107, 255, .08);
+            color: var(--muted);
+            font-size: .72rem;
+            font-weight: 600;
+        }
+
+        .summary-active strong {
+            color: var(--violet);
+        }
+
+        .summary-groups {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 14px;
+            padding: 0 26px 26px;
+        }
+
+        .summary-group {
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: rgba(255, 255, 255, .38);
+            overflow: hidden;
+        }
+
+        .summary-group h4 {
+            margin: 0;
+            padding: 13px 15px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text);
+            font-size: .7rem;
+            font-weight: 800;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+        }
+
+        .summary-list {
+            max-height: 266px;
+            overflow-y: auto;
+        }
+
+        .summary-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 15px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text);
+            text-decoration: none;
+            transition: background .18s ease;
+        }
+
+        .summary-item:last-child {
+            border-bottom: 0;
+        }
+
+        .summary-item:hover {
+            background: rgba(160, 107, 255, .09);
+        }
+
+        .summary-item-label {
+            display: block;
+            font-size: .72rem;
+            font-weight: 700;
+            line-height: 1.35;
+        }
+
+        .summary-item-meta {
+            display: block;
+            margin-top: 2px;
+            color: var(--muted);
+            font-size: .62rem;
+            font-weight: 600;
+        }
+
+        .summary-count {
+            flex-shrink: 0;
+            min-width: 30px;
+            padding: 4px 8px;
+            border-radius: 999px;
+            background: rgba(160, 107, 255, .13);
+            color: var(--violet);
+            text-align: center;
+            font-size: .68rem;
+            font-weight: 800;
+        }
+
+        .summary-empty {
+            padding: 22px 15px;
+            color: var(--muted);
+            font-size: .7rem;
+            text-align: center;
+        }
+
+        @media (max-width: 1050px) {
+            .summary-stats {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .summary-groups {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 620px) {
+            .summary-stats {
+                grid-template-columns: 1fr;
+                padding-left: 18px;
+                padding-right: 18px;
+            }
+
+            .summary-filter,
+            .summary-groups {
+                padding-left: 18px;
+                padding-right: 18px;
+            }
+
+            .summary-active {
+                margin-left: 18px;
+                margin-right: 18px;
+            }
+        }
     </style>
     <link rel="stylesheet" href="admin_dark_controls.css">
     <link rel="stylesheet" href="../assets/back-button.css">
@@ -1647,6 +2135,208 @@ $professor_count = count($announcements);
 
         </section>
 
+        <!-- ANNOUNCEMENT SUMMARY -->
+
+        <section class="announcement-card summary-card">
+
+            <div class="card-header summary-head">
+                <div>
+                    <div class="card-title">Announcement Summary</div>
+
+                    <div class="card-subtitle">
+                        A professional overview of past announcements by school year,
+                        semester, month, and week.
+                    </div>
+                </div>
+            </div>
+
+            <div class="summary-stats">
+
+                <div class="summary-stat">
+                    <span>Total posts</span>
+                    <strong><?php echo number_format($professor_count); ?></strong>
+                </div>
+
+                <div class="summary-stat">
+                    <span>Professors</span>
+                    <strong><?php echo number_format(count($professorSet)); ?></strong>
+                </div>
+
+                <div class="summary-stat">
+                    <span>Showing</span>
+                    <strong><?php echo number_format($filtered_count); ?></strong>
+                </div>
+
+                <div class="summary-stat">
+                    <span>Latest post</span>
+                    <strong>
+                        <?php echo $latestAnnouncementTs > 0
+                            ? e(date('M d, Y', $latestAnnouncementTs))
+                            : '—'; ?>
+                    </strong>
+                </div>
+
+            </div>
+
+            <form
+                class="summary-filter"
+                method="get"
+                action="manage_announcements.php"
+            >
+                <select name="sy" aria-label="School year">
+                    <option value="">All school years</option>
+                    <?php foreach (array_keys($syOptions) as $syOption): ?>
+                        <option value="<?php echo e($syOption); ?>" <?php echo $filterSy === $syOption ? 'selected' : ''; ?>>
+                            <?php echo e($syOption); ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+
+                <select name="sem" aria-label="Semester">
+                    <option value="">All semesters</option>
+                    <?php foreach (array_keys($semOptions) as $semOption): ?>
+                        <option value="<?php echo e($semOption); ?>" <?php echo $filterSem === $semOption ? 'selected' : ''; ?>>
+                            <?php echo e($semOption); ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+
+                <button type="submit" name="period" value="semester">
+                    Filter semester
+                </button>
+
+                <select name="month" aria-label="Month">
+                    <option value="">All months</option>
+                    <?php foreach ($summaryMonths as $monthKey => $monthGroup): ?>
+                        <option value="<?php echo e($monthKey); ?>" <?php echo $filterMonth === $monthKey ? 'selected' : ''; ?>>
+                            <?php echo e($monthGroup['label']); ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+
+                <button type="submit" name="period" value="month">
+                    Filter month
+                </button>
+
+                <select name="week" aria-label="Week">
+                    <option value="">This week</option>
+                    <?php foreach ($summaryWeeks as $weekKey => $weekGroup): ?>
+                        <option value="<?php echo e($weekKey); ?>" <?php echo $filterWeek === $weekKey ? 'selected' : ''; ?>>
+                            <?php echo e($weekGroup['label']); ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+
+                <button type="submit" name="period" value="week">
+                    Filter week
+                </button>
+
+                <a class="summary-clear" href="manage_announcements.php">
+                    View all
+                </a>
+            </form>
+
+            <?php if ($period !== 'all'): ?>
+                <div class="summary-active">
+                    <span>Showing announcements for</span>
+                    <strong><?php echo e($active_filter_label); ?></strong>
+                    <a class="summary-clear" href="manage_announcements.php">Clear filter</a>
+                </div>
+            <?php endif; ?>
+
+            <div class="summary-groups">
+
+                <div class="summary-group">
+                    <h4>By Semester</h4>
+
+                    <div class="summary-list">
+                        <?php if (empty($summarySemesters)): ?>
+                            <div class="summary-empty">No semester data yet.</div>
+                        <?php else: ?>
+                            <?php foreach ($summarySemesters as $semesterGroup): ?>
+                                <a
+                                    class="summary-item"
+                                    href="manage_announcements.php?period=semester&amp;sy=<?php echo rawurlencode($semesterGroup['sy']); ?>&amp;sem=<?php echo rawurlencode($semesterGroup['sem']); ?>"
+                                >
+                                    <span>
+                                        <span class="summary-item-label">
+                                            <?php echo e($semesterGroup['label']); ?>
+                                        </span>
+                                        <span class="summary-item-meta">
+                                            <?php echo number_format(count($semesterGroup['professors'])); ?>
+                                            professor<?php echo count($semesterGroup['professors']) === 1 ? '' : 's'; ?>
+                                            <?php if ($semesterGroup['latest'] > 0): ?>
+                                                · latest <?php echo e(date('M d, Y', $semesterGroup['latest'])); ?>
+                                            <?php endif; ?>
+                                        </span>
+                                    </span>
+                                    <span class="summary-count"><?php echo number_format($semesterGroup['count']); ?></span>
+                                </a>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+                <div class="summary-group">
+                    <h4>By Month</h4>
+
+                    <div class="summary-list">
+                        <?php if (empty($summaryMonths)): ?>
+                            <div class="summary-empty">No monthly data yet.</div>
+                        <?php else: ?>
+                            <?php foreach ($summaryMonths as $monthKey => $monthGroup): ?>
+                                <a
+                                    class="summary-item"
+                                    href="manage_announcements.php?period=month&amp;month=<?php echo rawurlencode($monthKey); ?>"
+                                >
+                                    <span>
+                                        <span class="summary-item-label">
+                                            <?php echo e($monthGroup['label']); ?>
+                                        </span>
+                                        <span class="summary-item-meta">
+                                            <?php echo number_format(count($monthGroup['professors'])); ?>
+                                            professor<?php echo count($monthGroup['professors']) === 1 ? '' : 's'; ?>
+                                        </span>
+                                    </span>
+                                    <span class="summary-count"><?php echo number_format($monthGroup['count']); ?></span>
+                                </a>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+                <div class="summary-group">
+                    <h4>By Week</h4>
+
+                    <div class="summary-list">
+                        <?php if (empty($summaryWeeks)): ?>
+                            <div class="summary-empty">No weekly data yet.</div>
+                        <?php else: ?>
+                            <?php foreach ($summaryWeeks as $weekKey => $weekGroup): ?>
+                                <a
+                                    class="summary-item"
+                                    href="manage_announcements.php?period=week&amp;week=<?php echo rawurlencode($weekKey); ?>"
+                                >
+                                    <span>
+                                        <span class="summary-item-label">
+                                            <?php echo e($weekGroup['label']); ?>
+                                        </span>
+                                        <span class="summary-item-meta">
+                                            <?php echo number_format(count($weekGroup['professors'])); ?>
+                                            professor<?php echo count($weekGroup['professors']) === 1 ? '' : 's'; ?>
+                                        </span>
+                                    </span>
+                                    <span class="summary-count"><?php echo number_format($weekGroup['count']); ?></span>
+                                </a>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
         <!-- ANNOUNCEMENT CARD -->
 
         <section class="announcement-card">
@@ -1657,7 +2347,13 @@ $professor_count = count($announcements);
                     <div class="card-title">All Professor Announcements</div>
 
                     <div class="card-subtitle">
-                        These are the announcements currently posted by professors.
+                        <?php if ($period !== 'all'): ?>
+                            Showing <?php echo number_format($filtered_count); ?>
+                            of <?php echo number_format($professor_count); ?>
+                            announcements for <?php echo e($active_filter_label); ?>.
+                        <?php else: ?>
+                            These are the announcements currently posted by professors.
+                        <?php endif; ?>
                     </div>
                 </div>
 
@@ -1929,7 +2625,12 @@ $professor_count = count($announcements);
                                     </div>
 
                                     <div class="empty-text">
-                                        There are currently no professor announcements in the system.
+                                        <?php if ($period !== 'all'): ?>
+                                            No announcements match <?php echo e($active_filter_label); ?>.
+                                            Use “View all” in the summary above to see every post.
+                                        <?php else: ?>
+                                            There are currently no professor announcements in the system.
+                                        <?php endif; ?>
                                     </div>
 
                                 </div>

@@ -1747,7 +1747,7 @@ $all_prof_url = 'archive_sy.php' . as_build_query($base_params);
             $selected_posts = $grouped[$selected_prof];
         ?>
 
-        <a href="<?= htmlspecialchars($all_prof_url) ?>" class="as-back-link">
+        <a href="<?= htmlspecialchars($all_prof_url) ?>" class="as-back-link back-btn">
             &larr; All professors
         </a>
 

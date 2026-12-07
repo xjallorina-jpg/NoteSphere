@@ -7,7 +7,6 @@
 session_name('NOTESPHERESESSID');
 session_start();
 require_once __DIR__ . '/../includes/db_config.php';
-require_once __DIR__ . '/../includes/survey.php';
 date_default_timezone_set('Asia/Manila');
 
 if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'student') {
@@ -322,6 +321,8 @@ try {
     <link rel="stylesheet" href="../assets/notification_badges.css">
     <script src="../assets/notification_badges.js" data-csrf="<?php echo ns_home_escape(ns_notification_csrf_token()); ?>" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -600,13 +601,6 @@ try {
                 <span>View Notes</span>
             </a>
 
-            <?php if (ns_survey_enabled($conn)): ?>
-            <a href="../shared/survey.php">
-                <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
-                <span>System Survey</span>
-            </a>
-            <?php endif; ?>
-
             <a href="help_board.php" class="ns-nav-link">
                 <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><circle cx="12" cy="10" r="1"></circle></svg>
                 <span>Help Board (Q&A)</span>
@@ -623,6 +617,12 @@ try {
                 </button>
 
                 <div id="moreSubmenu" class="submenu-container" style="display: none;">
+                    <a href="student_notifications.php">
+                        <span>Notifications</span>
+                    </a>
+                    <a href="archive_sy.php">
+                        <span>Archive SY</span>
+                    </a>
                     <a href="system_settings.php">
                         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"></path></svg>
                         <span>System Settings</span>
@@ -647,7 +647,7 @@ try {
             <h1>Hello, <?php echo ns_home_escape($fullname); ?>! 👋</h1>
             <p>Select a professor below to view their announcements, quizzes, and modules.</p>
         </div>
-        <div class="semester-badge">
+        <div class="semester-badge" id="academicPeriodBadge">
             <?php echo ns_home_escape($active_semester . ' | ' . $active_year); ?>
         </div>
     </div>
@@ -752,6 +752,7 @@ if ('serviceWorker' in navigator) {
 }
 </script>
     <script src="../assets/dashboard-theme-body.js" defer></script>
+    <script src="../assets/academic_period.js"></script>
 
 <?php include __DIR__ . '/student_guide.php'; ?>
 </body>

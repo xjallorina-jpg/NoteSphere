@@ -732,7 +732,7 @@ function getSubmissionFileUrl($filePath)
     <div class="top-bar">
         <a
             href="add_announcement.php"
-            class="close-btn"
+            class="close-btn back-btn"
             title="Close / Back"
             aria-label="Back to announcements"
         >✕</a>

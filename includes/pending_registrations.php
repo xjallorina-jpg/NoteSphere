@@ -2,10 +2,10 @@
 /**
  * NoteSphere - admin-reviewed registration queue.
  *
- * When Gemini cannot check an ID (connection error, outage, bad response,
- * missing key), registration is stored here instead of issuing an OTP.
- * The admin reviews the ID photos; on approval an OTP is generated and emailed,
- * and the student finishes verification at auth/verify_queued_otp.php.
+ * Registration is stored here for administrator approval, with Gemini's
+ * assessment shown to help the admin. AI-unavailable and AI-suggested entries
+ * are both accepted. No OTP is sent until an admin approves; on approval an OTP
+ * is generated and emailed, and the student finishes at auth/verify_queued_otp.php.
  */
 declare(strict_types=1);
 
@@ -46,7 +46,7 @@ function ns_pending_ensure_table(PDO $conn): void
 }
 
 /**
- * Store an AI-unverifiable registration. Returns the queue row id.
+ * Store a registration awaiting administrator approval. Returns the queue row id.
  */
 function ns_pending_queue(PDO $conn, array $data): int
 {

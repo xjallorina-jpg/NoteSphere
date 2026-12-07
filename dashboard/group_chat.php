@@ -17,6 +17,7 @@ $groups = $groups->fetchAll(PDO::FETCH_ASSOC);
     <link rel="stylesheet" href="../assets/back-button.css">
     <script src="../assets/display-settings-head.js"></script>
 </head><body>
+<a href="student_home.php" class="back-btn" title="Back to Dashboard" aria-label="Back to Dashboard">Back</a>
 <h1>Group Chat</h1>
 <?php foreach ($groups as $g): ?>
   <div><a href="group_chat_view.php?group_id=<?= (int)$g['id'] ?>"><?= htmlspecialchars($g['name']) ?></a></div>

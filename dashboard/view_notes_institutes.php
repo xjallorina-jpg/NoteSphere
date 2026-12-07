@@ -1256,7 +1256,7 @@ html.light-mode .primary-button { color: #fff; }
 
 <div class="ns-ambient" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
 
-<a class="close-button"
+<a class="back-btn"
    href="view_notes.php"
    aria-label="Back to view notes"
    title="Back to Dashboard">&times;</a>

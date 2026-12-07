@@ -174,6 +174,12 @@ $anbCounts = ns_admin_approval_counts($conn);
             <span class="anb-count" id="anbHelp"><?php echo (int) $anbCounts['help']; ?></span>
         </a>
 
+        <a class="anb-item" href="pending_registrations.php?filter=pending">
+            <strong>ID approvals</strong>
+            <small>Signups waiting for review</small>
+            <span class="anb-count" id="anbRegistrations"><?php echo (int) $anbCounts['registrations']; ?></span>
+        </a>
+
         <div class="anb-foot">
             <span id="anbReview"><?php echo (int) $anbCounts['review']; ?></span>
             flagged content notice(s)
@@ -196,16 +202,39 @@ $anbCounts = ns_admin_approval_counts($conn);
     var notesEl = document.getElementById('anbNotes');
     var helpEl = document.getElementById('anbHelp');
     var reviewEl = document.getElementById('anbReview');
+    var registrationsEl = document.getElementById('anbRegistrations');
 
     var lastTotal = parseInt(badge.textContent, 10) || 0;
     var lastLatest = <?php echo (int) $anbCounts['latest']; ?>;
     var cooldown = false;
+
+    function markReviewRead() {
+        fetch('admin_dashboard.php?approval_counts_json=1&mark_review_read=1&t=' + Date.now(), {
+            cache: 'no-store',
+            credentials: 'same-origin'
+        })
+            .then(function (response) { return response.json(); })
+            .then(function (data) {
+                if (data.ok && data.counts) {
+                    render(data.counts);
+                    lastTotal = parseInt(data.counts.total, 10) || 0;
+                    lastLatest = parseInt(data.counts.latest, 10) || 0;
+                }
+            })
+            .catch(function (error) {
+                console.debug('Review notice acknowledgement unavailable.', error);
+            });
+    }
 
     bell.addEventListener('click', function (event) {
         event.stopPropagation();
         var willOpen = panel.hidden;
         panel.hidden = !willOpen;
         bell.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+
+        if (willOpen) {
+            markReviewRead();
+        }
     });
 
     document.addEventListener('click', function (event) {
@@ -223,6 +252,7 @@ $anbCounts = ns_admin_approval_counts($conn);
         if (notesEl) notesEl.textContent = String(parseInt(counts.notes, 10) || 0);
         if (helpEl) helpEl.textContent = String(parseInt(counts.help, 10) || 0);
         if (reviewEl) reviewEl.textContent = String(parseInt(counts.review, 10) || 0);
+        if (registrationsEl) registrationsEl.textContent = String(parseInt(counts.registrations, 10) || 0);
     }
 
     function toast(counts) {

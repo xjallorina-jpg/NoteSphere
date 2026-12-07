@@ -179,8 +179,10 @@ try {
             <h1 style="font-size: 1.6rem; font-weight: 800; word-break: break-word;">Read History & Teacher Grades</h1>
             <p style="color: var(--sub-text); font-size: 0.9rem; margin-top: 4px;">Track announcements you have read and monitor your submitted task grades.</p>
         </div>
-        <a href="student_dashboard.php" class="back-btn">
-            ← Back to Dashboard
+        <a href="professor_announcements.php" class="back-btn"
+           title="Back to Professor Announcements"
+           aria-label="Back to Professor Announcements">
+            ← Back to Professor Announcements
         </a>
     </div>
 

@@ -224,6 +224,9 @@ $flash_message =
 $flash_type =
     $_SESSION['help_board_message_type'] ?? 'success';
 
+$showPostedSweetAlert =
+    isset($_GET['posted']) && $flash_message !== '';
+
 unset($_SESSION['help_board_message']);
 unset($_SESSION['help_board_message_type']);
 
@@ -502,9 +505,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'error';
         }
 
-        // No blocking "wait for approval" SweetAlert. Non-blocking flash only.
-        // Absolute path avoids a relative redirect resolving to a blank page on Vercel.
-        header("Location: /dashboard/help_board.php?posted=1");
+        // Return to Help Board and show one SweetAlert success message.
+        header("Location: help_board.php?posted=1");
         exit();
     }
 
@@ -1055,9 +1057,10 @@ if (!empty($questions)) {
         })();
     </script>
 
-    <!-- Loading bar + SweetAlert2 -->
+    <!-- One top loading bar + SweetAlert2 + shared upload processing -->
     <script src="../assets/ns_loading_bar.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="../assets/cloudinary_upload.js"></script>
 
     <style>
 
@@ -3384,7 +3387,7 @@ if (!empty($questions)) {
              POST RESULT BANNER (server-rendered, always visible)
         ================================================= -->
 
-        <?php if ($flash_message !== ''): ?>
+        <?php if ($flash_message !== '' && !$showPostedSweetAlert): ?>
 
             <div
                 class="post-result-banner <?php echo $flash_type === 'error' ? 'error' : ($flash_type === 'info' ? 'info' : 'success'); ?>"
@@ -3585,7 +3588,7 @@ if (!empty($questions)) {
             </div>
 
             <div class="create-sub" style="margin:0 0 12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--green-soft);color:var(--sub-text);">
-                <strong>Help Board rules:</strong> Academic and school-related discussions only. No profanity, harassment, spam, selling, or unrelated promotions. Clearly academic questions are verified by AI and published at once; anything unclear or unreadable is checked by an administrator first.
+                <strong>Help Board rules:</strong> Academic and school-related discussions only. No profanity, harassment, spam, selling, or unrelated promotions. AI helps the administrator review pending questions; an administrator approves posts before they appear.
             </div>
 
             <form
@@ -4448,6 +4451,49 @@ if (!empty($questions)) {
         }
     }, true);
     </script>
+
+    <?php if ($showPostedSweetAlert): ?>
+    <script>
+    (function () {
+        'use strict';
+        var isError = <?= json_encode($flash_type === 'error') ?>;
+        var message = <?= json_encode(
+            $flash_message,
+            JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP
+        ) ?>;
+        var currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+        var isLightTheme = currentTheme === 'light';
+
+        if (window.NSLoadingBar) window.NSLoadingBar.hide();
+        var legacyBottomLoading = document.getElementById('ns-upload-busy');
+        if (legacyBottomLoading && legacyBottomLoading.parentNode) {
+            legacyBottomLoading.parentNode.removeChild(legacyBottomLoading);
+        }
+
+        var returnToHelpBoard = function () {
+            var cleanUrl = new URL(window.location.href);
+            cleanUrl.searchParams.delete('posted');
+            window.history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+        };
+
+        if (window.Swal) {
+            Swal.fire({
+                icon: isError ? 'error' : 'success',
+                title: isError ? 'Unable to Post' : 'Question Submitted!',
+                text: message,
+                confirmButtonText: 'OK',
+                confirmButtonColor: isLightTheme ? (isError ? '#dc2626' : '#24a812') : (isError ? '#ff6464' : '#39ff14'),
+                color: isLightTheme ? '#17211b' : '#ffffff',
+                background: isLightTheme ? '#ffffff' : '#111111',
+                allowOutsideClick: false
+            }).then(returnToHelpBoard);
+        } else {
+            window.alert(message);
+            returnToHelpBoard();
+        }
+    })();
+    </script>
+    <?php endif; ?>
     <script src="../assets/dashboard-theme-body.js" defer></script>
 
 <?php include __DIR__ . '/student_guide.php'; ?>

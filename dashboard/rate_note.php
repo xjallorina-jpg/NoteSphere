@@ -89,7 +89,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 <?php echo ($existing_rating) ? "Update Rating" : "Submit Rating"; ?>
             </button>
         </form>
-        <a href="view_notes.php" style="color: #666; font-size: 0.8rem; display: block; margin-top: 20px; text-decoration: none;">Back to Library</a>
+        <a href="view_notes.php" class="back-btn" title="Back to Library" aria-label="Back to Library">Back to Library</a>
     </div>
     <script>
     // Awtomatikong basahin at i-apply ang tema sa bawat page pagka-load

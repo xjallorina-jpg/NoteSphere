@@ -43,8 +43,9 @@ function ns_note_ai_ensure_columns(PDO $conn): void
  * the AI actually approved/rejected the note (not on a manual-review fallback).
  *
  * @param array{status:string,institute:string,reason:string} $review
+ * @param ?string $noteStatus Override publication status; null preserves legacy behavior.
  */
-function ns_note_ai_save_review(PDO $conn, int $noteId, array $review): void
+function ns_note_ai_save_review(PDO $conn, int $noteId, array $review, ?string $noteStatus = null): void
 {
     ns_note_ai_ensure_columns($conn);
 
@@ -60,15 +61,26 @@ function ns_note_ai_save_review(PDO $conn, int $noteId, array $review): void
         $institute = '';
     }
 
-    if ($status === 'approved' && $institute === '') {
+    $aiStatus = $status;
+    $publicationStatus = $noteStatus ?? $status;
+
+    if ($publicationStatus === 'approved' && $institute === '') {
         // Never auto-publish a note without a valid institute.
-        $status = 'pending';
+        $publicationStatus = 'pending';
+        if ($noteStatus === null) {
+            $aiStatus = 'pending';
+        }
     }
 
     $sql = "UPDATE `notes`
             SET `status` = ?, `ai_status` = ?, `ai_reason` = ?, `ai_institute` = ?";
 
-    $params = [$status, $status, $reason !== '' ? $reason : null, $institute !== '' ? $institute : null];
+    $params = [
+        $publicationStatus,
+        $aiStatus,
+        $reason !== '' ? $reason : null,
+        $institute !== '' ? $institute : null
+    ];
 
     if ($institute !== '') {
         // Correct a wrong student selection using the AI classification.

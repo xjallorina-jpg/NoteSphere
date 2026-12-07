@@ -11,6 +11,7 @@ session_start();
 require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/note_ai_review.php';
 require_once __DIR__ . '/../includes/user_notifications.php';
+require_once __DIR__ . '/../includes/admin_approval_notifications.php';
 
 /** @var PDO $conn */
 $pdo = $conn;
@@ -32,6 +33,10 @@ if (
     header("Location: ../auth/login.php");
     exit();
 }
+
+// Landing on this page means the administrator has seen the note review
+// queue, so clear the matching flagged-content notices from the bell.
+ns_admin_mark_review_notifications_read($pdo);
 
 // =========================================================
 // HELPER
@@ -277,6 +282,16 @@ $csrf_token = $_SESSION['csrf_token'];
 
 $message = '';
 $error = '';
+$flash = $_SESSION['manage_notes_flash'] ?? null;
+unset($_SESSION['manage_notes_flash']);
+
+if (is_array($flash) && !empty($flash['message'])) {
+    if (($flash['type'] ?? '') === 'success') {
+        $message = (string) $flash['message'];
+    } else {
+        $error = (string) $flash['message'];
+    }
+}
 
 // =========================================================
 // CURRENT PAGE
@@ -412,6 +427,87 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             // =============================================
+            // REJECT NOTE
+            // =============================================
+
+            elseif ($action === 'reject') {
+
+                try {
+                    $ownerStmt = $pdo->prepare(
+                        'SELECT user_id, title FROM notes WHERE id = ? LIMIT 1'
+                    );
+                    $ownerStmt->execute([$note_id]);
+                    $ownerRow = $ownerStmt->fetch(PDO::FETCH_ASSOC);
+
+                    $stmt = $pdo->prepare("
+                        UPDATE notes
+                        SET status = 'rejected'
+                        WHERE id = ?
+                          AND status = 'pending'
+                    ");
+
+                    $stmt->execute([
+                        $note_id
+                    ]);
+
+                    if ($stmt->rowCount() > 0) {
+
+                        if (
+                            $ownerRow &&
+                            (int) ($ownerRow['user_id'] ?? 0) > 0 &&
+                            function_exists('ns_notify_user')
+                        ) {
+                            ns_notify_user(
+                                $pdo,
+                                (int) $ownerRow['user_id'],
+                                'Note Not Approved',
+                                'Your note "' . (string) ($ownerRow['title'] ?? '') . '" was not approved by the administrator.',
+                                'note_rejected',
+                                'notesphere-note-rejected-' . $note_id
+                            );
+                        }
+
+                        $message = 'Note successfully rejected.';
+
+                    } else {
+
+                        $check = $pdo->prepare("
+                            SELECT status
+                            FROM notes
+                            WHERE id = ?
+                            LIMIT 1
+                        ");
+
+                        $check->execute([
+                            $note_id
+                        ]);
+
+                        $existingNote = $check->fetch(
+                            PDO::FETCH_ASSOC
+                        );
+
+                        if (!$existingNote) {
+                            $error = 'The note was not found.';
+                        } elseif (
+                            strtolower((string) $existingNote['status']) === 'rejected'
+                        ) {
+                            $error = 'This note is already rejected.';
+                        } else {
+                            $error = 'The note could not be rejected.';
+                        }
+                    }
+
+                } catch (PDOException $e) {
+                    error_log(
+                        'NoteSphere reject note error: ' .
+                        $e->getMessage()
+                    );
+
+                    $error = 'Error rejecting note.';
+                }
+            }
+
+            // =============================================
             // DELETE NOTE
             // =============================================
 
@@ -506,6 +602,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     }
+}
+
+// After an action, redirect back to the notes list instead of leaving the
+// browser on a raw POST response. The flash message then renders as the
+// SweetAlert on the normal Manage Notes page.
+if (
+    $_SERVER['REQUEST_METHOD'] === 'POST' &&
+    ($message !== '' || $error !== '')
+) {
+    $_SESSION['manage_notes_flash'] = [
+        'type' => $message !== '' ? 'success' : 'error',
+        'message' => $message !== '' ? $message : $error
+    ];
+
+    $redirectFilter = (string) ($_GET['filter'] ?? 'all');
+    $redirectUrl = 'manage_notes.php';
+
+    if ($redirectFilter !== '' && $redirectFilter !== 'all') {
+        $redirectUrl .= '?filter=' . rawurlencode($redirectFilter);
+    }
+
+    header('Location: ' . $redirectUrl);
+    exit();
 }
 
 // =========================================================
@@ -1983,6 +2102,9 @@ $page_title = 'Manage Notes';
             align-items:
                 center;
 
+            flex-wrap:
+                wrap;
+
             gap:
                 6px;
         }
@@ -2052,6 +2174,32 @@ $page_title = 'Manage Notes';
 
             border-color:
                 var(--success);
+        }
+
+
+        .reject-btn {
+
+            color:
+                #d97706;
+
+            border-color:
+                rgba(245, 158, 11, 0.35);
+
+            background:
+                rgba(245, 158, 11, 0.08);
+        }
+
+
+        .reject-btn:hover {
+
+            background:
+                #f59e0b;
+
+            color:
+                #ffffff;
+
+            border-color:
+                #f59e0b;
         }
 
 
@@ -3352,6 +3500,30 @@ $page_title = 'Manage Notes';
                                             <div class="action-buttons">
 
                                                 <?php
+                                                $aiStatus = strtolower(trim((string) ($note['ai_status'] ?? '')));
+                                                $aiReason = trim((string) ($note['ai_reason'] ?? ''));
+
+                                                if (
+                                                    $note_status === 'pending' &&
+                                                    ($aiStatus !== '' || $aiReason !== '')
+                                                ):
+                                                    $aiText = $aiStatus === 'approved'
+                                                        ? 'AI suggests APPROVE'
+                                                        : ($aiStatus === 'rejected'
+                                                            ? 'AI suggests REJECT'
+                                                            : 'AI unsure — needs your review');
+                                                ?>
+
+                                                    <div
+                                                        class="ai-suggestion"
+                                                        style="width:100%;margin:0 0 8px;padding:8px 10px;border:1px solid #7c3aed;border-radius:8px;font-size:.72rem;line-height:1.5;"
+                                                    >
+                                                        🤖 <strong><?php echo e($aiText); ?></strong><?php echo $aiReason !== '' ? ' — ' . e($aiReason) : ''; ?>
+                                                    </div>
+
+                                                <?php endif; ?>
+
+                                                <?php
                                                 if (
                                                     $note_status === 'pending'
                                                 ):
@@ -3386,6 +3558,40 @@ $page_title = 'Manage Notes';
                                                         >
 
                                                             ✓ Approve
+
+                                                        </button>
+
+                                                    </form>
+
+                                                    <form
+                                                        method="POST"
+                                                        class="action-form reject-form"
+                                                    >
+
+                                                        <input
+                                                            type="hidden"
+                                                            name="csrf_token"
+                                                            value="<?php echo e($csrf_token); ?>"
+                                                        >
+
+                                                        <input
+                                                            type="hidden"
+                                                            name="action"
+                                                            value="reject"
+                                                        >
+
+                                                        <input
+                                                            type="hidden"
+                                                            name="note_id"
+                                                            value="<?php echo (int)$note['id']; ?>"
+                                                        >
+
+                                                        <button
+                                                            type="submit"
+                                                            class="action-btn reject-btn"
+                                                        >
+
+                                                            ✕ Reject
 
                                                         </button>
 
@@ -3577,6 +3783,74 @@ $page_title = 'Manage Notes';
 
                             confirmButtonColor:
                                 '#16a34a',
+
+                            cancelButtonColor:
+                                '#6b7280'
+
+                        }).then(
+                            function (result) {
+
+                                if (
+                                    result.isConfirmed
+                                ) {
+
+                                    form.submit();
+                                }
+
+                            }
+                        );
+
+                    }
+                );
+
+            }
+        );
+
+
+        // =================================================
+        // REJECT CONFIRMATION
+        // =================================================
+
+        const rejectForms =
+            document.querySelectorAll(
+                '.reject-form'
+            );
+
+
+        rejectForms.forEach(
+            function (form) {
+
+                form.addEventListener(
+                    'submit',
+                    function (event) {
+
+                        event.preventDefault();
+
+                        Swal.fire({
+
+                            title:
+                                'Reject this note?',
+
+                            text:
+                                'The uploader will be told the note was not approved.',
+
+                            icon:
+                                'warning',
+
+                            showCancelButton:
+                                true,
+
+                            confirmButtonText:
+                                'Yes, reject it',
+
+                            cancelButtonText:
+                                'Cancel',
+
+                            reverseButtons:
+                                true,
+
+                            confirmButtonColor:
+                                '#f59e0b',
 
                             cancelButtonColor:
                                 '#6b7280'

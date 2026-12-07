@@ -346,7 +346,7 @@ try {
 </head>
 <body>
 <header class="topbar">
-  <a class="back-x" href="admin_dashboard.php" title="Back to Admin Dashboard" aria-label="Back to Admin Dashboard">×</a>
+  <a class="back-x back-btn" href="admin_dashboard.php" title="Back to Admin Dashboard" aria-label="Back to Admin Dashboard">×</a>
   <div class="brand">Note<span>Sphere</span></div>
   <div class="top-spacer"></div>
   <div class="admin-label">ADMIN CONTROL PANEL</div>

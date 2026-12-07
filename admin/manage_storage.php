@@ -176,9 +176,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit();
         }
 
-        // UPDATE DATABASE
+        // UPDATE DATABASE + NOTIFY STUDENTS WHEN THE ACADEMIC PERIOD CHANGES
 
         try {
+            $oldAcademicYear = '2026-2027';
+            $oldSemester = '1st Semester';
+
+            $currentTermStmt = $conn->prepare("
+                SELECT current_academic_year, current_semester
+                FROM system_settings
+                WHERE id = 1
+                LIMIT 1
+            ");
+            $currentTermStmt->execute();
+            $currentTerm = $currentTermStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
+            if (!empty($currentTerm['current_academic_year'])) {
+                $oldAcademicYear = trim((string) $currentTerm['current_academic_year']);
+            }
+            if (!empty($currentTerm['current_semester'])) {
+                $oldSemester = trim((string) $currentTerm['current_semester']);
+            }
+
+            $yearChanged = $academicYear !== $oldAcademicYear;
+            $semesterChanged = $semester !== $oldSemester;
+            $periodChanged = $yearChanged || $semesterChanged;
+
+            $conn->beginTransaction();
+
             $updateStmt = $conn->prepare("
                 UPDATE system_settings
                 SET
@@ -193,10 +218,66 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $semester
             ]);
 
+            if ($periodChanged) {
+                $changedFields = [];
+                if ($yearChanged) {
+                    $changedFields[] = 'School Year';
+                }
+                if ($semesterChanged) {
+                    $changedFields[] = 'Semester';
+                }
+
+                $notificationTitle = 'School Year and Semester Updated';
+                if (count($changedFields) === 1) {
+                    $notificationTitle = $changedFields[0] . ' Updated';
+                }
+
+                $notificationMessage =
+                    'The administrator changed the academic period. ' .
+                    'Current School Year: ' . $academicYear . '. ' .
+                    'Current Semester: ' . $semester . '.';
+
+                if ($yearChanged) {
+                    $notificationMessage .=
+                        ' School Year changed from ' . $oldAcademicYear .
+                        ' to ' . $academicYear . '.';
+                }
+                if ($semesterChanged) {
+                    $notificationMessage .=
+                        ' Semester changed from ' . $oldSemester .
+                        ' to ' . $semester . '.';
+                }
+
+                $notificationMessage .=
+                    ' Announcements from other academic periods are available in Archive SY.';
+
+                $notifyStmt = $conn->prepare("
+                    INSERT INTO notifications
+                        (user_id, type, title, message, is_read, created_at)
+                    SELECT
+                        user_id,
+                        'academic_period',
+                        ?,
+                        ?,
+                        0,
+                        NOW()
+                    FROM users
+                    WHERE role = 'student'
+                ");
+                $notifyStmt->execute([$notificationTitle, $notificationMessage]);
+            }
+
+            $conn->commit();
+
             $_SESSION['settings_success'] =
-                'School Year and Semester successfully updated!';
+                'School Year and Semester successfully updated!' .
+                ($periodChanged ? ' Students were notified.' : '');
 
         } catch (PDOException $e) {
+            if ($conn->inTransaction()) {
+                $conn->rollBack();
+            }
+
             error_log(
                 'NoteSphere academic settings update error: ' .
                 $e->getMessage()
@@ -1515,7 +1596,11 @@ if (isset($_SESSION['settings_error'])) {
                     enrollment updates and academic records.
                 </div>
 
-                <form method="POST" action="">
+                <form
+                    method="POST"
+                    action="manage_storage.php"
+                    id="academicSettingsForm"
+                >
 
                     <input
                         type="hidden"
@@ -1657,7 +1742,7 @@ if (isset($_SESSION['settings_error'])) {
 
                 <form
                     method="POST"
-                    action=""
+                    action="manage_storage.php"
                     id="enrollmentAccessForm"
                 >
 
@@ -1740,6 +1825,70 @@ if (isset($_SESSION['settings_error'])) {
         }
 
         applySystemTheme();
+
+
+        // =====================================================
+        // ACADEMIC SETTINGS CONFIRMATION
+        // =====================================================
+
+        const academicForm =
+            document.getElementById('academicSettingsForm');
+
+        if (academicForm) {
+
+            academicForm.addEventListener('submit', function(event) {
+
+                event.preventDefault();
+
+                const yearInput =
+                    document.getElementById('current_academic_year');
+
+                const semesterInput =
+                    document.getElementById('current_semester');
+
+                const yearValue = yearInput
+                    ? yearInput.value.trim()
+                    : '';
+
+                const semesterValue = semesterInput
+                    ? semesterInput.value
+                    : '';
+
+                Swal.fire({
+                    icon: 'question',
+
+                    title: 'Save academic settings?',
+
+                    text:
+                        'School Year: ' + yearValue +
+                        ' | Semester: ' + semesterValue +
+                        '. Students will be notified when the academic period changes.',
+
+                    showCancelButton: true,
+
+                    confirmButtonText: 'Yes, save settings',
+
+                    cancelButtonText: 'Cancel',
+
+                    reverseButtons: true,
+
+                    confirmButtonColor: '#a06bff',
+
+                    cancelButtonColor: '#6b7280'
+
+                }).then(function(result) {
+
+                    if (result.isConfirmed) {
+                        HTMLFormElement.prototype.submit.call(
+                            academicForm
+                        );
+                    }
+
+                });
+
+            });
+
+        }
 
 
         // =====================================================

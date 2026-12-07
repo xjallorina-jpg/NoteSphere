@@ -54,6 +54,12 @@ try {
 } catch (Throwable $e) {
     $history_items = [];
 }
+
+$historyProfId = max(0, (int) ($_GET['prof_id'] ?? 0));
+$professorAnnouncementUrl = 'professor_announcements.php';
+if ($historyProfId > 0) {
+    $professorAnnouncementUrl .= '?prof_id=' . $historyProfId;
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -139,8 +145,11 @@ try {
 <div class="shell">
 
     <div class="top">
-        <!-- Back button: same × style as dashboard/professor_announcements.php -->
-        <a href="professor_announcements.php" class="icon-btn close-btn danger" title="Back" aria-label="Back">✕</a>
+        <!-- Shared back-button design; return only to Professor Announcements. -->
+        <a href="<?= ns_hist_escape($professorAnnouncementUrl) ?>"
+           class="back-btn"
+           title="Back to Professor Announcements"
+           aria-label="Back to Professor Announcements">✕</a>
     </div>
 
     <header>

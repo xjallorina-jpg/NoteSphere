@@ -9,7 +9,6 @@ session_start();
 
 require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/notification_counts.php';
-require_once __DIR__ . '/../includes/survey.php';
 require_once __DIR__ . '/../storage_helper.php';
 
 /** @var PDO $conn */
@@ -416,6 +415,8 @@ try {
          GOOGLE FONT
     ====================================================== -->
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
         href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet"
@@ -2076,33 +2077,6 @@ try {
 
             </a>
 
-            <?php if (ns_survey_enabled($conn)): ?>
-
-                <!-- SYSTEM EVALUATION SURVEY -->
-
-                <a
-                    href="../shared/survey.php"
-                >
-
-                    <svg viewBox="0 0 24 24">
-
-                        <path
-                            d="M9 11l3 3L22 4"
-                        ></path>
-
-                        <path
-                            d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"
-                        ></path>
-
-                    </svg>
-
-                    <span>
-                        System Survey
-                    </span>
-
-                </a>
-
-            <?php endif; ?>
         </div>
 
 
@@ -2249,7 +2223,7 @@ try {
 
         <!-- CURRENT ACADEMIC PERIOD -->
 
-        <div class="semester-badge">
+        <div class="semester-badge" id="academicPeriodBadge">
 
             <?php
             echo htmlspecialchars(
@@ -2727,6 +2701,7 @@ if ('serviceWorker' in navigator) {
     });
 }
 </script>
+<script src="../assets/academic_period.js"></script>
 
 <?php include __DIR__ . '/professor_guide.php'; ?>
 </body>

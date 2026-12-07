@@ -579,7 +579,7 @@ if (isset($_GET['preview_attachment'])) {
 </head>
 <body>
     <header class="pv-top">
-        <a class="pv-close" href="<?= ns_escape($backUrl) ?>" title="Close preview" aria-label="Close preview">×</a>
+        <a class="pv-close back-btn" href="<?= ns_escape($backUrl) ?>" title="Close preview" aria-label="Close preview">×</a>
         <div class="pv-heading">
             <div class="pv-name"><?= ns_escape($previewName) ?></div>
             <div class="pv-sub"><?= ns_escape($previewTitle) ?><?= $ext !== '' ? ' · ' . ns_escape(strtoupper($ext)) : '' ?></div>
@@ -917,6 +917,7 @@ $unreadCount = count($announcements);
     <link rel="stylesheet" href="../assets/back-button.css">
     <script src="../assets/dashboard-theme-head.js"></script>
     <script src="../assets/display-settings-head.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
         :root {
             --neon: #39ff14;
@@ -1195,9 +1196,9 @@ $unreadCount = count($announcements);
 <div class="shell">
 
     <div class="topbar">
-        <a href="student_home.php" class="icon-btn danger" title="Back to Dashboard">✕</a>
+        <a href="student_home.php" class="back-btn" title="Back to Dashboard" aria-label="Back to Dashboard">✕</a>
         <div class="top-actions">
-            <a href="professor_announcement_history.php" class="icon-btn" title="Announcement history">🕘 History</a>
+            <a href="professor_announcement_history.php?prof_id=<?= (int) $prof_id ?>" class="icon-btn" title="Announcement history">🕘 History</a>
             <a href="messages.php?prof_id=<?= (int) $prof_id ?>" class="icon-btn" title="Consultation chat">💬</a>
             <span class="icon-btn count-pill" title="Unread announcements"><?= $unreadCount ?> new</span>
         </div>
@@ -1228,7 +1229,7 @@ $unreadCount = count($announcements);
         ];
         $errorKey = (string) $_GET['error'];
         ?>
-        <?php if (isset($errorTexts[$errorKey])): ?>
+        <?php if (isset($errorTexts[$errorKey]) && $errorKey !== 'empty_work'): ?>
             <div class="alert" role="alert"><span aria-hidden="true">⚠️</span><span><?= ns_escape($errorTexts[$errorKey]) ?></span></div>
         <?php endif; ?>
     <?php endif; ?>
@@ -1518,7 +1519,8 @@ $unreadCount = count($announcements);
         }
     }
 
-    /* ---------- Empty-work validation (client side) ---------- */
+    /* ---------- Empty-work validation (client side + server fallback) ---------- */
+    const nsProfessorAnnouncementUrl = 'professor_announcements.php?prof_id=<?= (int) $prof_id ?>';
     const NS_MAX_WORK_BYTES = 1024 * 1024 * 1024;
 
     function nsFormatBytes(bytes) {
@@ -1536,6 +1538,28 @@ $unreadCount = count($announcements);
             submit.textContent = submit.dataset.originalText;
         }
         if (window.NSLoadingBar) window.NSLoadingBar.hide();
+    }
+
+    function nsShowEmptyWork() {
+        const message = 'Please write a comment or attach a file before turning in your work.';
+        if (window.NSLoadingBar) window.NSLoadingBar.hide();
+
+        if (window.Swal) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'No Work to Submit',
+                text: message,
+                confirmButtonText: 'OK',
+                showCancelButton: false,
+                allowOutsideClick: false
+            }).then(function () {
+                // Empty work was not sent; return only to Professor Announcements.
+                window.location.href = nsProfessorAnnouncementUrl;
+            });
+        } else {
+            window.alert(message);
+            window.location.href = nsProfessorAnnouncementUrl;
+        }
     }
 
     function nsCheckWorkFile(input) {
@@ -1572,8 +1596,7 @@ $unreadCount = count($announcements);
         );
 
         if (!hasNote && !hasFile && !hasCloudFile) {
-            nsShowWorkError(form, 'Please write a comment or attach a file before turning in your work.');
-            if (note) note.focus();
+            nsShowEmptyWork();
             return false;
         }
         if (hasFile && !nsCheckWorkFile(file)) {
@@ -1584,6 +1607,10 @@ $unreadCount = count($announcements);
         if (error) error.hidden = true;
         return true;
     }
+
+<?php if (($_GET['error'] ?? '') === 'empty_work'): ?>
+    nsShowEmptyWork();
+<?php endif; ?>
 
     document.addEventListener('input', function (event) {
         if (event.target && event.target.name === 'student_note') {

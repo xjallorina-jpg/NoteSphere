@@ -168,6 +168,7 @@ function sendErrorPage($title, $message, $backUrl = 'javascript:history.back()')
                 }
             }
         </style>
+        <link rel="stylesheet" href="../assets/back-button.css">
     </head>
 
     <body>
@@ -886,6 +887,8 @@ if (in_array($fileExtension, $officeExtensions, true)) {
 
             </style>
 
+            <link rel="stylesheet" href="../assets/back-button.css">
+
         </head>
 
         <body>
@@ -934,7 +937,9 @@ if (in_array($fileExtension, $officeExtensions, true)) {
 
                         <a
                             href="javascript:history.back()"
-                            class="btn btn-secondary"
+                            class="btn btn-secondary back-btn"
+                            title="Go Back"
+                            aria-label="Go Back"
                         >
                             ← Go Back
                         </a>
@@ -1244,6 +1249,8 @@ if (in_array($fileExtension, $officeExtensions, true)) {
 
             </style>
 
+            <link rel="stylesheet" href="../assets/back-button.css">
+
         </head>
 
         <body>
@@ -1274,7 +1281,7 @@ if (in_array($fileExtension, $officeExtensions, true)) {
 
                     <a
                         href="javascript:history.back()"
-                        class="back"
+                        class="back back-btn"
                     >
                         ← Go Back
                     </a>
@@ -1618,6 +1625,7 @@ if (in_array($fileExtension, $textExtensions, true)) {
             }
 
         </style>
+        <link rel="stylesheet" href="../assets/back-button.css">
 
     </head>
 

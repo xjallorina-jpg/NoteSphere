@@ -1026,7 +1026,7 @@ if (
     ====================================================== -->
 
     <a
-        class="close-button"
+        class="back-btn"
         href="student_home.php"
         aria-label="Back to Student Dashboard"
         title="Back to Dashboard"

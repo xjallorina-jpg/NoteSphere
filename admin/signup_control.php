@@ -126,7 +126,7 @@ try {
         <?php endif; ?>
     </section>
 
-    <p><a href="admin_landing.php">← Back to admin portal</a></p>
+    <p><a href="admin_landing.php" class="back-btn" title="Back to admin portal" aria-label="Back to admin portal">← Back to admin portal</a></p>
 </div>
 </body>
 </html>

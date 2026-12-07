@@ -9,6 +9,7 @@ session_name('NOTESPHERESESSID');
 session_start();
 require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/user_notifications.php';
+require_once __DIR__ . '/../includes/admin_approval_notifications.php';
 // AI assistant to help the admin approve/reject pending Help Board posts.
 require_once __DIR__ . '/../includes/gemini_content_moderation.php';
 
@@ -24,6 +25,9 @@ if (!isset($conn) || !($conn instanceof PDO)) {
     http_response_code(500);
     exit('Database connection is unavailable. Check includes/db_config.php.');
 }
+
+// Viewing the Help Board review queue acknowledges flagged-content notices.
+ns_admin_mark_review_notifications_read($conn);
 
 if (empty($_SESSION['manage_helpboard_csrf'])) {
     $_SESSION['manage_helpboard_csrf'] = bin2hex(random_bytes(32));
@@ -190,7 +194,9 @@ function hb_redirect(
         $params['search'] = $search;
     }
 
-    $url = basename($_SERVER['PHP_SELF']);
+    // Always return to the Help Board management page after a decision, never
+    // to a front-controller or blank URL.
+    $url = 'manage_helpboard.php';
 
     if ($params) {
         $url .= '?' . http_build_query($params);
@@ -1446,8 +1452,8 @@ body.dark .logo-text {
     padding: 32px 28px 45px;
 }
 
-.back-x {
-    display: none;
+html body a.back-x {
+    display: none !important;
 }
 
 @media (max-width: 768px) {
@@ -1461,8 +1467,8 @@ body.dark .logo-text {
         padding: 76px 16px 30px;
     }
 
-    .back-x {
-        display: grid;
+    html body a.back-x {
+        display: grid !important;
     }
 }
 
@@ -1763,7 +1769,7 @@ tbody tr:hover {
 </aside>
 
 <a
-    class="back-x"
+    class="back-x back-btn"
     href="admin_dashboard.php"
     aria-label="Back to Admin Dashboard"
     title="Back to Admin Dashboard"

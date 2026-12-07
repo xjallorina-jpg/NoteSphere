@@ -40,6 +40,6 @@ $students = $pdo->query("SELECT user_id, full_name FROM users WHERE role='studen
   </select><br>
   <button type="submit">Create</button>
 </form>
-<a href="group_chat.php">Back</a>
+<a href="group_chat.php" class="back-btn" title="Back to Group Chats" aria-label="Back to Group Chats">Back</a>
 <?php include __DIR__ . '/professor_guide.php'; ?>
 </body></html>
