@@ -38,7 +38,7 @@ body{font-family:sans-serif;padding:20px;background:#111;color:#fff;}
     <script src="../assets/display-settings-head.js"></script>
 </head>
 <body style="position:relative;">
-<a href="manage_notes.php" style="position:fixed;top:20px;right:20px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.1);color:#fff;border-radius:12px;text-decoration:none;font-size:26px;z-index:1000;">&times;</a>
+<a href="manage_notes.php" class="back-btn" style="position:fixed;top:20px;right:20px;z-index:1000;" title="Back to Manage Notes" aria-label="Back to Manage Notes">&times;</a>
 <h1><?=htmlspecialchars($note['title'])?></h1>
 <p><?=htmlspecialchars($note['description'] ?? '')?></p>
 <p>Institute: <?=htmlspecialchars($note['institute'] ?? '')?></p>

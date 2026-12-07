@@ -537,7 +537,10 @@ if (isset($_GET['preview_attachment'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= ns_escape($previewName) ?> | NoteSphere Preview</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/back-button.css">
     <style>
         :root{--bg:#080808;--surface:#181d18;--text:#f4f7f4;--muted:#9aa59b;--border:#2a332b;--accent:#39ff14;--accent-text:#071007;--danger:#f87171}
         body.light-mode{--bg:#f6f8f6;--surface:#fff;--text:#0f172a;--muted:#475569;--border:#dbe3db;--accent:#087f3e;--accent-text:#fff}
