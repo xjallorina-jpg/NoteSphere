@@ -28,6 +28,7 @@ html body :is(
     width:40px!important;
     height:40px!important;
     min-width:40px!important;
+    min-height:40px!important;
     max-width:40px!important;
     padding:0!important;
     display:inline-flex!important;
@@ -36,6 +37,8 @@ html body :is(
     align-items:center!important;
     justify-content:center!important;
     box-sizing:border-box!important;
+    appearance:none!important;
+    -webkit-appearance:none!important;
     border:1px solid var(--border, var(--line, rgba(255,255,255,.12)))!important;
     border-radius:50%!important;
     background:var(--card, var(--panel-solid, #14112a))!important;
@@ -43,6 +46,11 @@ html body :is(
     font-size:0!important;
     line-height:1!important;
     text-decoration:none!important;
+    cursor:pointer!important;
+    touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;
+    user-select:none!important;
+    -webkit-user-select:none!important;
     box-shadow:0 10px 30px rgba(4,2,16,.3)!important;
     backdrop-filter:blur(12px);
     -webkit-backdrop-filter:blur(12px);
@@ -190,4 +198,93 @@ html[data-theme="light"] :is(
 html body :is(.mobile-close, .mobile-back){display:none!important}
 @media (max-width:800px){
     html body :is(.mobile-close, .mobile-back){display:inline-grid!important}
+}
+
+html body :is(
+    .close-button,
+    .back-btn,
+    .back-circle-btn,
+    .btn-back,
+    .close-btn-card,
+    .mobile-back,
+    .close-dashboard,
+    .close-dashboard-btn,
+    .close-nav-btn,
+    .ns-auth-close,
+    .mobile-close,
+    .back-circle,
+    .back-link,
+    .ns-back-btn,
+    .back-x,
+    .pv-close,
+    .ag-close,
+    .sg-close,
+    .pg-close,
+    .modal-close,
+    .close-modal-btn,
+    .subject-popup-close,
+    .as-back-link,
+    .back-hub-btn
+):active {
+    transform:scale(.95)!important;
+    border-color:#a06bff!important;
+}
+html body :is(
+    .close-button,
+    .back-btn,
+    .back-circle-btn,
+    .btn-back,
+    .close-btn-card,
+    .mobile-back,
+    .close-dashboard,
+    .close-dashboard-btn,
+    .close-nav-btn,
+    .ns-auth-close,
+    .mobile-close,
+    .back-circle,
+    .back-link,
+    .ns-back-btn,
+    .back-x,
+    .pv-close,
+    .ag-close,
+    .sg-close,
+    .pg-close,
+    .modal-close,
+    .close-modal-btn,
+    .subject-popup-close,
+    .as-back-link,
+    .back-hub-btn
+):focus-visible {
+    outline:2px solid rgba(160,107,255,.85)!important;
+    outline-offset:3px;
+}
+@media (max-width:640px){
+    html body :is(
+        .close-button,
+        .back-btn,
+        .back-circle-btn,
+        .btn-back,
+        .close-btn-card,
+        .mobile-back,
+        .close-dashboard,
+        .close-dashboard-btn,
+        .close-nav-btn,
+        .ns-auth-close,
+        .mobile-close,
+        .back-circle,
+        .back-link,
+        .ns-back-btn,
+        .back-x,
+        .pv-close,
+        .ag-close,
+        .sg-close,
+        .pg-close,
+        .modal-close,
+        .close-modal-btn,
+        .subject-popup-close,
+        .as-back-link,
+        .back-hub-btn
+    )::before {
+        font-size:24px!important;
+    }
 }
