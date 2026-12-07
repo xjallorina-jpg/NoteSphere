@@ -321,5 +321,6 @@ $profile_pic = !empty($current_user['profile_pic']) ? $current_user['profile_pic
             }
         });
     </script>
+<?php include __DIR__ . '/professor_guide.php'; ?>
 </body>
 </html>

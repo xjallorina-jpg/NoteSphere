@@ -413,5 +413,6 @@ foreach ($raw_notifications as $n) {
             }
         });
     </script>
+<?php include __DIR__ . '/professor_guide.php'; ?>
 </body>
 </html>

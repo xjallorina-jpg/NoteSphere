@@ -414,10 +414,11 @@ try {
             overflow-x: hidden;
         }
         
-        .welcome-box { background: linear-gradient(135deg, var(--card-bg), rgba(57, 255, 20, 0.03)); border: 1px solid var(--border); border-radius: 20px; padding: 30px; margin-bottom: 30px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px; transition: background 0.3s ease, border-color 0.3s ease; box-sizing: border-box; }
-        .welcome-box h1 { font-size: 1.8rem; font-weight: 800; margin-bottom: 6px; }
-        .welcome-box p { color: var(--sub-text); font-size: 0.95rem; }
-        .semester-badge { background: var(--neon-glow); color: var(--neon); padding: 6px 14px; border-radius: 20px; font-size: 0.85rem; font-weight: 700; border: 1px solid var(--neon); opacity: 1 !important; visibility: visible !important; display: inline-block !important; }
+        .welcome-box { background: linear-gradient(135deg, var(--card-bg), rgba(57, 255, 20, 0.03)); border: 1px solid var(--border); border-radius: 20px; padding: 30px; margin-bottom: 30px; display: grid; grid-template-columns: minmax(0, 1fr) auto; justify-content: space-between; align-items: center; gap: 24px; transition: background 0.3s ease, border-color 0.3s ease; box-sizing: border-box; }
+        .welcome-copy { min-width: 0; }
+        .welcome-box h1 { font-size: 1.8rem; font-weight: 800; margin-bottom: 6px; line-height: 1.25; overflow-wrap: break-word; }
+        .welcome-box p { color: var(--sub-text); font-size: 0.95rem; line-height: 1.55; max-width: 62ch; }
+        .semester-badge { background: var(--neon-glow); color: var(--neon); padding: 8px 15px; border-radius: 20px; font-size: 0.85rem; font-weight: 700; border: 1px solid var(--neon); opacity: 1 !important; visibility: visible !important; display: inline-block !important; justify-self: end; text-align: center; white-space: nowrap; }
         body.light-mode .semester-badge { background: var(--neon-glow); color: var(--neon); border-color: var(--neon); }
 
         .section-header { margin-bottom: 20px; margin-top: 10px; }
@@ -554,7 +555,14 @@ try {
         .menu a.active{border-color:rgba(160,107,255,.45)!important}
 
         @media (max-width:768px){
-            .welcome-box{padding:28px 22px!important;border-radius:20px!important}
+            .welcome-box{padding:28px 22px!important;border-radius:20px!important;grid-template-columns:1fr!important;align-items:flex-start;gap:14px}
+            .welcome-box h1{font-size:1.55rem}
+            .welcome-box p{font-size:.92rem}
+            .semester-badge{justify-self:start!important;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+        }
+        @media (max-width:480px){
+            .welcome-box{padding:22px 18px!important;margin-bottom:22px}
+            .welcome-box h1{font-size:1.35rem}
         }
         @media (prefers-reduced-motion:reduce){
             .dash-ambient .blob{animation:none}
@@ -617,12 +625,6 @@ try {
                 </button>
 
                 <div id="moreSubmenu" class="submenu-container" style="display: none;">
-                    <a href="student_notifications.php">
-                        <span>Notifications</span>
-                    </a>
-                    <a href="archive_sy.php">
-                        <span>Archive SY</span>
-                    </a>
                     <a href="system_settings.php">
                         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"></path></svg>
                         <span>System Settings</span>
@@ -643,7 +645,7 @@ try {
 
 <main>
     <div class="welcome-box">
-        <div>
+        <div class="welcome-copy">
             <h1>Hello, <?php echo ns_home_escape($fullname); ?>! 👋</h1>
             <p>Select a professor below to view their announcements, quizzes, and modules.</p>
         </div>

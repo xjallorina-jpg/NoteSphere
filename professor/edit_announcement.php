@@ -572,5 +572,6 @@ if (isset($_GET['edit'])) {
         };
     }
 </script>
+<?php include __DIR__ . '/professor_guide.php'; ?>
 </body>
 </html>

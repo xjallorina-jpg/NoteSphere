@@ -202,6 +202,7 @@ function sendErrorPage($title, $message, $backUrl = 'javascript:history.back()')
                 }
             })();
         </script>
+<?php include __DIR__ . '/professor_guide.php'; ?>
 </body>
     </html>
     <?php
@@ -971,6 +972,7 @@ if (in_array($fileExtension, $officeExtensions, true)) {
                 })();
 
             </script>
+<?php include __DIR__ . '/professor_guide.php'; ?>
 </body>
         </html>
 
@@ -1310,6 +1312,7 @@ if (in_array($fileExtension, $officeExtensions, true)) {
                 })();
 
             </script>
+<?php include __DIR__ . '/professor_guide.php'; ?>
 </body>
         </html>
 
@@ -1696,6 +1699,7 @@ if (in_array($fileExtension, $textExtensions, true)) {
             })();
 
         </script>
+<?php include __DIR__ . '/professor_guide.php'; ?>
 </body>
     </html>
 
@@ -2139,5 +2143,6 @@ $isProject =
         })();
 
     </script>
+<?php include __DIR__ . '/professor_guide.php'; ?>
 </body>
 </html>

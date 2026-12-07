@@ -468,5 +468,6 @@ $total_sections = count($grouped_submissions);
             });
         }
     </script>
+<?php include __DIR__ . '/professor_guide.php'; ?>
 </body>
 </html>

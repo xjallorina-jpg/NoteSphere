@@ -230,6 +230,48 @@
         outline-offset: 3px;
     }
 
+    .pg-fab {
+        position: fixed;
+        right: calc(24px + env(safe-area-inset-right, 0px));
+        bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+        z-index: 900;
+        width: 54px;
+        height: 54px;
+        display: grid;
+        place-items: center;
+        border: 0;
+        border-radius: 50%;
+        background: linear-gradient(105deg, #ff6eb4 0%, #a06bff 50%, #4cc9ff 100%);
+        color: #160a24;
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+        font-size: 26px;
+        font-weight: 800;
+        line-height: 1;
+        cursor: pointer;
+        box-shadow: 0 14px 34px rgba(160, 107, 255, .45);
+        transition: transform .2s ease, box-shadow .2s ease;
+    }
+
+    .pg-fab:hover {
+        transform: translateY(-3px) scale(1.05);
+        box-shadow: 0 18px 42px rgba(160, 107, 255, .6);
+    }
+
+    .pg-fab:focus-visible {
+        outline: 3px solid rgba(160, 107, 255, .55);
+        outline-offset: 3px;
+    }
+
+    @media (max-width: 600px) {
+        .pg-fab {
+            right: calc(16px + env(safe-area-inset-right, 0px));
+            bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+            width: 48px;
+            height: 48px;
+            font-size: 23px;
+        }
+    }
+
     @media (max-width: 768px) {
         .pg-overlay { padding: 10px; }
         .pg-modal { max-height: 92vh; border-radius: 18px; }
@@ -239,6 +281,16 @@
         .pg-foot { padding: 12px 18px; }
     }
 </style>
+
+<button
+    type="button"
+    class="pg-fab"
+    id="pgGuideFab"
+    aria-label="Open professor guide"
+    aria-expanded="false"
+    aria-controls="pgGuideOverlay"
+    title="Professor Guide"
+>?</button>
 
 <div
     class="pg-overlay"
@@ -372,10 +424,11 @@
 
 <script>
 (function () {
+    var fab = document.getElementById('pgGuideFab');
     var overlay = document.getElementById('pgGuideOverlay');
     var closeBtn = document.getElementById('pgGuideClose');
 
-    if (!overlay || !closeBtn) {
+    if (!fab || !overlay || !closeBtn) {
         return;
     }
 
@@ -394,18 +447,23 @@
         overlay.classList.toggle('pg-dark', isDark);
     }
 
-    window.openProfessorGuide = function () {
+    function openGuide() {
         applyGuideTheme();
         overlay.hidden = false;
+        fab.setAttribute('aria-expanded', 'true');
         closeBtn.focus();
-    };
+    }
 
     function closeGuide() {
         overlay.hidden = true;
+        fab.setAttribute('aria-expanded', 'false');
+        fab.focus();
     }
 
     applyGuideTheme();
 
+    window.openProfessorGuide = openGuide;
+    fab.addEventListener('click', openGuide);
     closeBtn.addEventListener('click', closeGuide);
 
     overlay.addEventListener('click', function (event) {
