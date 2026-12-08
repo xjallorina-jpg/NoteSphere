@@ -12,8 +12,6 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/signup_settings.php';
 
-require_once __DIR__ . '/../includes/id_alert.php';
-require_once __DIR__ . '/../includes/pending_registrations.php';
 require_once __DIR__ . '/../includes/gemini_id_validator.php';
 
 /** @var PDO $conn */
@@ -78,10 +76,6 @@ require_once __DIR__ . '/../includes/PHPMailer-master/PHPMailer-master/src/SMTP.
 /** @var PDO $conn */
 
 $error = '';
-$queueNotice = '';
-
-/** Registration paused until an administrator approves the ID. */
-class IdNeedsReviewException extends RuntimeException {}
 
 $firstName = '';
 $lastName = '';
@@ -136,6 +130,16 @@ function registerRelativePath(string $path): string
     }
 
     return ltrim($normalized, '/');
+}
+
+/** Remove rejected or incomplete ID uploads; retain images only for accepted registration. */
+function registerRemoveUploadedIds(array $uploadedIds): void
+{
+    foreach ($uploadedIds as $path) {
+        if (is_string($path) && is_file($path)) {
+            @unlink($path);
+        }
+    }
 }
 
 /**
@@ -361,7 +365,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
         }
 
-        /* 9B. STUDENT ID VERIFICATION (ADMIN APPROVAL + AI ASSISTANCE) */
+        /* 9B. STUDENT ID VERIFICATION (AI + MATCHING DETAILS) */
 
         $idUploadDir = dirname(__DIR__) . '/uploads/ids';
 
@@ -373,21 +377,61 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $uploadedMimes = [];
 
         foreach (['front' => 'id_front', 'back' => 'id_back'] as $side => $field) {
+            $sideLabel = $side === 'front' ? 'Front' : 'Back';
 
-            if (
-                !isset($_FILES[$field]) ||
-                !is_array($_FILES[$field]) ||
-                ($_FILES[$field]['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
-            ) {
+            if (!isset($_FILES[$field]) || !is_array($_FILES[$field])) {
+                registerRemoveUploadedIds($uploadedIds);
                 throw new RuntimeException(
+                    $sideLabel . ' ID image was not uploaded. ' .
                     'Please upload both the front and back photos of your CDM ID.'
                 );
+            }
+
+            $uploadError = (int) ($_FILES[$field]['error'] ?? UPLOAD_ERR_NO_FILE);
+
+            if ($uploadError !== UPLOAD_ERR_OK) {
+                registerRemoveUploadedIds($uploadedIds);
+
+                switch ($uploadError) {
+                    case UPLOAD_ERR_INI_SIZE:
+                    case UPLOAD_ERR_FORM_SIZE:
+                        $uploadReason =
+                            $sideLabel . ' ID image exceeds the upload size limit. ' .
+                            'Choose a smaller, clear image.';
+                        break;
+
+                    case UPLOAD_ERR_PARTIAL:
+                        $uploadReason =
+                            $sideLabel . ' ID image upload was incomplete. Please try again.';
+                        break;
+
+                    case UPLOAD_ERR_NO_FILE:
+                        $uploadReason =
+                            $sideLabel . ' ID image was not selected. ' .
+                            'Please upload both sides of your CDM ID.';
+                        break;
+
+                    case UPLOAD_ERR_NO_TMP_DIR:
+                    case UPLOAD_ERR_CANT_WRITE:
+                    case UPLOAD_ERR_EXTENSION:
+                        $uploadReason =
+                            $sideLabel . ' ID image could not be saved by the server. ' .
+                            'Please try again later.';
+                        break;
+
+                    default:
+                        $uploadReason =
+                            $sideLabel . ' ID image upload failed. Please try again.';
+                }
+
+                throw new RuntimeException($uploadReason);
             }
 
             $tmp = (string) $_FILES[$field]['tmp_name'];
             $size = (int) ($_FILES[$field]['size'] ?? 0);
 
             if ($size < 1000 || $size > 8 * 1024 * 1024) {
+                registerRemoveUploadedIds($uploadedIds);
                 throw new RuntimeException(
                     'Each ID image must be between 1 KB and 8 MB.'
                 );
@@ -397,7 +441,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (function_exists('finfo_open')) {
                 $finfo = finfo_open(FILEINFO_MIME_TYPE);
-                $mime = (string) finfo_file($finfo, $tmp);
+
+                if ($finfo !== false) {
+                    $mime = (string) finfo_file($finfo, $tmp);
+                    finfo_close($finfo);
+                }
             }
 
             $allowedMimes = [
@@ -407,6 +455,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ];
 
             if (!isset($allowedMimes[$mime])) {
+                registerRemoveUploadedIds($uploadedIds);
                 throw new RuntimeException(
                     'ID images must be JPG, PNG, or WEBP files.'
                 );
@@ -419,6 +468,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $destination = $idUploadDir . DIRECTORY_SEPARATOR . $fileName;
 
             if (!move_uploaded_file($tmp, $destination)) {
+                registerRemoveUploadedIds($uploadedIds);
                 throw new RuntimeException(
                     'Could not save your ID image. Please try again.'
                 );
@@ -429,87 +479,91 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         }
 
-        // Validate ID with Gemini AI.
+        // The ID must pass AI verification before registration can continue.
+        $networkProfile = strtolower(postValue('network_profile'));
+
+        if (!in_array($networkProfile, ['slow', 'normal', 'fast', 'offline'], true)) {
+            $networkProfile = 'normal';
+        }
+
+        $submittedDetails = [
+            'full_name' => $fullName,
+            'first_name' => $firstName,
+            'last_name' => $lastName,
+            'course' => $course,
+            'student_status' => $studentStatus,
+            'year_level' => $yearLevel,
+            'section' => $section
+        ];
+
         $idValidation = ns_gemini_id_validate(
             $uploadedIds['front'],
             $uploadedIds['back'],
             $uploadedMimes['front'],
-            $uploadedMimes['back']
+            $uploadedMimes['back'],
+            $submittedDetails,
+            $networkProfile
         );
 
-        if (
-            $idValidation['status'] === 'valid' ||
-            $idValidation['status'] === 'invalid' ||
-            $idValidation['status'] === 'unavailable'
-        ) {
-            // AI is an assistant, not the final decision: every ID goes to an
-            // administrator before an OTP is sent.
-            if ($idValidation['status'] === 'valid') {
-                $aiReason = 'AI suggests APPROVE; administrator confirmation is required.';
-                $notificationTitle = 'AI Suggests Approval';
-                $userMessage =
-                    'AI checked your ID, but your registration still needs administrator approval.';
-                $logPrefix = 'AI-suggested registration';
-            } elseif ($idValidation['status'] === 'invalid') {
-                $aiReason = 'AI suggests REJECT; administrator review is required.';
-                $notificationTitle = 'AI Suggests Rejection';
-                $userMessage =
-                    'AI could not match your ID, but your registration was saved for administrator review.';
-                $logPrefix = 'AI-rejected-suggestion registration';
+        if (($idValidation['status'] ?? '') !== 'valid') {
+            $idStatus = (string) ($idValidation['status'] ?? 'unavailable');
+            $idReasons = [];
+
+            if (isset($idValidation['reasons']) && is_array($idValidation['reasons'])) {
+                foreach ($idValidation['reasons'] as $idReason) {
+                    if (!is_scalar($idReason)) {
+                        continue;
+                    }
+
+                    $idReason = trim((string) $idReason);
+
+                    if ($idReason !== '') {
+                        $idReasons[] = $idReason;
+                    }
+                }
+            }
+
+            if ($idReasons === []) {
+                $idReason = isset($idValidation['reason']) && is_scalar($idValidation['reason'])
+                    ? trim((string) $idValidation['reason'])
+                    : '';
+
+                if ($idReason !== '') {
+                    $idReasons[] = $idReason;
+                }
+            }
+
+            if ($idReasons === []) {
+                $idReasons[] = $idStatus === 'invalid'
+                    ? 'The ID did not match the official CDM ID requirements.'
+                    : 'AI validation could not complete. Please check your connection and try again.';
+            }
+
+            $idReasons = array_values(array_unique($idReasons));
+
+            if ($idStatus === 'invalid') {
+                $idMessage =
+                    'Your CDM ID was not accepted. Please correct the following and try again:';
             } else {
-                $aiReason = 'AI could not verify the ID automatically; administrator review is required.';
-                $notificationTitle = 'ID Needs Admin Review';
-                $userMessage =
-                    'We could not check your ID automatically right now.';
-                $logPrefix = 'AI-unavailable registration';
+                $idMessage =
+                    'We could not verify your CDM ID. Please return to sign up and try again. Reason:';
             }
 
-            if (trim((string) ($idValidation['reason'] ?? '')) !== '') {
-                $aiReason .= ' AI note: ' . trim((string) $idValidation['reason']);
-            }
-
-            $queueId = ns_pending_queue(
-                $conn,
-                [
-                    'full_name' => $fullName,
-                    'email' => $email,
-                    'course' => $course,
-                    'student_status' => $studentStatus,
-                    'year_level' => $yearLevel,
-                    'section' => $section,
-                    'enrolled_subjects' => $subjects,
-                    'password' => password_hash($password, PASSWORD_DEFAULT),
-                    'id_front_path' => registerRelativePath($uploadedIds['front']),
-                    'id_back_path' => registerRelativePath($uploadedIds['back']),
-                    'ai_reason' => $aiReason
-                ]
-            );
-
-            ns_notify_admins_review(
-                $conn,
-                $notificationTitle,
-                'Name: ' . $fullName . ' | Email: ' . $email
-                    . ' | Reason: ' . $aiReason
-                    . ' | Queue #' . $queueId,
-                '/NoteSphere/admin/pending_registrations.php',
-                'notesphere-id-review-' . $queueId,
-                'id_review'
-            );
+            $idMessage .= "\n- " . implode("\n- ", $idReasons);
 
             registerLog(
-                $logPrefix . '; queued registration #' . $queueId
-                . ' - ' . $aiReason
+                'ID verification ' . $idStatus . ': '
+                . implode(' | ', $idReasons)
             );
 
-            throw new IdNeedsReviewException(
-                $userMessage . ' '
-                . 'No verification code was sent and your account was not created. '
-                . 'Your registration was saved for admin review. Please wait for an '
-                . 'email with your verification code once the admin approves your ID.'
-            );
+            registerRemoveUploadedIds($uploadedIds);
+
+            // No OTP, temporary registration, or next procedure is started.
+            // The same sign-up page returns with SweetAlert reasons.
+            throw new RuntimeException($idMessage);
         }
 
-        // All registration statuses require administrator approval above.
+        // AI-approved ID: continue with normal registration and OTP verification.
 
         $limitQuery = $conn->query(
             'SELECT max_users
@@ -760,15 +814,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'A database error occurred. Please check the ' .
                 'database configuration and try again.';
         }
-
-    } catch (IdNeedsReviewException $e) {
-
-        // No OTP was generated or sent; the request is waiting for admin review.
-        $queueNotice = $e->getMessage();
-
-        registerLog(
-            'Registration queued for admin review: ' . $e->getMessage()
-        );
 
     } catch (RuntimeException $e) {
 
@@ -1628,15 +1673,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
 
         <p class="hint">
-            Take a clear photo on the spot or choose one from your device. Upload both sides of your CDM ID.
+            Take clear, uncropped photos on the spot or choose them from your device. Upload both sides of your CDM ID.
+            Your printed name, course, school details, logo, and other readable information must match your ID and registration.
         </p>
 
         <div class="verify-note" role="note">
-            <strong>Please wait for your login to be processed.</strong>
-            Your submitted ID is still being verified to confirm
-            that the details are correct and that you are genuinely from the CDM campus.
-            You will be notified once your account is approved.
+            <strong>AI verification required.</strong>
+            We check both sides against an official CDM ID reference. If anything does not match,
+            you will see every reason here on sign up. Failed or unclear IDs cannot proceed.
         </div>
+
+        <input type="hidden" id="network_profile" name="network_profile" value="normal">
 
         <!-- ACCOUNT SECURITY -->
 
@@ -1849,6 +1896,104 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         window.NoteSphereCurriculum || {};
 
     /* =====================================================
+       NETWORK-AWARE ID PROCESSING + CHOOSE OR TAKE
+    ===================================================== */
+
+    function detectNetworkProfile() {
+
+        const connection =
+            navigator.connection ||
+            navigator.mozConnection ||
+            navigator.webkitConnection ||
+            null;
+
+        const effectiveType = connection && connection.effectiveType
+            ? String(connection.effectiveType).toLowerCase()
+            : '';
+
+        const downlink = connection && Number.isFinite(Number(connection.downlink))
+            ? Number(connection.downlink)
+            : 0;
+
+        const rtt = connection && Number.isFinite(Number(connection.rtt))
+            ? Number(connection.rtt)
+            : 0;
+
+        const saveData = Boolean(connection && connection.saveData);
+        const online = navigator.onLine !== false;
+
+        let level = 'normal';
+
+        if (!online) {
+            level = 'offline';
+        } else if (
+            saveData ||
+            effectiveType === 'slow-2g' ||
+            effectiveType === '2g' ||
+            effectiveType === '3g' ||
+            rtt >= 500 ||
+            (downlink > 0 && downlink < 1.5)
+        ) {
+            level = 'slow';
+        } else if (
+            rtt > 0 &&
+            rtt <= 100 &&
+            downlink >= 4 &&
+            (effectiveType === '4g' || effectiveType === '')
+        ) {
+            level = 'fast';
+        }
+
+        return {
+            level: level,
+            effectiveType: effectiveType,
+            downlink: downlink,
+            rtt: rtt,
+            saveData: saveData,
+            online: online
+        };
+
+    }
+
+    function syncNetworkProfile() {
+
+        const profile = detectNetworkProfile();
+        const hidden = document.getElementById('network_profile');
+
+        if (hidden) {
+            hidden.value = profile.level;
+        }
+
+        return profile;
+
+    }
+
+    function networkLoadingCopy(profile) {
+
+        if (profile.level === 'slow') {
+            return {
+                title: 'Validating your ID on a slow connection',
+                text: 'Your network/signal appears slow. We are reading both sides; please keep this page open. ' +
+                    'If anything fails, you will return here with the full reason.'
+            };
+        }
+
+        if (profile.level === 'fast') {
+            return {
+                title: 'Validating your ID',
+                text: 'Good connection. Checking CDM school name, logo, matching details, CDM President name, and signature.'
+            };
+        }
+
+        return {
+            title: 'Validating your ID',
+            text: 'Checking both sides, your matching details, CDM school name/logo, CDM President name, and signature. ' +
+                'Speed depends on your network/signal.'
+        };
+
+    }
+
+    /* =====================================================
        ID PHOTO - CHOOSE OR TAKE
     ===================================================== */
 
@@ -1863,9 +2008,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             return;
         }
 
-        // Compress locally before upload so the stored ID image is smaller
-        // instead of a full-size phone photo.
-        function compressPhoto(file, done) {
+        // Compress locally before upload. Slower connections use a smaller,
+        // still-readable image; faster connections can preserve more detail.
+        function compressPhoto(file, done, profileLevel) {
 
             if (!file || file.type.indexOf('image/') !== 0 || typeof Image === 'undefined') {
                 done(file);
@@ -1877,7 +2022,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             image.onload = function () {
 
-                const maxSide = 1000;
+                let maxSide = 1000;
+                let quality = 0.78;
+
+                if (profileLevel === 'slow') {
+                    maxSide = 900;
+                    quality = 0.74;
+                } else if (profileLevel === 'fast') {
+                    maxSide = 1200;
+                    quality = 0.84;
+                }
+
                 const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
                 const width = Math.max(1, Math.round(image.width * scale));
                 const height = Math.max(1, Math.round(image.height * scale));
@@ -1903,7 +2058,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         lastModified: Date.now()
                     }));
 
-                }, 'image/jpeg', 0.78);
+                }, 'image/jpeg', quality);
 
             };
 
@@ -1926,6 +2081,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 nameEl.textContent = 'Preparing photo...';
             }
 
+            const profileLevel = syncNetworkProfile().level;
+
             compressPhoto(file, function (compressed) {
 
                 const transfer = new DataTransfer();
@@ -1942,7 +2099,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     preview.hidden = false;
                 }
 
-            });
+            }, profileLevel);
 
         }
 
@@ -2448,23 +2605,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (result.isConfirmed) {
 
+                const networkProfile = syncNetworkProfile();
+
+                if (!networkProfile.online) {
+                    Swal.fire({
+                        ...alertTheme,
+                        icon: 'error',
+                        title: 'No Network Connection',
+                        text: 'Your network/signal is offline. Nothing was submitted. ' +
+                            'Please reconnect and try again from sign up.',
+                        confirmButtonText: 'OK'
+                    });
+                    return;
+                }
+
                 submitBtn.disabled = true;
 
                 submitBtn.textContent =
                     'VALIDATING ID...';
 
+                const loadingCopy = networkLoadingCopy(networkProfile);
+
                 Swal.fire({
                     ...alertTheme,
                     icon: 'info',
-                    title: 'Validating your ID',
-                    text: 'Checking your Information. This usually takes a few seconds.',
+                    title: loadingCopy.title,
+                    text: loadingCopy.text,
                     allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    showConfirmButton: false,
                     didOpen: function () {
                         Swal.showLoading();
                     }
                 });
 
-                // Submit through the native form method.
+                // Keep the loading state until the server/AI responds. On any
+                // error, registration returns to this sign-up page with reasons;
+                // it never advances to the next procedure automatically.
                 HTMLFormElement.prototype.submit.call(form);
             }
 
@@ -2492,32 +2669,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ...alertTheme,
         icon: 'error',
         title: 'Registration Failed',
-        text: <?= json_encode(
-            $error,
+        html: <?= json_encode(
+            nl2br(htmlspecialchars(
+                $error,
+                ENT_QUOTES | ENT_SUBSTITUTE,
+                'UTF-8'
+            )),
             JSON_HEX_TAG |
             JSON_HEX_APOS |
             JSON_HEX_QUOT |
             JSON_HEX_AMP
         ) ?>,
-        confirmButtonText: 'OK'
-    });
-
-    <?php endif; ?>
-
-    <?php if ($queueNotice !== ''): ?>
-
-    Swal.fire({
-        ...alertTheme,
-        icon: 'info',
-        title: 'For Admin Review',
-        text: <?= json_encode(
-            $queueNotice,
-            JSON_HEX_TAG |
-            JSON_HEX_APOS |
-            JSON_HEX_QUOT |
-            JSON_HEX_AMP
-        ) ?>,
-        confirmButtonText: 'OK'
+        confirmButtonText: 'OK',
+        allowOutsideClick: false
     });
 
     <?php endif; ?>
