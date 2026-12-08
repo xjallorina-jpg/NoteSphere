@@ -224,11 +224,12 @@ function ns_gemini_id_validate(
         return ns_gemini_unavailable('Could not prepare the AI validation request.', false);
     }
 
-    $primary = trim((string) ns_env('GEMINI_MODEL', 'gemini-3.8-flash'));
+    $primary = trim((string) ns_env('GEMINI_MODEL', 'gemini-3.5-flash-lite'));
 
-    // Fallbacks only cover an unavailable/deployed model name; they do not
-    // give a student multiple chances when the service itself is down.
-    $models = [$primary, 'gemini-flash-latest', 'gemini-2.5-flash'];
+    // If the configured model is temporarily unavailable, try one bounded
+    // fallback. Do not retry the same model or send another attempt after a
+    // connection/timeout failure.
+    $models = [$primary, 'gemini-3.5-flash-lite'];
     $models = array_values(array_unique(array_filter($models)));
     $timeouts = ns_gemini_id_timeouts($networkProfile);
     $lastReason = '';
@@ -283,12 +284,13 @@ function ns_gemini_id_validate(
             continue;
         }
 
-        // Service-wide outage/rate limit: extra attempts only make students wait.
+        // Model/service unavailable or rate limited: try the other model once,
+        // then return a clear error without allowing an unverified registration.
         if ($httpCode === 429 || $httpCode >= 500) {
             $lastReason = $httpCode === 429
                 ? 'Gemini is temporarily busy. Please try again shortly.'
                 : 'Gemini is temporarily unavailable. Please try again shortly.';
-            break;
+            continue;
         }
 
         if ($httpCode >= 400) {
