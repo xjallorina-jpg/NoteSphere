@@ -21,8 +21,15 @@ session_start();
 
 require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/notification_counts.php';
+require_once __DIR__ . '/../includes/help_board_schema.php';
 
 /** @var PDO $conn */
+
+try {
+    ns_help_board_ensure_schema($conn);
+} catch (Throwable $schemaError) {
+    error_log('[NoteSphere Professor Help Board] Schema setup failed: ' . $schemaError->getMessage());
+}
 
 // =========================================================
 // PROFESSOR SECURITY CHECK

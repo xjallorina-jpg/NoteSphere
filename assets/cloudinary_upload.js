@@ -106,6 +106,20 @@
         }
     }
 
+    var MAX_UPLOAD_ATTEMPTS = 3;
+
+    function uploadRetryDelay(attempt) {
+        var ms = Math.min(4000, 500 * Math.pow(2, attempt));
+        return new Promise(function (resolve) { setTimeout(resolve, ms); });
+    }
+
+    function uploadTimeoutMs(file) {
+        var sizeMb = file && typeof file.size === 'number' ? file.size / 1048576 : 0;
+        // Large voice recordings, documents, and videos need more time. Do not
+        // reject merely because a slow connection is still transferring data.
+        return Math.max(120000, Math.min(600000, 60000 + sizeMb * 3000));
+    }
+
     function uploadFile(file, config) {
         // Reject oversized files before uploading so the page never hangs.
         checkFileSize(file);
@@ -134,19 +148,85 @@
 
         // Use the NATIVE fetch so our own window.fetch override does not
         // intercept this Cloudinary request and recurse infinitely.
-        return nativeFetch(endpoint, { method: 'POST', body: form })
-            .then(function (response) {
-                return response.json().then(function (data) {
-                    if (!response.ok || !data.secure_url) {
-                        var message = data && data.error && data.error.message
-                            ? data.error.message
-                            : 'Cloud upload failed.';
-                        throw new Error(message);
+        // Retry only transient network/server/rate-limit failures. Invalid file
+        // type, oversized files, and other permanent rejections return at once.
+        var timeoutMs = uploadTimeoutMs(file);
+
+        function attempt(attemptNumber) {
+            var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            var timer = null;
+            var timedOut = false;
+
+            if (controller) {
+                timer = setTimeout(function () {
+                    timedOut = true;
+                    controller.abort();
+                }, timeoutMs);
+            }
+
+            var request = {
+                method: 'POST',
+                body: form
+            };
+            if (controller) request.signal = controller.signal;
+
+            function clearTimer() {
+                if (timer) clearTimeout(timer);
+            }
+
+            return nativeFetch(endpoint, request)
+                .then(function (response) {
+                    return response.json().then(function (data) {
+                        if (!response.ok || !data.secure_url) {
+                            var message = data && data.error && data.error.message
+                                ? data.error.message
+                                : 'Cloud upload failed.';
+                            var error = new Error(message);
+                            error.transient = response.status === 408
+                                || response.status === 429
+                                || response.status >= 500;
+                            error.permanent = !error.transient;
+                            throw error;
+                        }
+
+                        return data.secure_url;
+                    }, function (parseError) {
+                        var error = new Error('The upload server returned an unreadable response. Please try again.');
+                        error.transient = true;
+                        error.cause = parseError;
+                        throw error;
+                    });
+                }, function (networkError) {
+                    var error = networkError instanceof Error ? networkError : new Error(String(networkError));
+                    error.transient = true;
+                    if (timedOut) error.message = 'Upload timed out. Check your connection/signal and try again.';
+                    throw error;
+                })
+                .catch(function (error) {
+                    clearTimer();
+
+                    if (attemptNumber + 1 < MAX_UPLOAD_ATTEMPTS && error.transient && !error.permanent) {
+                        showBusy('Upload was interrupted. Retrying…');
+                        return uploadRetryDelay(attemptNumber).then(function () {
+                            return attempt(attemptNumber + 1);
+                        });
                     }
 
-                    return data.secure_url;
+                    if (timedOut) {
+                        error.message = 'Upload timed out. Check your connection/signal and try again.';
+                    }
+                    throw error;
+                })
+                .then(function (result) {
+                    clearTimer();
+                    return result;
+                }, function (error) {
+                    clearTimer();
+                    throw error;
                 });
-            });
+        }
+
+        return attempt(0);
     }
 
     function baseFieldName(name) {
@@ -239,8 +319,8 @@
         var entries = [];
 
         formData.forEach(function (value, key) {
-            if (typeof File !== 'undefined' && value instanceof File) {
-                files.push({ key: key, file: value });
+            if (typeof Blob !== 'undefined' && value instanceof Blob) {
+                files.push({ key: key, file: value, name: value.name || key + '.bin' });
             } else {
                 entries.push([key, value]);
             }

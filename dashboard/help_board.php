@@ -22,8 +22,41 @@
 session_name('NOTESPHERESESSID');
 session_start();
 
+// Help Board must always return to a usable page, never a blank/raw-error page.
+ob_start();
+set_exception_handler(static function (Throwable $error): void {
+    error_log('[NoteSphere Help Board] Uncaught ' . get_class($error) . ': ' . $error->getMessage());
+
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        $_SESSION['help_board_message'] =
+            'We couldn\'t complete that action on Help Board. Please check your connection and try again.';
+        $_SESSION['help_board_message_type'] = 'error';
+    }
+
+    // Discard partial output (including partial HTML) and return safely.
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+
+    if (!headers_sent()) {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            header('Location: help_board.php');
+        } else {
+            http_response_code(500);
+            echo '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Help Board</title></head>'
+                . '<body><main><h1>Help Board is temporarily unavailable</h1>'
+                . '<p>We couldn\'t complete that action. Please check your connection and try again.</p>'
+                . '<p><a href="help_board.php">Back to Help Board</a></p></main></body></html>';
+        }
+    } else {
+        echo 'Help Board could not complete this action. Please return to Help Board and try again.';
+    }
+    exit;
+});
+
 require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/notification_counts.php';
+require_once __DIR__ . '/../includes/help_board_schema.php';
 require_once __DIR__ . '/../includes/gemini_content_moderation.php';
 
 require_once __DIR__ . '/../includes/id_alert.php';
@@ -54,6 +87,9 @@ $ns_badge_counts = ns_notification_counts($conn, $user_id);
 // These fields are specific to Help Board moderation. They do not
 // disable the student's NoteSphere account.
 try {
+    // Create missing Help Board tables/columns on older or shared installations.
+    ns_help_board_ensure_schema($conn);
+
     $conn->exec("
         CREATE TABLE IF NOT EXISTS help_board_bans (
             student_id INT NOT NULL PRIMARY KEY,
@@ -68,21 +104,6 @@ try {
             INDEX idx_help_board_bans_status (is_banned)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ");
-
-    $questionColumns = $conn->query("SHOW COLUMNS FROM help_questions")->fetchAll(PDO::FETCH_COLUMN, 0);
-    if (!in_array('moderation_status', $questionColumns, true)) {
-        // Existing posts remain visible; only newly submitted posts are pending.
-        $conn->exec("ALTER TABLE help_questions ADD COLUMN moderation_status VARCHAR(20) NOT NULL DEFAULT 'approved'");
-    }
-    if (!in_array('moderation_note', $questionColumns, true)) {
-        $conn->exec("ALTER TABLE help_questions ADD COLUMN moderation_note VARCHAR(500) NULL");
-    }
-    if (!in_array('moderated_at', $questionColumns, true)) {
-        $conn->exec("ALTER TABLE help_questions ADD COLUMN moderated_at DATETIME NULL");
-    }
-    if (!in_array('moderated_by', $questionColumns, true)) {
-        $conn->exec("ALTER TABLE help_questions ADD COLUMN moderated_by INT NULL");
-    }
 } catch (PDOException $schemaError) {
     error_log('[NoteSphere Help Board] Moderation schema setup failed: ' . $schemaError->getMessage());
 }
@@ -224,8 +245,7 @@ $flash_message =
 $flash_type =
     $_SESSION['help_board_message_type'] ?? 'success';
 
-$showPostedSweetAlert =
-    isset($_GET['posted']) && $flash_message !== '';
+$showFlashSweetAlert = $flash_message !== '';
 
 unset($_SESSION['help_board_message']);
 unset($_SESSION['help_board_message_type']);
@@ -683,9 +703,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'error';
         }
 
-        // No blank/white screen: redirect straight back to THIS post.
-        // Absolute path avoids a relative redirect resolving blank on Vercel.
-        header("Location: /dashboard/help_board.php#post-" . $question_id);
+        // No blank/white screen: return to this post on Help Board.
+        // Keep the application base path (/NoteSphere locally; project root on Vercel).
+        header("Location: help_board.php#post-" . $question_id);
         exit();
     }
 
@@ -697,25 +717,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $warning_id =
             (int) ($_POST['warning_id'] ?? 0);
 
-        if ($warning_id > 0) {
+        if ($warning_id <= 0) {
+            $_SESSION['help_board_message'] = 'Invalid warning.';
+            $_SESSION['help_board_message_type'] = 'error';
+            header("Location: help_board.php");
+            exit();
+        }
 
-            try {
+        try {
+            $stmt = $conn->prepare("
+                UPDATE student_warnings
+                SET dismissed = 1
+                WHERE id = ?
+                AND student_id = ?
+            ");
 
-                $stmt = $conn->prepare("
-                    UPDATE student_warnings
-                    SET dismissed = 1
-                    WHERE id = ?
-                    AND student_id = ?
-                ");
+            $stmt->execute([
+                $warning_id,
+                $user_id
+            ]);
 
-                $stmt->execute([
-                    $warning_id,
-                    $user_id
-                ]);
-
-            } catch (PDOException $e) {
-                // Ignore.
-            }
+            $_SESSION['help_board_message'] = 'Warning dismissed.';
+            $_SESSION['help_board_message_type'] = 'success';
+        } catch (PDOException $e) {
+            error_log('[NoteSphere Help Board] Dismiss warning failed: ' . $e->getMessage());
+            $_SESSION['help_board_message'] = 'Unable to dismiss this warning. Please try again.';
+            $_SESSION['help_board_message_type'] = 'error';
         }
 
         header("Location: help_board.php");
@@ -824,6 +851,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header("Location: help_board.php");
         exit();
     }
+
+    // Unknown/forged POST actions always return to Help Board with feedback.
+    $_SESSION['help_board_message'] = 'Invalid action. Please try again.';
+    $_SESSION['help_board_message_type'] = 'error';
+    header("Location: help_board.php");
+    exit();
 }
 
 // =========================================================
@@ -3387,7 +3420,7 @@ if (!empty($questions)) {
              POST RESULT BANNER (server-rendered, always visible)
         ================================================= -->
 
-        <?php if ($flash_message !== '' && !$showPostedSweetAlert): ?>
+        <?php if ($flash_message !== '' && !$showFlashSweetAlert): ?>
 
             <div
                 class="post-result-banner <?php echo $flash_type === 'error' ? 'error' : ($flash_type === 'info' ? 'info' : 'success'); ?>"
@@ -4452,7 +4485,7 @@ if (!empty($questions)) {
     }, true);
     </script>
 
-    <?php if ($showPostedSweetAlert): ?>
+    <?php if ($showFlashSweetAlert): ?>
     <script>
     (function () {
         'use strict';
@@ -4479,7 +4512,7 @@ if (!empty($questions)) {
         if (window.Swal) {
             Swal.fire({
                 icon: isError ? 'error' : 'success',
-                title: isError ? 'Unable to Post' : 'Question Submitted!',
+                title: isError ? 'Unable to Complete Action' : 'Success',
                 text: message,
                 confirmButtonText: 'OK',
                 confirmButtonColor: isLightTheme ? (isError ? '#dc2626' : '#24a812') : (isError ? '#ff6464' : '#39ff14'),

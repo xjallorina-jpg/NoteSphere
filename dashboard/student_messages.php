@@ -62,9 +62,12 @@ function nsMsgBytes(int|float|null $bytes): string {
 }
 function nsMsgAttachmentKind(string $mime, string $ext): ?string {
     $mime = strtolower(trim($mime));
+    // Browser MediaRecorder often reports e.g. audio/webm;codecs=opus.
+    // MIME parameters do not change the underlying attachment kind.
+    $mimeBase = trim(explode(';', $mime, 2)[0]);
     $ext = strtolower(trim($ext));
     $images = ['image/jpeg','image/png','image/gif','image/webp'];
-    $audio = ['audio/webm','audio/ogg','audio/mpeg','audio/mp4','audio/aac','audio/wav','audio/x-wav','audio/3gpp','video/webm'];
+    $audio = ['audio/webm','audio/ogg','audio/mpeg','audio/mp3','audio/mp4','audio/aac','audio/x-aac','audio/wav','audio/wave','audio/x-wav','audio/3gpp','audio/x-mpeg','audio/x-m4a','audio/m4a','video/webm'];
     $video = ['video/mp4','video/webm','video/quicktime'];
     $docs = [
         'application/pdf','text/plain','application/zip','application/x-zip-compressed',
@@ -74,11 +77,11 @@ function nsMsgAttachmentKind(string $mime, string $ext): ?string {
         'application/vnd.oasis.opendocument.text','application/vnd.oasis.opendocument.spreadsheet',
         'application/vnd.oasis.opendocument.presentation','application/octet-stream'
     ];
-    if (in_array($mime, $images, true) && in_array($ext, ['jpg','jpeg','png','gif','webp'], true)) return 'image';
-    if (in_array($mime, $audio, true) && in_array($ext, ['webm','ogg','mp3','m4a','mp4','aac','wav','3gp'], true)) return 'audio';
-    if (in_array($mime, $video, true) && in_array($ext, ['mp4','webm','mov'], true)) return 'video';
+    if (in_array($mimeBase, $images, true) && in_array($ext, ['jpg','jpeg','png','gif','webp'], true)) return 'image';
+    if (in_array($mimeBase, $audio, true) && in_array($ext, ['webm','ogg','mp3','m4a','mp4','aac','wav','3gp'], true)) return 'audio';
+    if (in_array($mimeBase, $video, true) && in_array($ext, ['mp4','webm','mov'], true)) return 'video';
     $allowedExts = ['pdf','txt','zip','doc','docx','ppt','pptx','xls','xlsx','odt','ods','odp'];
-    if (in_array($ext, $allowedExts, true) && (in_array($mime, $docs, true) || $mime === 'application/octet-stream')) return 'file';
+    if (in_array($ext, $allowedExts, true) && (in_array($mimeBase, $docs, true) || $mimeBase === 'application/octet-stream')) return 'file';
     return null;
 }
 /**
@@ -401,8 +404,9 @@ try {
                 if(ns_storage_limit_active()&&($quota<1||$used+$size>$quota))nsMsgJson(['ok'=>false,'error'=>'Not enough personal storage. Used: '.nsMsgBytes($used).'; quota: '.nsMsgBytes($quota).'.'],413);
                 if(ns_storage_limit_active()&&($total<1||$systemUsed+$size>$total))nsMsgJson(['ok'=>false,'error'=>'System storage is full or has no valid limit. Contact the Admin.'],413);
             }catch(Throwable $e){error_log('NoteSphere group attachment storage check: '.$e->getMessage());nsMsgJson(['ok'=>false,'error'=>'Could not verify storage limits. Upload stopped.'],500);}
+            $absolutePath='';
             if(!empty($file['cloud_url'])){
-                $relativePath=(string)$file['cloud_url'];$absolutePath='';
+                $relativePath=(string)$file['cloud_url'];
             }else{
                 $uploadDir=$projectRoot.DIRECTORY_SEPARATOR.'uploads'.DIRECTORY_SEPARATOR.'messages'.DIRECTORY_SEPARATOR.$currentUserId;
                 if(!is_dir($uploadDir)&&!mkdir($uploadDir,0750,true)&&!is_dir($uploadDir))nsMsgJson(['ok'=>false,'error'=>'Could not create the message upload folder.'],500);
@@ -547,9 +551,9 @@ try {
                 nsMsgJson(['ok'=>false,'error'=>'Could not verify the current storage limits. The upload was stopped. Check the Admin storage settings and storage_helper.php.'], 500);
             }
 
+            $absolutePath = '';
             if (!empty($file['cloud_url'])) {
                 $relativePath = (string)$file['cloud_url'];
-                $absolutePath = '';
             } else {
                 $uploadDir = $projectRoot . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'messages' . DIRECTORY_SEPARATOR . $currentUserId;
                 if (!is_dir($uploadDir) && !mkdir($uploadDir, 0750, true) && !is_dir($uploadDir)) nsMsgJson(['ok'=>false,'error'=>'Could not create the message upload folder.'], 500);
@@ -1170,9 +1174,15 @@ html.ns-messenger-dark .messages-area.theme-sand{--chat-bg:#29251a;--bubble-out:
     const oldLabel=uploadHint.textContent;uploadHint.textContent='Uploading '+(file.name||'attachment')+'…';attachBtn.disabled=true;recordBtn.disabled=true;sendBtn.disabled=true;
     try {
       const response=await fetch(apiUrl,{method:'POST',body:form,credentials:'same-origin',headers:{'Accept':'application/json'}});
-      const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||'Upload failed.');
+      const raw=await response.text();
+      let data={};
+      try{data=raw?JSON.parse(raw):{};}catch(_){
+        const error=new Error(response.ok ? 'The server returned an unreadable upload response. Please try again.' : 'Upload was interrupted or rejected (HTTP '+response.status+'). Please check your connection/signal and try again.');
+        error.httpStatus=response.status;throw error;
+      }
+      if(!response.ok||!data.ok)throw new Error(data.error||('Upload failed'+(response.status?' (HTTP '+response.status+')':'')+'. Please try again.'));
       messageInput.value='';messageInput.style.height='auto';showNotice('Attachment sent.','success');await loadMessages(false);await loadConversations();
-    } catch(error){showNotice(error.message);}
+    } catch(error){showNotice(error.message||'Upload failed. Please check your connection/signal and try again.');}
     finally{uploadHint.textContent=oldLabel;attachBtn.disabled=!activePeer;recordBtn.disabled=!activePeer;sendBtn.disabled=!activePeer;}
   }
   function audioExtension(mime) {
@@ -1193,11 +1203,11 @@ html.ns-messenger-dark .messages-area.theme-sand{--chat-bg:#29251a;--bubble-out:
       mediaRecorder.onerror=()=>showNotice('The browser could not record audio.');
       mediaRecorder.onstop=async()=>{
         isRecording=false;recordBtn.classList.remove('recording');recordBtn.innerHTML='🎙 <span>Voice</span>';
-        recordingStream.getTracks().forEach(track=>track.stop());recordingStream=null;
+        if(recordingStream){recordingStream.getTracks().forEach(track=>track.stop());recordingStream=null;}
         const mime=mediaRecorder.mimeType||'audio/webm';const blob=new Blob(recordedChunks,{type:mime});
         if(blob.size>0){const file=new File([blob],'voice-message.'+audioExtension(mime),{type:mime});await uploadAttachment(file);}else showNotice('No audio was recorded. Try again.');
       };
-      mediaRecorder.start();isRecording=true;recordBtn.classList.add('recording');recordBtn.innerHTML='■ <span>Stop & Send</span>';showNotice('Recording voice message… Press Stop & Send when finished.','success');
+      mediaRecorder.start(250);isRecording=true;recordBtn.classList.add('recording');recordBtn.innerHTML='■ <span>Stop & Send</span>';showNotice('Recording voice message… Press Stop & Send when finished.','success');
     } catch(error) { if(recordingStream)recordingStream.getTracks().forEach(track=>track.stop());recordingStream=null;showNotice('Microphone access was not granted. Allow microphone access and try again.'); }
   });
   window.addEventListener('beforeunload',()=>{if(recordingStream)recordingStream.getTracks().forEach(track=>track.stop());});

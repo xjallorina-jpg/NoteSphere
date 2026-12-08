@@ -9,6 +9,7 @@ session_start();
 date_default_timezone_set('Asia/Manila');
 require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/notification_counts.php';
+require_once __DIR__ . '/../includes/help_board_schema.php';
 /** @var PDO $conn */
 
 if (!isset($_SESSION['user_id'], $_SESSION['role']) || $_SESSION['role'] !== 'student') {
@@ -17,6 +18,7 @@ if (!isset($_SESSION['user_id'], $_SESSION['role']) || $_SESSION['role'] !== 'st
 }
 
 $user_id = (int) $_SESSION['user_id'];
+$notification_csrf = ns_notification_csrf_token();
 
 if (!function_exists('h')) {
     function h(mixed $value): string {
@@ -32,6 +34,60 @@ try {
     $student_name = $user['full_name'] ?? 'Student';
 } catch (Throwable $e) {
     // Keep the page available if the profile lookup fails.
+}
+
+// Notification actions: individual/all read + individual/all delete.
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    $postedCsrf = (string)($_POST['csrf_token'] ?? $_POST['csrf'] ?? '');
+    $action = (string)($_POST['action'] ?? '');
+    $notification_id = (int)($_POST['notification_id'] ?? 0);
+
+    if (!hash_equals($notification_csrf, $postedCsrf)) {
+        $_SESSION['notifications_message'] = 'Invalid request. Please reload and try again.';
+        $_SESSION['notifications_message_type'] = 'error';
+    } else {
+        try {
+            // Make sure older/shared installations have all notification tables.
+            try { ns_help_board_ensure_schema($conn); } catch (Throwable $schemaError) {
+                error_log('[NoteSphere Student Notifications] Schema setup failed: ' . $schemaError->getMessage());
+            }
+
+            if ($action === 'mark_read') {
+                if ($notification_id < 1) throw new RuntimeException('Invalid notification.');
+                $stmt = $conn->prepare('UPDATE notifications SET is_read = 1 WHERE notification_id = ? AND user_id = ?');
+                $stmt->execute([$notification_id, $user_id]);
+                try { $conn->prepare('UPDATE help_notifications SET is_read = 1 WHERE id = ? AND user_id = ?')->execute([$notification_id, $user_id]); } catch (Throwable $ignored) {}
+                $_SESSION['notifications_message'] = 'Notification marked as read.';
+                $_SESSION['notifications_message_type'] = 'success';
+            } elseif ($action === 'mark_all') {
+                $conn->prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ?')->execute([$user_id]);
+                try { $conn->prepare('UPDATE help_notifications SET is_read = 1 WHERE user_id = ?')->execute([$user_id]); } catch (Throwable $ignored) {}
+                $_SESSION['notifications_message'] = 'All notifications marked as read.';
+                $_SESSION['notifications_message_type'] = 'success';
+            } elseif ($action === 'delete') {
+                if ($notification_id < 1) throw new RuntimeException('Invalid notification.');
+                $stmt = $conn->prepare('DELETE FROM notifications WHERE notification_id = ? AND user_id = ?');
+                $stmt->execute([$notification_id, $user_id]);
+                try { $conn->prepare('DELETE FROM help_notifications WHERE id = ? AND user_id = ?')->execute([$notification_id, $user_id]); } catch (Throwable $ignored) {}
+                $_SESSION['notifications_message'] = 'Notification deleted.';
+                $_SESSION['notifications_message_type'] = 'success';
+            } elseif ($action === 'delete_all') {
+                $conn->prepare('DELETE FROM notifications WHERE user_id = ?')->execute([$user_id]);
+                try { $conn->prepare('DELETE FROM help_notifications WHERE user_id = ?')->execute([$user_id]); } catch (Throwable $ignored) {}
+                $_SESSION['notifications_message'] = 'All notifications deleted.';
+                $_SESSION['notifications_message_type'] = 'success';
+            } else {
+                throw new RuntimeException('Invalid action.');
+            }
+        } catch (Throwable $e) {
+            error_log('[NoteSphere Student Notifications] Action failed: ' . $e->getMessage());
+            $_SESSION['notifications_message'] = 'We couldn\'t update notifications. Please try again.';
+            $_SESSION['notifications_message_type'] = 'error';
+        }
+    }
+
+    header('Location: student_notifications.php');
+    exit();
 }
 
 // Open only a notification owned by the signed-in student and mark it read.
@@ -82,6 +138,13 @@ if (isset($_GET['mark_all']) && $_GET['mark_all'] === '1') {
 $notifications = [];
 $notifications_load_error = false;
 try {
+    // Create missing notification + Help Board tables on older installations.
+    ns_help_board_ensure_schema($conn);
+} catch (Throwable $schemaError) {
+    error_log('[NoteSphere Student Notifications] Schema setup failed: ' . $schemaError->getMessage());
+}
+
+try {
     $stmt = $conn->prepare("
         SELECT
             n.notification_id, n.type, n.title, n.message, n.announcement_id, n.question_id, n.comment_id,
@@ -115,7 +178,11 @@ try {
 }
 
 $ns_badge_counts = ns_notification_counts($conn, $user_id);
-$unread_count = 0;
+$unread_count = count(array_filter($notifications, static fn(array $notification): bool => empty($notification['is_read'])));
+
+$notification_flash_message = (string)($_SESSION['notifications_message'] ?? '');
+$notification_flash_type = (string)($_SESSION['notifications_message_type'] ?? 'success');
+unset($_SESSION['notifications_message'], $_SESSION['notifications_message_type']);
 
 $profile_initial = 'S';
 if (trim($student_name) !== '') {
@@ -154,6 +221,7 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--text);min-height:100vh;b
 .page{width:100%;max-width:750px;margin:auto;padding:28px 15px 60px}.heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:10px}.heading h1{font-size:27px;color:var(--text)}.mark-read{color:var(--green);text-decoration:none;font-size:12px;font-weight:700;padding:7px 10px;border-radius:7px;white-space:nowrap}.mark-read:hover{background:var(--green-soft)}
 .notification{display:flex;gap:13px;padding:16px;background:var(--card);border:1px solid var(--border);border-radius:14px;margin-bottom:10px;text-decoration:none;color:var(--text);transition:.2s;position:relative;box-shadow:0 4px 14px var(--shadow)}.notification:hover{background:var(--card-hover);border-color:var(--border-hover);transform:translateY(-1px)}.notification.unread{background:var(--green-soft);border-left:4px solid var(--green)}.notification-icon-box{width:45px;height:45px;border-radius:50%;background:var(--icon-bg);color:var(--green);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:20px}.notification-content{flex:1;min-width:0}.notification-title{font-weight:700;font-size:14px;margin-bottom:4px;color:var(--text);padding-right:20px;overflow-wrap:anywhere}.notification-message{color:var(--sub-text);font-size:13px;line-height:1.45;overflow-wrap:anywhere}.notification-post{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--button);color:var(--sub-text);font-size:11px;line-height:1.45;overflow-wrap:anywhere}.notification-post strong{color:var(--text)}.comment-preview{margin-top:7px;padding:9px 10px;border-left:2px solid var(--green);background:var(--button);border-radius:7px;color:var(--sub-text);font-size:12px;line-height:1.45;overflow-wrap:anywhere}.comment-label{display:block;color:var(--green);font-size:10px;font-weight:700;margin-bottom:3px;text-transform:uppercase}.commenter-name{color:var(--text);font-weight:700}.notification-time{color:var(--muted);font-size:10px;margin-top:7px}.unread-dot{width:9px;height:9px;border-radius:50%;background:var(--green);position:absolute;right:15px;top:19px}
 .empty{background:var(--card);border:1px solid var(--border);border-radius:15px;padding:55px 20px;text-align:center;color:var(--muted);box-shadow:0 4px 14px var(--shadow)}.empty-icon{width:70px;height:70px;margin:0 auto 15px;border-radius:50%;background:var(--icon-bg);display:flex;align-items:center;justify-content:center;font-size:32px}.empty h3{color:var(--text);margin-bottom:7px;font-size:16px}.empty p{color:var(--sub-text);font-size:13px;line-height:1.5;max-width:420px;margin:auto}
+.heading-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.heading-actions form{margin:0}.heading-actions button,.notification-actions button{border:1px solid var(--border);background:var(--button);color:var(--text);border-radius:8px;padding:7px 10px;font-size:11px;font-weight:700;cursor:pointer}.heading-actions button:hover,.notification-actions button:hover{background:var(--button-hover);border-color:var(--border-hover)}.heading-actions button.danger,.notification-actions button.danger{color:#ff7b7b;border-color:#ff7b7b55}.notification-actions{display:flex;gap:7px;flex-wrap:wrap;margin:-3px 0 12px 58px}.notification-actions form{margin:0}.notification-flash{padding:12px 14px;border-radius:12px;margin-bottom:12px;border:1px solid var(--border);background:var(--card);font-size:12px}.notification-flash.success{border-color:var(--green);color:var(--green)}.notification-flash.error{border-color:#ff7b7b;color:#ff9b9b}
 @media(max-width:850px){.topbar{padding:0 15px}.top-left{width:150px}.top-right{width:150px}}
 @media(max-width:750px){.topbar{padding:0 10px}.top-left,.top-right{width:auto}.brand{display:none}.profile-name{display:none}.nav-item{width:70px}.nav-item span{font-size:9px}}
 @media(max-width:480px){.topbar{height:62px}.back-btn{width:38px;height:38px}.profile-circle{width:34px;height:34px}.top-nav{gap:2px}.nav-item{width:58px;height:54px}.nav-item svg{width:19px;height:19px}.nav-item span{font-size:8px}.notification-count{right:11px}.page{padding:20px 10px 50px}.heading h1{font-size:23px}.heading{align-items:flex-start}.mark-read{font-size:11px}.notification{padding:13px;gap:10px}.notification-icon-box{width:40px;height:40px;font-size:18px}.notification-title{font-size:13px}.notification-message{font-size:12px}.notification-post{font-size:10px}.comment-preview{font-size:11px}}
@@ -281,8 +349,27 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--text);min-height:100vh;b
 <main class="page">
     <div class="heading">
         <h1>Notifications</h1>
-        <?php if ($unread_count > 0): ?><a href="student_notifications.php?mark_all=1" class="mark-read" onclick="return confirm('Mark all notifications as read?');">Mark all as read</a><?php endif; ?>
+        <?php if (!empty($notifications)): ?>
+        <div class="heading-actions">
+            <?php if ($unread_count > 0): ?>
+            <form method="POST" action="student_notifications.php">
+                <input type="hidden" name="csrf_token" value="<?php echo h($notification_csrf); ?>">
+                <input type="hidden" name="action" value="mark_all">
+                <button type="submit" class="mark-read" onclick="return confirm('Mark all notifications as read?');">Mark All Read</button>
+            </form>
+            <?php endif; ?>
+            <form method="POST" action="student_notifications.php" onsubmit="return confirm('Delete all notifications?');">
+                <input type="hidden" name="csrf_token" value="<?php echo h($notification_csrf); ?>">
+                <input type="hidden" name="action" value="delete_all">
+                <button type="submit" class="danger">Delete All</button>
+            </form>
+        </div>
+        <?php endif; ?>
     </div>
+
+    <?php if ($notification_flash_message !== ''): ?>
+        <div class="notification-flash <?php echo $notification_flash_type === 'error' ? 'error' : 'success'; ?>" role="status"><?php echo h($notification_flash_message); ?></div>
+    <?php endif; ?>
 
     <?php if ($notifications_load_error): ?>
         <div class="empty"><div class="empty-icon">⚠️</div><h3>Unable to load notifications</h3><p>The notification query failed. Check your server's error log for the database error. Your announcements and comments have not been deleted.</p></div>
@@ -327,6 +414,12 @@ body{font-family:Arial,Helvetica,sans-serif;color:var(--text);min-height:100vh;b
                 </div>
                 <?php if (empty($notification['is_read'])): ?><div class="unread-dot" aria-label="Unread notification"></div><?php endif; ?>
             </a>
+            <form method="POST" action="student_notifications.php" class="notification-actions">
+                <input type="hidden" name="csrf_token" value="<?php echo h($notification_csrf); ?>">
+                <input type="hidden" name="notification_id" value="<?php echo (int)$notification['notification_id']; ?>">
+                <button type="submit" name="action" value="mark_read">Mark as Read</button>
+                <button type="submit" name="action" value="delete" class="danger" onclick="return confirm('Delete this notification?');">Delete</button>
+            </form>
         <?php endforeach; ?>
     <?php else: ?>
         <div class="empty"><div class="empty-icon">🔔</div><h3>No notifications yet</h3><p>You will see your Help Board comment notifications and other available notifications here.</p></div>
