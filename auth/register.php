@@ -564,47 +564,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         // AI-approved ID: continue with normal registration and OTP verification.
-
-        $limitQuery = $conn->query(
-            'SELECT max_users
-             FROM system_limits
-             ORDER BY id DESC
-             LIMIT 1'
-        );
-
-        $limitRow = $limitQuery->fetch(PDO::FETCH_ASSOC);
-
-        if (
-            !$limitRow ||
-            !isset($limitRow['max_users'])
-        ) {
-            throw new RuntimeException(
-                'The registration limit is not configured. ' .
-                'Please contact the administrator.'
-            );
-        }
-
-        $maxUsers = (int) $limitRow['max_users'];
-
-        if ($maxUsers < 1) {
-            throw new RuntimeException(
-                'Student registration is currently unavailable. ' .
-                'Please contact the administrator.'
-            );
-        }
-
-        $countQuery = $conn->query(
-            'SELECT COUNT(*) FROM users'
-        );
-
-        $currentUsers = (int) $countQuery->fetchColumn();
-
-        if ($currentUsers >= $maxUsers) {
-            throw new RuntimeException(
-                'The system has reached its maximum registered-user ' .
-                'limit. Please contact the administrator.'
-            );
-        }
+        // No maximum registered-user capacity is imposed.
 
         /* 11. CHECK EXISTING EMAIL */
 

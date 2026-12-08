@@ -215,7 +215,6 @@ function ns_gemini_id_validate(
         'contents' => [['parts' => $parts]],
         'generationConfig' => [
             'temperature' => 0,
-            'maxOutputTokens' => 600,
             'responseMimeType' => 'application/json'
         ]
     ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

@@ -364,30 +364,7 @@ function ns_pending_verify_otp(PDO $conn, string $token, string $otp): array
             ];
         }
 
-        $limitStmt = $conn->query(
-            'SELECT max_users FROM `system_limits` ORDER BY id ASC LIMIT 1 FOR UPDATE'
-        );
-        $limitRow = $limitStmt ? $limitStmt->fetch(PDO::FETCH_ASSOC) : false;
-
-        if (!$limitRow || !is_numeric($limitRow['max_users'])) {
-            $conn->rollBack();
-            return [
-                'ok' => false,
-                'error' => 'The registration limit is not configured. Please contact the administrator.'
-            ];
-        }
-
-        $maxUsers = (int) $limitRow['max_users'];
-        $countStmt = $conn->query('SELECT COUNT(*) FROM `users`');
-        $registeredUsers = (int) $countStmt->fetchColumn();
-
-        if ($maxUsers <= 0 || $registeredUsers >= $maxUsers) {
-            $conn->rollBack();
-            return [
-                'ok' => false,
-                'error' => 'The maximum number of user accounts has been reached. Please contact the administrator.'
-            ];
-        }
+        /* No maximum registered-user capacity is imposed. */
 
         $subjects = [];
         foreach (explode(',', strtoupper(trim((string) $row['enrolled_subjects']))) as $rawCode) {

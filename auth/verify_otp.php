@@ -313,39 +313,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $conn->beginTransaction();
 
-                    /*
-                     * Lock the system-limit record so concurrent
-                     * registrations serialize their limit checks.
-                     */
-                    $limitStmt = $conn->query(
-                        'SELECT max_users
-                         FROM system_limits
-                         ORDER BY id ASC
-                         LIMIT 1
-                         FOR UPDATE'
-                    );
-
-                    $limitRow = $limitStmt->fetch(
-                        PDO::FETCH_ASSOC
-                    );
-
-                    if (
-                        !$limitRow ||
-                        !isset($limitRow['max_users']) ||
-                        !is_numeric($limitRow['max_users'])
-                    ) {
-                        throw new RuntimeException(
-                            'The registration limit is missing or invalid.'
-                        );
-                    }
-
-                    $maxUsers = (int) $limitRow['max_users'];
-
-                    if ($maxUsers <= 0) {
-                        throw new RuntimeException(
-                            'The registration limit must be greater than zero.'
-                        );
-                    }
+                    /* No maximum registered-user capacity is imposed. */
 
                     /* Check whether email already exists. */
 
@@ -367,27 +335,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             'This email address is already registered. Please log in or use another email address.';
 
                     } else {
-                        /* Count all registered accounts. */
-
-                        $countStmt = $conn->query(
-                            'SELECT COUNT(*) FROM users'
-                        );
-
-                        $registeredUsers = (int) (
-                            $countStmt->fetchColumn()
-                        );
-
-                        if ($registeredUsers >= $maxUsers) {
-                            $conn->rollBack();
-
-                            $error =
-                                'The maximum number of user accounts has been reached. Please contact the administrator.';
-
-                        } else {
-                            /*
-                             * Insert account only after successful
-                             * OTP verification and validation.
-                             */
+                        /*
+                         * Insert account only after successful
+                         * OTP verification and validation.
+                         */
                             $insertStmt = $conn->prepare(
                                 'INSERT INTO users (
                                     full_name,
@@ -635,7 +586,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <?php
                             exit;
                         }
-                    }
 
                 } catch (PDOException $e) {
                     if ($conn->inTransaction()) {

@@ -586,11 +586,6 @@ if (
                 ? (float) $_POST['professor_storage_gb']
                 : 0;
 
-        $new_max_users =
-            isset($_POST['max_users'])
-                ? (int) $_POST['max_users']
-                : 0;
-
         // =================================================
         // VALIDATION
         // =================================================
@@ -609,21 +604,6 @@ if (
 
             $storage_error =
                 'Professor storage must be greater than 0 GB.';
-
-        } elseif ($new_max_users <= 0) {
-
-            $storage_error =
-                'Maximum users must be greater than 0.';
-
-        } elseif ($new_max_users > 1000000) {
-
-            $storage_error =
-                'Maximum users cannot be more than 1,000,000.';
-
-        } elseif ($new_max_users < $total_users) {
-
-            $storage_error =
-                'Maximum users cannot be lower than the current number of users.';
 
         } else {
 
@@ -697,27 +677,6 @@ if (
                         $new_professor_storage_gb
                     ]);
                 }
-
-                // =========================================
-                // MAX USERS
-                // =========================================
-
-                $update_limits = $conn->prepare("
-                    INSERT INTO system_limits (
-                        id,
-                        max_users
-                    )
-                    VALUES (
-                        1,
-                        ?
-                    )
-                    ON DUPLICATE KEY UPDATE
-                        max_users = VALUES(max_users)
-                ");
-
-                $update_limits->execute([
-                    $new_max_users
-                ]);
 
                 // =========================================
                 // COMMIT
@@ -3850,38 +3809,18 @@ if ($clean_admin_name !== '') {
 
                 </div>
 
-                <!-- MAX USERS -->
+                <!-- USER CAPACITY -->
 
                 <div class="form-group">
 
-                    <label for="max_users">
+                    <label>
                         Maximum System Users
                     </label>
 
-                    <input
-                        type="number"
-                        id="max_users"
-                        name="max_users"
-                        min="<?php
-                            echo max(
-                                1,
-                                $total_users
-                            );
-                        ?>"
-                        max="1000000"
-                        step="1"
-                        value="<?php
-                            echo e(
-                                $max_users
-                            );
-                        ?>"
-                        required
-                    >
-
                     <div class="form-help">
 
-                        Maximum number of accounts that
-                        can exist in the NoteSphere system.
+                        <strong>No maximum user limit.</strong>
+                        Registration does not check a total account cap.
 
                         Current users:
                         <?php
@@ -4134,11 +4073,6 @@ if ($clean_admin_name !== '') {
                         'professor_storage_gb'
                     );
 
-                const maxUsersInput =
-                    document.getElementById(
-                        'max_users'
-                    );
-
                 const addStorage =
                     parseFloat(
                         addStorageInput.value
@@ -4152,12 +4086,6 @@ if ($clean_admin_name !== '') {
                 const professorStorage =
                     parseFloat(
                         professorStorageInput.value
-                    ) || 0;
-
-                const maxUsers =
-                    parseInt(
-                        maxUsersInput.value,
-                        10
                     ) || 0;
 
                 if (addStorage < 0) {
@@ -4216,66 +4144,6 @@ if ($clean_admin_name !== '') {
                     return;
                 }
 
-                if (maxUsers <= 0) {
-
-                    event.preventDefault();
-
-                    Swal.fire({
-
-                        icon: 'error',
-
-                        title:
-                            'Invalid User Limit',
-
-                        text:
-                            'Maximum users must be greater than 0.'
-
-                    });
-
-                    return;
-                }
-
-                if (maxUsers > 1000000) {
-
-                    event.preventDefault();
-
-                    Swal.fire({
-
-                        icon: 'error',
-
-                        title:
-                            'Invalid User Limit',
-
-                        text:
-                            'Maximum users cannot be more than 1,000,000.'
-
-                    });
-
-                    return;
-                }
-
-                if (
-                    maxUsers <
-                    <?php echo (int) $total_users; ?>
-                ) {
-
-                    event.preventDefault();
-
-                    Swal.fire({
-
-                        icon: 'error',
-
-                        title:
-                            'Invalid User Limit',
-
-                        text:
-                            'Maximum users cannot be lower than the current number of users.'
-
-                    });
-
-                    return;
-                }
-
                 event.preventDefault();
 
                 Swal.fire({
@@ -4286,7 +4154,7 @@ if ($clean_admin_name !== '') {
                         'Save Changes?',
 
                     text:
-                        'The storage settings and maximum user limit will be updated.',
+                        'The storage settings will be updated.',
 
                     showCancelButton: true,
 
