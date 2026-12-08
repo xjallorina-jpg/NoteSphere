@@ -341,7 +341,6 @@ $pending_notes = 0;
 $total_storage_tb = $default_system_storage_tb;
 $student_storage_gb = $default_student_storage_gb;
 $professor_storage_gb = $default_professor_storage_gb;
-$max_users = $default_max_users;
 
 $storage_error = '';
 $storage_success = '';
@@ -734,64 +733,6 @@ try {
 } catch (PDOException $e) {
 
     // Keep default values
-}
-
-// =========================================================
-// GET MAXIMUM USERS
-// =========================================================
-
-try {
-
-    $limit_stmt = $conn->query("
-        SELECT max_users
-        FROM system_limits
-        WHERE id = 1
-        LIMIT 1
-    ");
-
-    $limit_data =
-        $limit_stmt->fetch(PDO::FETCH_ASSOC);
-
-    if ($limit_data) {
-
-        $max_users =
-            (int) $limit_data['max_users'];
-    }
-
-} catch (PDOException $e) {
-
-    $max_users =
-        $default_max_users;
-}
-
-// =========================================================
-// USER CAPACITY
-// =========================================================
-
-$remaining_user_slots =
-    max(
-        0,
-        $max_users - $total_users
-    );
-
-$user_capacity_percentage = 0;
-
-if ($max_users > 0) {
-
-    $user_capacity_percentage =
-        (
-            $total_users /
-            $max_users
-        ) * 100;
-
-    $user_capacity_percentage =
-        min(
-            100,
-            max(
-                0,
-                $user_capacity_percentage
-            )
-        );
 }
 
 // =========================================================
@@ -1271,18 +1212,6 @@ if ($storage_percentage >= 90) {
 
     $storage_status = 'Moderate Usage';
 }
-
-// =========================================================
-// USER CAPACITY BAR
-// =========================================================
-
-$user_capacity_width =
-    number_format(
-        $user_capacity_percentage,
-        2,
-        '.',
-        ''
-    );
 
 // =========================================================
 // ADMIN INITIAL
