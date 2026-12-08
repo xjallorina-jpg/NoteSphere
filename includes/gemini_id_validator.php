@@ -225,15 +225,17 @@ function ns_gemini_id_validate(
 
     $primary = trim((string) ns_env('GEMINI_MODEL', 'gemini-3.5-flash-lite'));
 
-    // If the configured model is temporarily unavailable, try one bounded
-    // fallback. Do not retry the same model or send another attempt after a
-    // connection/timeout failure.
-    $models = [$primary, 'gemini-3.5-flash-lite'];
+    // Bounded multi-model verification: try another model when the first is
+    // unavailable or rejects an ID, so one model's false rejection/slowdown
+    // does not automatically block an otherwise valid CDM ID. Correctness is
+    // still decided only by a returned valid=true result; no check is skipped.
+    $models = [$primary, 'gemini-3.5-flash-lite', 'gemini-3.5-flash'];
     $models = array_values(array_unique(array_filter($models)));
+    $modelCount = count($models);
     $timeouts = ns_gemini_id_timeouts($networkProfile);
     $lastReason = '';
 
-    foreach ($models as $model) {
+    foreach ($models as $modelIndex => $model) {
         $url = 'https://generativelanguage.googleapis.com/v1beta/models/'
             . rawurlencode($model)
             . ':generateContent?key=' . rawurlencode($apiKey);
@@ -263,8 +265,8 @@ function ns_gemini_id_validate(
 
         curl_close($ch);
 
-        // No connection / timeout / cURL failure: this is a service problem,
-        // not a bad ID. Stop immediately and return to sign-up with the reason.
+        // No connection / timeout / cURL failure: try the next model if one is
+        // available; otherwise return to sign-up. An unverified ID never passes.
         if ($response === false || $curlError !== '' || $httpCode === 0) {
             if ($curlErrno === CURLE_OPERATION_TIMEDOUT) {
                 $lastReason =
@@ -274,7 +276,7 @@ function ns_gemini_id_validate(
                 $lastReason =
                     'Gemini could not be reached. Please check your network/signal and try again.';
             }
-            break;
+            continue;
         }
 
         // Model unavailable for this key/project — try the next model.
@@ -346,17 +348,29 @@ function ns_gemini_id_validate(
 
             // Make sure callers receive concrete details, not only a vague summary.
             $reason = implode("\n", $reasons);
-        } else {
-            $reason = $reasonSummary;
-            $reasons = [];
+
+            // Give an independent model a chance to verify an ID when the
+            // first model rejected it. Return its concrete reasons if no
+            // other model can approve; never convert rejection into a pass.
+            if ($modelIndex + 1 < $modelCount) {
+                continue;
+            }
+
+            return [
+                'status' => 'invalid',
+                'valid' => false,
+                'skipped' => false,
+                'reason' => $reason,
+                'reasons' => $reasons
+            ];
         }
 
         return [
-            'status' => $isValid ? 'valid' : 'invalid',
-            'valid' => $isValid,
+            'status' => 'valid',
+            'valid' => true,
             'skipped' => false,
-            'reason' => $reason,
-            'reasons' => $reasons
+            'reason' => $reasonSummary,
+            'reasons' => []
         ];
     }
 
