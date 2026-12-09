@@ -75,6 +75,8 @@ function queuedSafe(string $value): string
         .note{margin-top:18px;font-size:.78rem}
         .ok{color:#2ecc71}
     </style>
+    <link rel="stylesheet" href="../assets/auth-theme.css">
+    <script>try{if(localStorage.getItem("notesphere-theme")==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}</script>
     <link rel="stylesheet" href="../assets/back-button.css">
     <script src="../assets/display-settings-head.js"></script>
 </head>
@@ -130,5 +132,6 @@ function queuedSafe(string $value): string
     </script>
     <?php endif; ?>
 </div>
+<script src="../assets/auth-theme.js" defer></script>
 </body>
 </html>

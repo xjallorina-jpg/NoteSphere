@@ -556,6 +556,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                         line-height: 1.7;
                                     }
                                 </style>
+                                <link rel="stylesheet" href="../assets/auth-theme.css">
                             </head>
                             <body>
                                 <main class="success-card">
@@ -581,6 +582,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                         window.location.replace('login.php');
                                     });
                                 </script>
+                                <script src="../assets/auth-theme.js" defer></script>
 </body>
                             </html>
                             <?php
