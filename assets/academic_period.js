@@ -10,11 +10,44 @@
     if (!periodElement) return;
 
     var apiUrl = new URL('../api/academic_period.php', window.location.href).href;
-    var lastPeriod = periodElement.textContent ? periodElement.textContent.trim() : '';
     var inFlight = false;
 
+    function readCurrentPeriod() {
+        var semester = periodElement.querySelector('.period-semester');
+        var schoolYear = periodElement.querySelector('.period-year');
+
+        if (semester && schoolYear) {
+            var semesterText = String(semester.textContent || '').trim();
+            var schoolYearText = String(schoolYear.textContent || '').trim();
+            return (semesterText + (schoolYearText !== '' ? ' | ' + schoolYearText : '')).trim();
+        }
+
+        return periodElement.textContent ? periodElement.textContent.trim() : '';
+    }
+
+    var lastPeriod = readCurrentPeriod();
+
     function renderPeriod(period) {
-        periodElement.textContent = period;
+        var periodText = String(period || '').trim();
+        var separatorIndex = periodText.indexOf('|');
+        var semesterText = separatorIndex === -1 ? periodText : periodText.slice(0, separatorIndex).trim();
+        var schoolYearText = separatorIndex === -1 ? '' : periodText.slice(separatorIndex + 1).trim();
+
+        var semester = document.createElement('span');
+        semester.className = 'period-semester';
+        semester.textContent = semesterText;
+
+        var schoolYear = document.createElement('span');
+        schoolYear.className = 'period-year';
+        schoolYear.textContent = schoolYearText;
+
+        if (typeof periodElement.replaceChildren === 'function') {
+            periodElement.replaceChildren(semester, schoolYear);
+        } else {
+            periodElement.textContent = '';
+            periodElement.appendChild(semester);
+            periodElement.appendChild(schoolYear);
+        }
     }
 
     function refreshAcademicPeriod() {

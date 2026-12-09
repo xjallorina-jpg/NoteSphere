@@ -507,41 +507,58 @@ try {
             position:relative;overflow:hidden;
             background:radial-gradient(circle at 12% 10%,rgba(255,110,180,.14),transparent 45%),radial-gradient(circle at 88% 90%,rgba(76,201,255,.14),transparent 45%),var(--card)!important;
             border:1px solid rgba(160,107,255,.32)!important;
-            border-radius:24px!important;padding:34px 36px!important;
+            border-radius:24px!important;padding:30px 34px!important;
             box-shadow:0 24px 60px rgba(4,2,16,.4)!important;
             backdrop-filter:blur(16px);
-            align-items:center!important;gap:28px!important;
+            display:grid!important;
+            grid-template-columns:minmax(0,1fr) minmax(170px,auto)!important;
+            grid-template-rows:auto auto!important;
+            align-items:end!important;justify-content:space-between!important;
+            gap:20px 28px!important;
         }
-        .welcome-box .welcome-copy{min-width:0;max-width:min(72ch,100%);}
         .welcome-box::before{
             content:'ACADEMIC WORKSPACE';
+            grid-column:1 / -1!important;grid-row:1!important;
+            justify-self:center!important;align-self:start!important;
             display:inline-flex;align-items:center;justify-content:center;
-            width:fit-content;max-width:100%;margin-bottom:16px;padding:7px 12px;
+            width:fit-content;max-width:100%;margin:0;padding:7px 13px;
             border:1px solid rgba(160,107,255,.28);border-radius:999px;
             background:rgba(255,255,255,.05);color:var(--muted-strong);
             font-size:.72rem;line-height:1.2;font-weight:800;
             letter-spacing:.12em;text-transform:uppercase;
             white-space:nowrap;
         }
+        .welcome-box .welcome-copy{
+            grid-column:1!important;grid-row:2!important;align-self:end!important;
+            min-width:0;max-width:min(72ch,100%);
+        }
         .welcome-box h1{
-            max-width:100%;margin:0 0 8px!important;
-            font-size:clamp(1.75rem,3.2vw,2.45rem)!important;font-weight:800!important;
-            letter-spacing:-.045em;line-height:1.12;
+            max-width:100%;margin:0 0 7px!important;
+            font-size:clamp(1.65rem,3vw,2.35rem)!important;font-weight:800!important;
+            letter-spacing:-.04em;line-height:1.12;
             overflow-wrap:break-word;word-break:normal;
         }
         .welcome-box p{
             max-width:68ch;margin:0!important;color:var(--muted)!important;
-            font-size:.96rem!important;line-height:1.65!important;
+            font-size:.95rem!important;line-height:1.6!important;
         }
         .welcome-box .semester-badge{
+            grid-column:2!important;grid-row:2!important;
+            align-self:end!important;justify-self:end!important;
+            display:flex!important;flex-direction:column;align-items:center;justify-content:center;
             background:var(--gradient)!important;color:#160a24!important;
-            border:0!important;border-radius:999px!important;
-            padding:10px 15px!important;font-size:.78rem!important;font-weight:800!important;
-            line-height:1.35!important;text-align:center;
+            border:0!important;border-radius:18px!important;
+            padding:11px 16px!important;font-weight:800!important;
+            line-height:1.3!important;text-align:center;
             box-shadow:0 10px 28px var(--glow);
-            flex-shrink:0;max-width:100%;min-width:150px;
+            flex-shrink:0;max-width:100%;min-width:170px;
             white-space:normal!important;overflow-wrap:anywhere;
-            justify-self:end!important;
+        }
+        .welcome-box .semester-badge .period-semester{
+            display:block;font-size:.82rem!important;letter-spacing:-.01em;
+        }
+        .welcome-box .semester-badge .period-year{
+            display:block;margin-top:4px;font-size:.72rem!important;font-weight:800!important;opacity:.78;
         }
 
         .section-header{margin:10px 0 18px!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
@@ -568,15 +585,25 @@ try {
         .menu a.active{border-color:rgba(160,107,255,.45)!important}
 
         @media (max-width:768px){
-            .welcome-box{padding:28px 22px!important;border-radius:20px!important;grid-template-columns:1fr!important;align-items:flex-start;gap:18px}
+            .welcome-box{
+                padding:28px 22px!important;border-radius:20px!important;
+                grid-template-columns:1fr!important;grid-template-rows:auto auto auto!important;
+                align-items:start;gap:18px!important;
+            }
+            .welcome-box::before{grid-column:1!important;grid-row:1!important;}
+            .welcome-box .welcome-copy{grid-column:1!important;grid-row:2!important;max-width:100%;}
             .welcome-box h1{font-size:1.55rem!important}
             .welcome-box p{font-size:.92rem!important}
-            .welcome-box .semester-badge{justify-self:start!important;max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:normal}
+            .welcome-box .semester-badge{
+                grid-column:1!important;grid-row:3!important;
+                justify-self:stretch!important;align-self:stretch!important;
+                max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:normal;
+            }
         }
         @media (max-width:480px){
             .welcome-box{padding:22px 18px!important;margin-bottom:22px}
             .welcome-box h1{font-size:1.35rem!important}
-            .welcome-box::before{font-size:.66rem;letter-spacing:.1em;padding:6px 10px;margin-bottom:13px}
+            .welcome-box::before{font-size:.66rem;letter-spacing:.1em;padding:6px 10px;margin:0}
         }
         @media (prefers-reduced-motion:reduce){
             .dash-ambient .blob{animation:none}
@@ -664,7 +691,8 @@ try {
             <p>Select a professor below to view their announcements, quizzes, and modules.</p>
         </div>
         <div class="semester-badge" id="academicPeriodBadge">
-            <?php echo ns_home_escape($active_semester . ' | ' . $active_year); ?>
+            <span class="period-semester"><?php echo ns_home_escape($active_semester); ?></span>
+            <span class="period-year"><?php echo ns_home_escape($active_year); ?></span>
         </div>
     </div>
 
