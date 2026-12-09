@@ -11,7 +11,7 @@
   "routes": [
     {
       "src": "^/$",
-      "dest": "/api/index.php?ns_path=portal.php"
+      "dest": "/api/index.php?ns_path=website/index.php"
     },
     {
       "src": "^/(?<nsfile>.+\\.php)$",
