@@ -1,5 +1,6 @@
-
 <?php
+
+ob_start();
 
 // =========================================================
 // NoteSphere - Edit User
@@ -11,6 +12,40 @@ session_start();
 require_once __DIR__ . '/../includes/db_config.php';
 
 /** @var PDO $conn */
+
+// Any unexpected error returns to this same Edit User page with SweetAlert,
+// never a blank screen or raw PHP/PDO output.
+set_exception_handler(static function (Throwable $error): void {
+    error_log('NoteSphere edit_user.php uncaught error: ' . $error->getMessage());
+
+    $requestedUserId = filter_var($_GET['user_id'] ?? '', FILTER_VALIDATE_INT);
+    $requestedUserId = $requestedUserId ? (int) $requestedUserId : 0;
+
+    // POST forms include user_id in the query string; preserve it when possible.
+    if ($requestedUserId <= 0 && isset($_POST['user_id']) && is_scalar($_POST['user_id'])) {
+        $requestedUserId = max(0, (int) $_POST['user_id']);
+    }
+
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        $_SESSION['admin_message'] = 'Unable to update the user. Please try again.';
+        $_SESSION['admin_message_type'] = 'error';
+    }
+
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+
+    if (!headers_sent()) {
+        if ($requestedUserId > 0) {
+            header('Location: edit_user.php?user_id=' . $requestedUserId);
+        } else {
+            header('Location: edit_user.php');
+        }
+    } else {
+        echo 'Unable to update the user. Please return to Edit User and try again.';
+    }
+    exit;
+});
 
 // =========================================================
 // ADMIN SECURITY CHECK
@@ -56,29 +91,70 @@ function redirectWithMessage(
     $_SESSION['admin_message'] = $message;
     $_SESSION['admin_message_type'] = $type;
 
+    // Stay on Edit User for both successful edits and recoverable errors.
     if ($user_id > 0) {
         header('Location: edit_user.php?user_id=' . $user_id);
     } else {
-        header('Location: manage_users.php');
+        header('Location: edit_user.php');
     }
 
     exit();
+}
+
+/** Read a scalar POST field safely. */
+function editUserPost(string $key): string
+{
+    $value = $_POST[$key] ?? '';
+
+    if (is_array($value)) {
+        return '';
+    }
+
+    return trim(is_string($value) ? $value : (is_scalar($value) ? (string) $value : ''));
+}
+
+/** Fallback SweetAlert page when no valid user can be loaded. */
+function renderEditUserMessage(string $message, string $type = 'error'): void
+{
+    $icon = in_array($type, ['success', 'error', 'warning', 'info', 'question'], true)
+        ? $type
+        : 'info';
+    $title = $icon === 'success' ? 'Success' : ($icon === 'error' ? 'Error' : 'Notice');
+    $safeMessage = json_encode($message, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+    $safeTitle = json_encode($title, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+    $safeIcon = json_encode($icon, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+
+    echo '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">'
+        . '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
+        . '<title>Edit User - NoteSphere</title>'
+        . '<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script></head><body>'
+        . '<main style="max-width:760px;margin:40px auto;padding:24px;font-family:Arial,sans-serif;">'
+        . '<h1>Edit User</h1><p>' . e($message) . '</p>'
+        . '<p><a href="edit_user.php">Return to Edit User</a> · <a href="manage_users.php">Manage Users</a></p>'
+        . '</main><script>Swal.fire({icon:' . $safeIcon
+        . ',title:' . $safeTitle
+        . ',text:' . $safeMessage
+        . ',confirmButtonColor:"#3157a4"});</script></body></html>';
+    exit;
 }
 
 // =========================================================
 // GET USER ID
 // =========================================================
 
-$user_id = filter_input(
-    INPUT_GET,
-    'user_id',
+$user_id = filter_var(
+    $_GET['user_id'] ?? '',
     FILTER_VALIDATE_INT
 );
 
 $user_id = $user_id ? (int) $user_id : 0;
 
 if ($user_id <= 0) {
-    redirectWithMessage('Invalid user ID.', 'error');
+    renderEditUserMessage('Invalid user ID. Please return to Manage Users and choose an account.', 'error');
 }
 
 // =========================================================
@@ -101,14 +177,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
     }
 
-    $full_name = trim($_POST['full_name'] ?? '');
-    $email = trim($_POST['email'] ?? '');
-    $course = trim($_POST['course'] ?? '');
-    $student_status = trim($_POST['student_status'] ?? '');
-    $year_level_raw = trim((string) ($_POST['year_level'] ?? ''));
-    $section = trim($_POST['section'] ?? '');
-    $enrolled_subjects = trim($_POST['enrolled_subjects'] ?? '');
-    $role = trim($_POST['role'] ?? '');
+    $full_name = editUserPost('full_name');
+    $email = editUserPost('email');
+    $course = editUserPost('course');
+    $student_status = editUserPost('student_status');
+    $year_level_raw = editUserPost('year_level');
+    $section = editUserPost('section');
+    $enrolled_subjects = editUserPost('enrolled_subjects');
+    $role = editUserPost('role');
 
     // -----------------------------------------------------
     // VALIDATION
@@ -226,7 +302,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $existing_user = $existing_stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$existing_user) {
-            redirectWithMessage('User not found.', 'error');
+            redirectWithMessage('User not found.', 'error', $user_id);
         }
 
         // -------------------------------------------------
@@ -327,16 +403,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             error_log('Update email failed: ' . $e->getMessage());
         }
 
-        // After a successful edit, return to Manage Users and show the
-        // SweetAlert there instead of leaving the administrator on this form.
-        $_SESSION['swal'] = [
-            'icon' => 'success',
-            'title' => 'User Updated',
-            'text' => 'User account updated successfully.'
-        ];
-
-        header('Location: manage_users.php');
-        exit();
+        // Stay on Edit User after a successful edit and show SweetAlert.
+        redirectWithMessage(
+            'User account updated successfully.',
+            'success',
+            $user_id
+        );
 
     } catch (PDOException $e) {
 
@@ -378,15 +450,17 @@ try {
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$user) {
-        redirectWithMessage('User not found.', 'error');
+        renderEditUserMessage('User not found. Please choose an existing account.', 'error');
     }
 
 } catch (PDOException $e) {
 
     error_log('NoteSphere edit_user.php fetch error: ' . $e->getMessage());
 
-    http_response_code(500);
-    exit('Unable to load user information. Please check the PHP error log.');
+    renderEditUserMessage(
+        'Unable to load user information. Please check the database configuration and try again.',
+        'error'
+    );
 }
 
 // =========================================================
@@ -920,8 +994,8 @@ if (
         true
     ) ? $message_type : 'info';
 
-    $alert_title = $alert_icon === 'success' ? 'Success' : (
-        $alert_icon === 'error' ? 'Error' : 'Notice'
+    $alert_title = $alert_icon === 'success' ? 'User Updated' : (
+        $alert_icon === 'error' ? 'Unable to Update' : 'Notice'
     );
 ?>
 <script>
