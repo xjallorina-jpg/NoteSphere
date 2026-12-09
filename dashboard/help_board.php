@@ -23,7 +23,6 @@ session_name('NOTESPHERESESSID');
 session_start();
 
 // Help Board must always return to a usable page, never a blank/raw-error page.
-ob_start();
 set_exception_handler(static function (Throwable $error): void {
     error_log('[NoteSphere Help Board] Uncaught ' . get_class($error) . ': ' . $error->getMessage());
 
