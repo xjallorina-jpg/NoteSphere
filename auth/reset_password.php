@@ -1,5 +1,6 @@
-
 <?php
+
+ob_start();
 
 session_name('NOTESPHERESESSID');
 session_start();
@@ -82,8 +83,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <meta name="viewport" content="width=device-width, initial-scale=1.0">
                     <title>Password Updated | NoteSphere</title>
                     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+                    <link rel="stylesheet" href="../assets/auth-theme.css">
+                    <script>try{if(localStorage.getItem("notesphere-theme")==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}</script>
                 </head>
-                <body style="background:#0a0a0a;">
+                <body>
 
                 <script>
                     Swal.fire({
@@ -97,6 +100,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         window.location.href = "login.php";
                     });
                 </script>
+                <script src="../assets/auth-theme.js" defer></script>
 </body>
                 </html>';
 

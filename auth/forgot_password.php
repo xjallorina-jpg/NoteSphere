@@ -1,4 +1,3 @@
-
 <?php
 
 // =========================================================
@@ -18,6 +17,8 @@ require_once '../includes/db_config.php';
 
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
+
+ob_start();
 
 // =========================================================
 // PHPMailer FILES
