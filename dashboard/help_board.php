@@ -1,5 +1,6 @@
-
 <?php
+
+ob_start();
 
 /**
  * NoteSphere - Student Help Board
