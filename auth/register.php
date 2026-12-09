@@ -119,20 +119,7 @@ function textLength(string $value): int
         : strlen($value);
 }
 
-/** Store upload paths relative to the project root (works on Windows too). */
-function registerRelativePath(string $path): string
-{
-    $normalized = str_replace('\\', '/', $path);
-    $root = rtrim(str_replace('\\', '/', dirname(__DIR__)), '/') . '/';
-
-    if (strpos($normalized, $root) === 0) {
-        return substr($normalized, strlen($root));
-    }
-
-    return ltrim($normalized, '/');
-}
-
-/** Remove rejected or incomplete ID uploads; retain images only for accepted registration. */
+/** Best-effort removal of temporary ID files on rejected/incomplete attempts. */
 function registerRemoveUploadedIds(array $uploadedIds): void
 {
     foreach ($uploadedIds as $path) {
@@ -367,12 +354,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         /* 9B. STUDENT ID VERIFICATION (AI + MATCHING DETAILS) */
 
-        $idUploadDir = dirname(__DIR__) . '/uploads/ids';
-
-        if (!is_dir($idUploadDir)) {
-            @mkdir($idUploadDir, 0755, true);
-        }
-
+        // ID images are used only for AI verification; no public/project copy
+        // is required. This also works on read-only serverless filesystems.
         $uploadedIds = [];
         $uploadedMimes = [];
 
@@ -427,8 +410,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException($uploadReason);
             }
 
-            $tmp = (string) $_FILES[$field]['tmp_name'];
+            $tmp = (string) ($_FILES[$field]['tmp_name'] ?? '');
             $size = (int) ($_FILES[$field]['size'] ?? 0);
+
+            if ($tmp === '' || !is_file($tmp) || !is_readable($tmp)) {
+                registerRemoveUploadedIds($uploadedIds);
+                throw new RuntimeException(
+                    $sideLabel . ' ID image could not be read. Please choose a clear image and try again.'
+                );
+            }
 
             if ($size < 1000 || $size > 8 * 1024 * 1024) {
                 registerRemoveUploadedIds($uploadedIds);
@@ -461,20 +451,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
             }
 
-            $fileName = 'id_' . $side . '_'
-                . bin2hex(random_bytes(10)) . '.'
-                . $allowedMimes[$mime];
-
-            $destination = $idUploadDir . DIRECTORY_SEPARATOR . $fileName;
-
-            if (!move_uploaded_file($tmp, $destination)) {
-                registerRemoveUploadedIds($uploadedIds);
-                throw new RuntimeException(
-                    'Could not save your ID image. Please try again.'
-                );
-            }
-
-            $uploadedIds[$side] = $destination;
+            // Gemini reads PHP's secure temporary upload directly. PHP removes
+            // it after the request; rejected temporary images are also removed.
+            $uploadedIds[$side] = $tmp;
             $uploadedMimes[$side] = $mime;
 
         }
@@ -740,8 +719,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'year_level' => $yearLevel,
             'section' => $section,
             'enrolled_subjects' => $subjects,
-            'id_front_path' => registerRelativePath($uploadedIds['front']),
-            'id_back_path' => registerRelativePath($uploadedIds['back']),
             'password' => password_hash(
                 $password,
                 PASSWORD_DEFAULT
