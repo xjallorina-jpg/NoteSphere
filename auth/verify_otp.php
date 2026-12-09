@@ -961,6 +961,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             verifyBtn.textContent = 'VERIFYING...';
         });
 
+        <?php if (($_GET['registered'] ?? '') === '1'): ?>
+        Swal.fire({
+            icon: 'success',
+            title: 'Registration Successful!',
+            html:
+                '<strong>Your CDM ID was verified.</strong><br>' +
+                'We sent a six-digit verification code to your email.' +
+                '<br>Please enter it below to continue.',
+            confirmButtonText: 'Continue',
+            confirmButtonColor: '#39FF14',
+            background: '#111815',
+            color: '#f4f7f5',
+            allowOutsideClick: false,
+            allowEscapeKey: false
+        }).then(function () {
+            otpInput.focus();
+        });
+        <?php endif; ?>
+
         <?php if ($error !== ''): ?>
         Swal.fire({
             icon: 'error',

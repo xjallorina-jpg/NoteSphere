@@ -1,8 +1,9 @@
-
 <?php
 
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception as MailException;
+
+ob_start();
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_name('NOTESPHERESESSID');
@@ -729,10 +730,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $_SESSION['verify_email'] = $email;
         $_SESSION['verify_user'] = true;
+        $_SESSION['otp_attempts'] = 0;
 
         session_write_close();
 
-        header('Location: verify_otp.php');
+        header('Location: verify_otp.php?registered=1');
         exit;
 
     } catch (PDOException $e) {
