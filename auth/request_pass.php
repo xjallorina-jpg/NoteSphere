@@ -34,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_temp_pass'])) {
             icon: 'warning', 
             title: 'Maximum Attempts Reached', 
             text: 'You have requested a temporary password multiple times. Please check your email or make sure your account is registered in the system.', 
-            confirmButtonColor: '#39FF14' 
+            confirmButtonColor: '#a855f7' 
         });";
     } else {
         // Gamitin ang $conn para sa secure PDO prepared statement
@@ -85,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_temp_pass'])) {
                     icon: 'success',
                     title: 'Temporary Password Sent!',
                     text: 'Your temporary password has been sent to your email. (Remaining attempts: {$remaining})',
-                    confirmButtonColor: '#39FF14'
+                    confirmButtonColor: '#a855f7'
                 }).then(() => { window.location.href = 'login.php?email=" . urlencode($email) . "'; });";
 
             } catch (Exception $e) {
@@ -93,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_temp_pass'])) {
                     icon: 'error', 
                     title: 'Email Error', 
                     text: 'Failed to send email. Mailer Error: {$mail->ErrorInfo}', 
-                    confirmButtonColor: '#39FF14' 
+                    confirmButtonColor: '#a855f7' 
                 });";
             }
         } else {
@@ -101,7 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_temp_pass'])) {
                 icon: 'error', 
                 title: 'Account Not Found', 
                 text: 'The email you entered is not registered in the school database.', 
-                confirmButtonColor: '#39FF14' 
+                confirmButtonColor: '#a855f7' 
             });";
         }
     }
@@ -205,7 +205,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_temp_pass'])) {
         }
         .form-control:focus { 
             outline: none; 
-            border-color: #39FF14; 
+            border-color: #a855f7; 
         }
         .btn { 
             width: 100%; 
@@ -224,7 +224,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_temp_pass'])) {
             -webkit-tap-highlight-color: transparent;
         }
         .btn-submit { 
-            background: #39FF14; 
+            background: #a855f7; 
             color: #000; 
             box-shadow: 0 4px 15px rgba(57, 255, 20, 0.3);
         }
@@ -256,7 +256,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_temp_pass'])) {
     <script src="../assets/display-settings-head.js"></script>
 </head>
 <body>
-    <a class="btn-back-fixed" href="../portal.php" aria-label="Close" title="Close">
+    <a class="btn-back-fixed" href="../website/index.php" aria-label="Close" title="Close">
         <span class="back-circle"></span>
     </a>
     <div class="card">
@@ -268,7 +268,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_temp_pass'])) {
                 <input type="email" name="email" class="form-control" placeholder="name@cdm.edu.ph" required>
             </div>
             <button type="submit" name="send_temp_pass" class="btn btn-submit">Send Temporary Password</button>
-            <a href="../portal.php" class="btn btn-cancel">Cancel</a>
+            <a href="../website/index.php" class="btn btn-cancel">Cancel</a>
         </form>
     </div>
     <script>

@@ -23,10 +23,7 @@ function ns_gemini_id_prompt(array $submittedDetails): string
         'full_name',
         'first_name',
         'last_name',
-        'course',
-        'student_status',
-        'year_level',
-        'section'
+        'institute'
     ];
 
     foreach ($stringFields as $field) {
@@ -58,11 +55,10 @@ function ns_gemini_id_prompt(array $submittedDetails): string
         '(1) overall front design and layout match the reference; ' .
         '(2) the school name COLEGIO DE MONTALBAN / Colegio de Montalban is correctly shown; ' .
         '(3) the CDM school logo/emblem and official green/yellow branding are shown and match the reference; ' .
-        '(4) student photo, printed student name, student number, and course/program are present; ' .
+        '(4) student photo, printed student name, student number, and institute/course details are present; ' .
         '(5) student signature is present if required by the reference; ' .
         '(6) printed student name matches the submitted registration name, allowing only harmless case, accent, punctuation, spacing differences, extra middle name, or reversed last-name/first-name order; ' .
-        '(7) printed course/program matches the selected registration course when readable, accepting common abbreviations or full official titles for the same program; ' .
-        '(8) printed year level, section, and school-year information must not conflict with submitted registration values when readable. ' .
+        '(7) printed institute or course details must not conflict with the submitted institute (ICS, IBE, or ITE) when readable. ' .
 
         'BACK checks: ' .
         '(1) overall back design/layout matches the reference; ' .
@@ -225,14 +221,12 @@ function ns_gemini_id_validate(
 
     $primary = trim((string) ns_env('GEMINI_MODEL', 'gemini-3.5-flash-lite'));
 
-    // Bounded multi-model verification: try another model when the first is
-    // unavailable or rejects an ID, so one model's false rejection/slowdown
-    // does not automatically block an otherwise valid CDM ID. Correctness is
-    // still decided only by a returned valid=true result; no check is skipped.
-    $models = [$primary, 'gemini-3.5-flash-lite', 'gemini-3.5-flash'];
-    $models = array_values(array_unique(array_filter($models)));
-    $modelCount = count($models);
-    $timeouts = ns_gemini_id_timeouts($networkProfile);
+    // One fast, bounded pass. The previous three-model retry chain made a
+    // single ID check wait up to ~54 seconds; a failed or unclear ID is still
+    // rejected, and nothing is ever approved without a valid=true result.
+    $models = [$primary !== '' ? $primary : 'gemini-3.5-flash-lite'];
+    $modelCount = 1;
+    $timeouts = ['connect' => 700, 'total' => 1500];
     $lastReason = '';
 
     foreach ($models as $modelIndex => $model) {
@@ -252,10 +246,10 @@ function ns_gemini_id_validate(
             CURLOPT_POSTFIELDS => $payload,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-            // Slow/unreliable connections receive a longer wait; requests always
-            // remain bounded and verification can never silently pass.
-            CURLOPT_CONNECTTIMEOUT => $timeouts['connect'],
-            CURLOPT_TIMEOUT => $timeouts['total']
+            // Short, bounded wait. Nothing is ever approved without a valid
+            // result from the AI, so a timeout simply returns to sign-up.
+            CURLOPT_CONNECTTIMEOUT_MS => $timeouts['connect'],
+            CURLOPT_TIMEOUT_MS => $timeouts['total']
         ]);
 
         $response = curl_exec($ch);

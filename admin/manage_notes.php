@@ -858,7 +858,7 @@ $page_title = 'Manage Notes';
 
             --primary: #233961;
 
-            --primary-light: #3D8BFF;
+            --primary-light: #a855f7;
 
             --background: #f5f7fb;
 
@@ -887,7 +887,7 @@ $page_title = 'Manage Notes';
 
         body.dark-mode {
 
-            --background: #0f172a;
+            --background: #0b0718;
 
             --card: #111827;
 
@@ -1256,7 +1256,7 @@ $page_title = 'Manage Notes';
                 19px;
 
             background:
-                rgba(61, 139, 255, 0.10);
+                rgba(168, 85, 247, 0.10);
 
             color:
                 var(--primary-light);
@@ -1449,7 +1449,7 @@ $page_title = 'Manage Notes';
         .filter-btn.active {
 
             background:
-                rgba(61, 139, 255, 0.10);
+                rgba(168, 85, 247, 0.10);
 
             border-color:
                 var(--primary-light);
@@ -1668,7 +1668,7 @@ $page_title = 'Manage Notes';
         tbody tr:hover {
 
             background:
-                rgba(61, 139, 255, 0.025);
+                rgba(168, 85, 247, 0.025);
         }
 
 
@@ -1704,7 +1704,7 @@ $page_title = 'Manage Notes';
                 10px;
 
             background:
-                rgba(61, 139, 255, 0.10);
+                rgba(168, 85, 247, 0.10);
 
             color:
                 var(--primary-light);
@@ -1786,13 +1786,13 @@ $page_title = 'Manage Notes';
         .role-professor {
 
             background:
-                rgba(61, 139, 255, 0.10);
+                rgba(168, 85, 247, 0.10);
 
             color:
                 var(--primary-light);
 
             border:
-                1px solid rgba(61, 139, 255, 0.20);
+                1px solid rgba(168, 85, 247, 0.20);
         }
 
 
@@ -1898,10 +1898,10 @@ $page_title = 'Manage Notes';
                 7px;
 
             border:
-                1px solid rgba(61, 139, 255, 0.25);
+                1px solid rgba(168, 85, 247, 0.25);
 
             background:
-                rgba(61, 139, 255, 0.06);
+                rgba(168, 85, 247, 0.06);
 
             transition:
                 0.2s;
@@ -2086,7 +2086,7 @@ $page_title = 'Manage Notes';
                 7px;
 
             background:
-                rgba(160, 107, 255, 0.10);
+                rgba(168, 85, 247, 0.10);
         }
 
 
@@ -2258,7 +2258,7 @@ $page_title = 'Manage Notes';
                 16px;
 
             background:
-                rgba(61, 139, 255, 0.08);
+                rgba(168, 85, 247, 0.08);
 
             color:
                 var(--primary-light);
@@ -2461,21 +2461,21 @@ $page_title = 'Manage Notes';
        WEBSITE-MATCHED ADMIN UI + SIDEBAR
     ====================================================== */
     :root {
-        --primary:#a06bff;
-        --primary-light:#ff6eb4;
-        --pink:#ff6eb4; --violet:#a06bff; --blue:#4cc9ff;
-        --gradient:linear-gradient(105deg,#ff6eb4 0%,#a06bff 50%,#4cc9ff 100%);
-        --glow:rgba(160,107,255,.35);
-        --background:#f7f5ff; --card:rgba(255,255,255,.74);
+        --primary:#7c3aed;
+        --primary-light:#c084fc;
+        --pink:#db2777; --violet:#7c3aed; --blue:#2563eb;
+        --gradient:linear-gradient(120deg,#7c3aed 0%,#db2777 52%,#2563eb 100%);
+        --glow:rgba(124,58,237,.18);
+        --background:#f8f5ff; --card:rgba(255,255,255,.78);
         --text:#1b1533; --muted:#66617f;
-        --border:rgba(27,21,51,.11);
-        --shadow:0 20px 50px rgba(70,40,140,.12);
+        --border:rgba(124,58,237,.14);
+        --shadow:0 12px 32px rgba(76,29,149,.12);
     }
     body.dark-mode {
-        --background:#080713; --card:rgba(255,255,255,.035);
-        --text:#f8f6ff; --muted:#a7a2c3;
-        --border:rgba(255,255,255,.10);
-        --shadow:0 24px 60px rgba(4,2,16,.45);
+        --background:#0b0718; --card:rgba(255,255,255,.045);
+        --text:#faf7ff; --muted:#b9aed6;
+        --border:rgba(168,85,247,.22);
+        --shadow:0 12px 32px rgba(5,2,16,.46);
     }
 
     .topbar { background:var(--card); border-bottom:1px solid var(--border); backdrop-filter:blur(18px); padding-left:30px; z-index:400; }
@@ -2485,10 +2485,10 @@ $page_title = 'Manage Notes';
         background:var(--card); border:1px solid var(--border);
         border-radius:20px; box-shadow:var(--shadow); backdrop-filter:blur(14px);
     }
-    .stat-icon { background:linear-gradient(140deg,rgba(255,110,180,.16),rgba(76,201,255,.12)); color:var(--pink); }
+    .stat-icon { background:linear-gradient(140deg,rgba(168,85,247,.16),rgba(76,201,255,.12)); color:var(--pink); }
     .stat-icon svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-    .filter-btn.active { background:var(--gradient)!important; color:#160a24!important; border-color:transparent!important; }
-    .action-btn.approve-btn { background:var(--gradient)!important; color:#160a24!important; border-color:transparent!important; }
+    .filter-btn.active { background:var(--gradient)!important; color:#ffffff!important; border-color:transparent!important; }
+    .action-btn.approve-btn { background:var(--gradient)!important; color:#ffffff!important; border-color:transparent!important; }
 
     /* =====================================================
        FIT-TO-SCREEN: scales with the monitor size
@@ -2560,12 +2560,12 @@ $page_title = 'Manage Notes';
     .table-description { font-size:.7rem; }
     th { font-size:.68rem; text-transform:uppercase; letter-spacing:.07em; }
     tbody tr { transition:background .15s ease; }
-    tbody tr:hover { background:rgba(160,107,255,.06); }
+    tbody tr:hover { background:rgba(168,85,247,.06); }
 
     .empty-state { padding:34px 16px; }
     .empty-icon {
         border-radius:14px;
-        background:linear-gradient(140deg,rgba(255,110,180,.14),rgba(76,201,255,.12));
+        background:linear-gradient(140deg,rgba(168,85,247,.14),rgba(76,201,255,.12));
         color:var(--violet);
         box-shadow:0 10px 28px var(--glow);
     }
@@ -2578,9 +2578,9 @@ $page_title = 'Manage Notes';
     .page-header {
         position:relative; overflow:hidden;
         padding:clamp(16px,2vw,24px) clamp(18px,2.2vw,28px);
-        border:1px solid rgba(160,107,255,.32); border-radius:20px;
+        border:1px solid rgba(168,85,247,.32); border-radius:20px;
         background:
-            radial-gradient(circle at 12% 10%,rgba(255,110,180,.15),transparent 45%),
+            radial-gradient(circle at 12% 10%,rgba(168,85,247,.15),transparent 45%),
             radial-gradient(circle at 88% 90%,rgba(76,201,255,.15),transparent 45%),
             var(--card);
         box-shadow:var(--shadow); backdrop-filter:blur(14px);
@@ -2593,20 +2593,20 @@ $page_title = 'Manage Notes';
         content:''; position:absolute; left:0; right:0; bottom:0; height:3px;
         background:var(--gradient); opacity:.8;
     }
-    .stat-card.pending::after { background:linear-gradient(90deg,#f59e0b,#ff6eb4); }
-    .stat-card.approved::after { background:linear-gradient(90deg,#22c55e,#4cc9ff); }
+    .stat-card.pending::after { background:#f59e0b; }
+    .stat-card.approved::after { background:#22c55e; }
 
     .filter-card {
         border-radius:16px;
-        background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.1),transparent 60%),var(--card);
+        background:radial-gradient(circle at 50% 0%,rgba(168,85,247,.1),transparent 60%),var(--card);
     }
     .table-card { border-radius:20px; }
-    .table-header { background:linear-gradient(90deg,rgba(160,107,255,.08),transparent); }
+    .table-header { background:linear-gradient(90deg,rgba(168,85,247,.08),transparent); }
 
     .empty-icon {
         width:64px; height:64px; border-radius:50%;
-        border:1px solid rgba(160,107,255,.4);
-        background:linear-gradient(140deg,rgba(255,110,180,.16),rgba(76,201,255,.12));
+        border:1px solid rgba(168,85,247,.4);
+        background:linear-gradient(140deg,rgba(168,85,247,.16),rgba(76,201,255,.12));
         color:var(--violet);
     }
     .empty-icon svg { width:30px; height:30px; }
@@ -2614,11 +2614,11 @@ $page_title = 'Manage Notes';
     .empty-actions { margin-top:14px; }
     .empty-actions a {
         display:inline-flex; align-items:center; gap:7px;
-        padding:9px 16px; border:1px solid rgba(160,107,255,.45); border-radius:10px;
-        background:rgba(160,107,255,.12); color:var(--text);
+        padding:9px 16px; border:1px solid rgba(168,85,247,.45); border-radius:10px;
+        background:rgba(168,85,247,.12); color:var(--text);
         font-size:.78rem; font-weight:800; text-decoration:none;
     }
-    .empty-actions a:hover { background:rgba(160,107,255,.22); }
+    .empty-actions a:hover { background:rgba(168,85,247,.22); }
 
     /* =====================================================
        DASHBOARD-STYLE SIDEBAR
@@ -2690,12 +2690,12 @@ $page_title = 'Manage Notes';
     }
 
     .sidebar-link:hover {
-        background:rgba(160,107,255,.10);
+        background:rgba(168,85,247,.10);
         color:var(--violet);
     }
 
     .sidebar-link.active {
-        background:linear-gradient(105deg,rgba(255,110,180,.18),rgba(160,107,255,.28));
+        background:linear-gradient(105deg,rgba(168,85,247,.18),rgba(168,85,247,.28));
         color:var(--text);
     }
 
@@ -2731,6 +2731,7 @@ $page_title = 'Manage Notes';
     </style>
     <link rel="stylesheet" href="admin_dark_controls.css">
     <link rel="stylesheet" href="../assets/back-button.css">
+    <link rel="stylesheet" href="../assets/nav-theme.css">
     <script src="../assets/display-settings-head.js"></script>
 </head>
 
@@ -2857,53 +2858,29 @@ $page_title = 'Manage Notes';
 
             </a>
 
-            <!-- ANNOUNCEMENTS -->
+            <!-- ADMIN ANNOUNCEMENT -->
 
             <a
-                href="manage_announcements.php"
+                href="announcement_control.php"
                 class="sidebar-link"
             >
 
                 <span class="sidebar-icon">
 
                     <svg viewBox="0 0 24 24">
-                        <path d="M4 11h4l9-5v12l-9-5H4z"></path>
-                        <path d="M8 13v5"></path>
-                        <path d="M20 9v6"></path>
+                        <path d="M3 10v4a1 1 0 0 0 1 1h2l4 4V5L6 9H4a1 1 0 0 0-1 1z"></path>
+                        <path d="M15 8a5 5 0 0 1 0 8"></path>
                     </svg>
 
                 </span>
 
                 <span>
-                    Announcements
+                    Admin Announcement
                 </span>
 
             </a>
 
-            <!-- STORAGE -->
-
-            <a
-                href="manage_storage.php"
-                class="sidebar-link"
-            >
-
-                <span class="sidebar-icon">
-
-                    <svg viewBox="0 0 24 24">
-                        <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
-                        <path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5"></path>
-                        <path d="M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"></path>
-                    </svg>
-
-                </span>
-
-                <span>
-                    Academic Settings
-                </span>
-
-            </a>
-
-            <!-- LOGOUT -->
+        <!-- LOGOUT -->
 
             <a
                 href="../auth/logout.php"
@@ -3516,7 +3493,7 @@ $page_title = 'Manage Notes';
 
                                                     <div
                                                         class="ai-suggestion"
-                                                        style="width:100%;margin:0 0 8px;padding:8px 10px;border:1px solid #7c3aed;border-radius:8px;font-size:.72rem;line-height:1.5;"
+                                                        style="width:100%;margin:0 0 8px;padding:8px 10px;border:1px solid #a855f7;border-radius:8px;font-size:.72rem;line-height:1.5;"
                                                     >
                                                         🤖 <strong><?php echo e($aiText); ?></strong><?php echo $aiReason !== '' ? ' — ' . e($aiReason) : ''; ?>
                                                     </div>
@@ -4031,6 +4008,24 @@ $page_title = 'Manage Notes';
 
 <?php include __DIR__ . '/admin_guide.php'; ?>
 <?php include __DIR__ . '/admin_notification_bell.php'; ?>
+    <script>
+        // Auto-review pending notes in Manage Notes (admin-side AI assist).
+        window.addEventListener('load', function () {
+            var hasPending = <?php echo ((int)$pending_notes > 0) ? 'true' : 'false'; ?>;
+            if (!hasPending) return;
+            fetch('../api/review_pending_notes.php', {
+                method: 'GET',
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: { 'Accept': 'application/json' }
+            }).then(function (r) { return r.ok ? r.json() : null; })
+              .then(function (data) {
+                  if (data && data.approved > 0) {
+                      window.setTimeout(function () { window.location.reload(); }, 300);
+                  }
+              }).catch(function () {});
+        });
+    </script>
 </body>
 
 </html>

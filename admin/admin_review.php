@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 require_once('../includes/db_config.php');
 
 if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'admin') {
@@ -24,7 +24,7 @@ if (!$note) { die("Note not found!"); }
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Review Note | Admin</title>
     <style>
-        :root { --accent: #c1d300; --bg: #0a0a0a; --card: #121212; --text: #ffffff; --success: #2ecc71; --danger: #ff4d4d; }
+        :root { --accent: #c1d300; --bg: #0a0a0a; --card: #121212; --text: #ffffff; --success: #a855f7; --danger: #ff4d4d; }
         body { background: var(--bg); color: var(--text); font-family: 'Plus Jakarta Sans', sans-serif; padding: 50px; }
         .card { background: var(--card); border: 1px solid #333; padding: 40px; border-radius: 24px; max-width: 600px; margin: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
         h1 { color: var(--accent); font-weight: 800; font-size: 1.8rem; margin-bottom: 20px; }

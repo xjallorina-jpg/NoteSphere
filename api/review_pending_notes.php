@@ -1,0 +1,112 @@
+<?php
+declare(strict_types=1);
+
+session_name('NOTESPHERESESSID');
+session_start();
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+
+if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
+    http_response_code(403);
+    echo json_encode(['ok' => false, 'error' => 'Forbidden']);
+    exit;
+}
+
+require_once __DIR__ . '/../includes/db_config.php';
+require_once __DIR__ . '/../includes/gemini_content_moderation.php';
+require_once __DIR__ . '/../includes/note_ai_review.php';
+require_once __DIR__ . '/../includes/user_notifications.php';
+
+/** @var PDO $conn */
+
+ns_note_ai_ensure_columns($conn);
+
+$limit = 1;
+$reviewed = 0;
+$approved = 0;
+$rejected = 0;
+$pending = 0;
+
+try {
+    $stmt = $conn->prepare(
+        "SELECT id, user_id, title, description, content, institute, file_path, note_type
+         FROM notes
+         WHERE status = 'pending'
+         ORDER BY created_at ASC, id ASC
+         LIMIT " . (int) $limit
+    );
+    $stmt->execute();
+    $notes = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+} catch (Throwable $e) {
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'error' => 'Could not load pending notes.']);
+    exit;
+}
+
+foreach ($notes as $note) {
+    $noteId = (int) ($note['id'] ?? 0);
+    $ownerId = (int) ($note['user_id'] ?? 0);
+    $title = (string) ($note['title'] ?? '');
+    $description = (string) ($note['description'] ?? '');
+    $content = (string) ($note['content'] ?? '');
+    $institute = strtoupper(trim((string) ($note['institute'] ?? '')));
+    $filePath = trim((string) ($note['file_path'] ?? ''));
+    $noteType = (string) ($note['note_type'] ?? 'upload');
+
+    $files = [];
+    if ($noteType !== 'created' && $filePath !== '') {
+        $files[] = $filePath;
+    }
+
+    try {
+        $att = $conn->prepare('SELECT file_path FROM note_attachments WHERE note_id = ? ORDER BY id ASC LIMIT 8');
+        $att->execute([$noteId]);
+        foreach ($att->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+            $p = trim((string) ($row['file_path'] ?? ''));
+            if ($p !== '' && !in_array($p, $files, true)) {
+                $files[] = $p;
+            }
+        }
+    } catch (Throwable $e) {
+        // attachment table may be unavailable; main file is enough
+    }
+
+    $review = ns_ai_review_note($title, $description, $institute, $content, $files, 2);
+    $status = (string) ($review['status'] ?? 'pending');
+    $reason = trim((string) ($review['reason'] ?? ''));
+    $detected = strtoupper(trim((string) ($review['institute'] ?? '')));
+
+    $reviewed++;
+
+    if ($status === 'approved' && in_array($detected, ['ICS', 'ITE', 'IBE'], true)) {
+        // Auto-approve only when AI is confident and institute is valid.
+        ns_note_ai_save_review($conn, $noteId, $review, 'approved');
+        $approved++;
+
+        ns_notify_user(
+            $conn,
+            $ownerId,
+            'Note Approved',
+            'Your note "' . $title . '" was approved by AI review and is now published.'
+                . ($reason !== '' ? ' (' . $reason . ')' : ''),
+            'note_approved',
+            'notesphere-note-approved-' . $noteId
+        );
+    } elseif ($status === 'rejected') {
+        // Keep rejection as a suggestion for admin by default? User asked to auto-approve when correct.
+        // To stay safe, store AI result but leave publication pending for admin decision.
+        ns_note_ai_save_review($conn, $noteId, $review, 'pending');
+        $pending++;
+    } else {
+        ns_note_ai_save_review($conn, $noteId, $review, 'pending');
+        $pending++;
+    }
+}
+
+echo json_encode([
+    'ok' => true,
+    'reviewed' => $reviewed,
+    'approved' => $approved,
+    'rejected' => $rejected,
+    'pending' => $pending
+]);

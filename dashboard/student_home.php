@@ -15,6 +15,7 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'student') {
 }
 
 require_once __DIR__ . '/../includes/notification_counts.php';
+require_once __DIR__ . '/../includes/points.php';
 /** @var PDO $conn */
 $pdo = $conn;
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -29,6 +30,22 @@ $ns_badge_counts = ns_notification_counts($conn, $user_id);
 $helpBoardBannedMessage = $_SESSION['help_board_banned_message'] ?? '';
 unset($_SESSION['help_board_banned_message']);
 
+// Student points, level and recent activity.
+ns_points_ensure_schema($conn);
+$studentPoints = ns_points_get($conn, $user_id);
+$pointLevel = ns_points_level($studentPoints);
+$recentPoints = ns_points_recent($conn, $user_id, 3);
+
+$medalRoadmap = [
+    ['level' => 1, 'name' => 'Bronze',   'color' => '#cd7f32', 'min' => 0],
+    ['level' => 2, 'name' => 'Silver',   'color' => '#b8c2d4', 'min' => 100],
+    ['level' => 3, 'name' => 'Gold',     'color' => '#f5c542', 'min' => 300],
+    ['level' => 4, 'name' => 'Platinum', 'color' => '#67e8f9', 'min' => 600],
+    ['level' => 5, 'name' => 'Diamond',  'color' => '#c084fc', 'min' => 1000],
+    ['level' => 6, 'name' => 'Official Helper', 'color' => '#f0abfc', 'min' => 5000]
+];
+$levelMedal = $medalRoadmap[$pointLevel['level'] - 1] ?? $medalRoadmap[0];
+
 // HTML escaping helper.
 if (!function_exists('ns_home_escape')) {
     function ns_home_escape(mixed $value): string {
@@ -38,133 +55,12 @@ if (!function_exists('ns_home_escape')) {
 
 // Fetch student information using the current NoteSphere user_id column.
 try {
-    $stmt_user = $pdo->prepare('SELECT full_name, course, year_level, section FROM users WHERE user_id = ? LIMIT 1');
+    $stmt_user = $pdo->prepare('SELECT full_name FROM users WHERE user_id = ? LIMIT 1');
     $stmt_user->execute([$user_id]);
     $user_data = $stmt_user->fetch();
     $fullname = $user_data['full_name'] ?? $_SESSION['full_name'] ?? $_SESSION['fullname'] ?? 'Student';
 } catch (Throwable $e) {
     $fullname = $_SESSION['full_name'] ?? $_SESSION['fullname'] ?? 'Student';
-}
-
-// Fetch the active semester and academic year from current system settings.
-try {
-    $stmt_settings = $pdo->query('SELECT current_semester, current_academic_year FROM system_settings LIMIT 1');
-    $current_settings = $stmt_settings->fetch() ?: [];
-    $active_semester = trim((string)($current_settings['current_semester'] ?? '1st Semester'));
-    $active_year = trim((string)($current_settings['current_academic_year'] ?? '2026-2027'));
-    if ($active_semester === '') $active_semester = '1st Semester';
-    if ($active_year === '') $active_year = '2026-2027';
-} catch (Throwable $e) {
-    $active_semester = '1st Semester';
-    $active_year = '2026-2027';
-}
-
-// Fetch professors and announcement counts. A card's red badge counts only
-// announcements that have NOT been marked as read AND have no submission/read
-// record yet. The existing professor announcement page records both actions in
-// announcement_reads and/or announcement_submissions, so the count drops after
-// Mark as Read or Submit/Add Work.
-$professors = [];
-try {
-    $stmt = $pdo->prepare("
-        SELECT
-            u.user_id AS id,
-            u.full_name,
-            (
-                SELECT COUNT(*)
-                FROM announcements a
-                WHERE a.professor_id = u.user_id
-                  AND a.status = 'active'
-                  AND TRIM(COALESCE(a.semester, '')) = TRIM(?)
-                  AND TRIM(COALESCE(a.academic_year, '')) = TRIM(?)
-            ) AS total_announcements,
-            (
-                SELECT COUNT(*)
-                FROM announcements a
-                WHERE a.professor_id = u.user_id
-                  AND a.status = 'active'
-                  AND TRIM(COALESCE(a.semester, '')) = TRIM(?)
-                  AND TRIM(COALESCE(a.academic_year, '')) = TRIM(?)
-                  AND NOT EXISTS (
-                      SELECT 1
-                      FROM announcement_reads ar
-                      WHERE ar.announcement_id = a.id
-                        AND ar.student_id = ?
-                  )
-                  AND NOT EXISTS (
-                      SELECT 1
-                      FROM announcement_submissions s
-                      WHERE s.announcement_id = a.id
-                        AND s.student_id = ?
-                  )
-            ) AS unread_announcements
-        FROM users u
-        WHERE u.role = 'professor'
-          AND EXISTS (
-              SELECT 1
-              FROM announcements current_a
-              WHERE current_a.professor_id = u.user_id
-                AND current_a.status = 'active'
-                AND TRIM(COALESCE(current_a.semester, '')) = TRIM(?)
-                AND TRIM(COALESCE(current_a.academic_year, '')) = TRIM(?)
-          )
-        ORDER BY u.full_name ASC
-    ");
-    $stmt->execute([
-        $active_semester,
-        $active_year,
-        $active_semester,
-        $active_year,
-        $user_id,
-        $user_id,
-        $active_semester,
-        $active_year
-    ]);
-    $professors = $stmt->fetchAll();
-} catch (Throwable $e) {
-    // Compatibility fallback if either tracking table is not installed yet.
-    // The dashboard still loads; it will show a zero badge until the tables exist.
-    try {
-        $stmt_fallback = $pdo->prepare("
-            SELECT
-                u.user_id AS id,
-                u.full_name,
-                (
-                    SELECT COUNT(*)
-                    FROM announcements a
-                    WHERE a.professor_id = u.user_id
-                      AND a.status = 'active'
-                      AND TRIM(COALESCE(a.semester, '')) = TRIM(?)
-                      AND TRIM(COALESCE(a.academic_year, '')) = TRIM(?)
-                ) AS total_announcements,
-                0 AS unread_announcements
-            FROM users u
-            WHERE u.role = 'professor'
-              AND EXISTS (
-                  SELECT 1
-                  FROM announcements current_a
-                  WHERE current_a.professor_id = u.user_id
-                    AND current_a.status = 'active'
-                    AND TRIM(COALESCE(current_a.semester, '')) = TRIM(?)
-                    AND TRIM(COALESCE(current_a.academic_year, '')) = TRIM(?)
-              )
-            ORDER BY u.full_name ASC
-        ");
-        $stmt_fallback->execute([
-            $active_semester,
-            $active_year,
-            $active_semester,
-            $active_year
-        ]);
-        $professors = $stmt_fallback->fetchAll();
-    } catch (Throwable $ex) {
-        $professors = [];
-    }
-}
-
-$total_unread = 0;
-foreach ($professors as $professor_row) {
-    $total_unread += (int)($professor_row['unread_announcements'] ?? 0);
 }
 
 // =========================================================
@@ -326,25 +222,25 @@ try {
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
-            --neon: #39FF14;
-            --neon-glow: rgba(57, 255, 20, 0.12);
-            --card-bg: rgba(12, 12, 12, 0.88);
-            --text: #f8fafc;
-            --sub-text: #94a3b8;
-            --border: rgba(148, 163, 184, 0.18);
+            --neon: #a855f7;
+            --neon-glow: rgba(168, 85, 247, 0.16);
+            --card-bg: rgba(26, 18, 51, 0.88);
+            --text: #faf7ff;
+            --sub-text: #b9aed6;
+            --border: rgba(168, 85, 247, 0.22);
             --sidebar-width: 260px;
-            --bg: #080808;
-            --sidebar-bg: rgba(12, 12, 12, 0.96);
+            --bg: #0b0718;
+            --sidebar-bg: #1a1233;
         }
         body.light-mode {
-            --bg: #ffffff;
+            --bg: #f8f5ff;
             --card-bg: rgba(255, 255, 255, 0.93);
-            --text: #000000;
-            --sidebar-bg: rgba(255, 255, 255, 0.96);
-            --border: rgba(15, 23, 42, 0.13);
-            --sub-text: #334155;
-            --neon: #087f3e;
-            --neon-glow: rgba(8, 127, 62, 0.12);
+            --text: #1b1533;
+            --sidebar-bg: #ffffff;
+            --border: rgba(124, 58, 237, 0.14);
+            --sub-text: #66617f;
+            --neon: #7c3aed;
+            --neon-glow: rgba(124, 58, 237, 0.10);
         }
 
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
@@ -379,16 +275,30 @@ try {
         .menu a { display: flex; align-items: center; gap: 14px; padding: 12px 16px; text-decoration: none; color: var(--sub-text); font-weight: 600; font-size: 0.92rem; border-radius: 12px; transition: all 0.3s ease; }
         .menu a svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2; fill: none; flex-shrink: 0; }
         .menu a:hover, .menu a.active { background: var(--neon-glow); color: var(--neon); }
-        .menu a.active { border: 1px solid rgba(57, 255, 20, 0.2); }
+        .menu a.active { border: 1px solid rgba(124, 58, 237, 0.45); }
 
-        /* More Menu Styles */
-        .more-toggle-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: transparent; border: none; color: var(--sub-text); font-weight: 600; font-size: 0.92rem; border-radius: 12px; cursor: pointer; transition: all 0.3s ease; }
-        .more-toggle-left { display: flex; align-items: center; gap: 14px; }
-        .more-toggle-left svg, .more-chevron { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2; fill: none; flex-shrink: 0; }
-        .more-chevron { transition: transform 0.3s ease; }
-        .more-toggle-btn:hover { background: var(--neon-glow); color: var(--neon); }
-        .submenu-container { display: flex; flex-direction: column; gap: 4px; padding-left: 15px; margin-top: 4px; }
-        .submenu-container a { padding: 10px 14px; font-size: 0.88rem; }
+        .menu-divider { margin: 8px 16px 2px; border: 0; border-top: 1px solid var(--border); }
+
+        .menu-link-form { margin: 0; }
+        .menu-link-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 12px 16px;
+            border: 0;
+            border-radius: 12px;
+            background: transparent;
+            color: var(--sub-text);
+            font-family: inherit;
+            font-size: 0.92rem;
+            font-weight: 600;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .menu-link-btn svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2; fill: none; flex-shrink: 0; }
+        .menu-link-btn:hover { background: var(--neon-glow); color: var(--neon); }
 
         .sidebar-footer { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
 
@@ -414,17 +324,36 @@ try {
             overflow-x: hidden;
         }
         
-        .welcome-box { background: linear-gradient(135deg, var(--card-bg), rgba(57, 255, 20, 0.03)); border: 1px solid var(--border); border-radius: 20px; padding: 30px; margin-bottom: 30px; display: grid; grid-template-columns: minmax(0, 1fr) auto; justify-content: space-between; align-items: center; gap: 24px; transition: background 0.3s ease, border-color 0.3s ease; box-sizing: border-box; }
+        .welcome-box { background: linear-gradient(135deg, var(--card-bg), rgba(168, 85, 247, 0.03)); border: 1px solid var(--border); border-radius: 20px; padding: 30px; margin-bottom: 30px; display: grid; grid-template-columns: minmax(0, 1fr) auto; justify-content: space-between; align-items: center; gap: 24px; transition: background 0.3s ease, border-color 0.3s ease; box-sizing: border-box; }
         .welcome-copy { min-width: 0; }
         .welcome-box h1 { font-size: 1.8rem; font-weight: 800; margin-bottom: 6px; line-height: 1.25; overflow-wrap: break-word; }
         .welcome-box p { color: var(--sub-text); font-size: 0.95rem; line-height: 1.55; max-width: 62ch; }
-        .semester-badge { background: var(--neon-glow); color: var(--neon); padding: 8px 15px; border-radius: 20px; font-size: 0.85rem; font-weight: 700; border: 1px solid var(--neon); opacity: 1 !important; visibility: visible !important; display: inline-block !important; justify-self: end; text-align: center; white-space: nowrap; }
-        body.light-mode .semester-badge { background: var(--neon-glow); color: var(--neon); border-color: var(--neon); }
-
         .section-header { margin-bottom: 20px; margin-top: 10px; }
         .section-header h2 { font-size: 1.3rem; font-weight: 700; color: var(--text); opacity: 1 !important; visibility: visible !important; }
         .section-header p { color: var(--sub-text); font-size: 0.85rem; margin-top: 4px; opacity: 1 !important; visibility: visible !important; }
         body.light-mode .section-header h2, body.light-mode .section-header p { color: #000000 !important; }
+
+        .point-card { grid-column: 1 / -1; padding: 18px 20px !important; }
+        .point-head { display: flex; align-items: center; gap: 14px; }
+        .point-medal { width: 44px; height: 44px; flex-shrink: 0; display: grid; place-items: center; }
+        .point-medal svg { width: 42px; height: 42px; }
+        .point-copy { flex: 1; min-width: 0; }
+        .point-level { font-size: 1rem; font-weight: 800; letter-spacing: -.02em; }
+        .point-badge { display: inline-block; margin-left: 6px; padding: 2px 8px; border: 1px solid currentColor; border-radius: 999px; font-size: .6rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; vertical-align: middle; }
+        .point-total { color: var(--neon); font-weight: 800; font-size: 1.15rem; white-space: nowrap; }
+        .point-track { height: 6px; margin-top: 12px; border-radius: 99px; background: var(--neon-glow); overflow: hidden; }
+        .point-fill { height: 100%; border-radius: 99px; background: linear-gradient(120deg, #8b5cf6 0%, #ec4899 52%, #3b82f6 100%); }
+        .point-meta { margin-top: 6px; color: var(--sub-text); font-size: .72rem; }
+        .medal-road { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+        .medal-item { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; color: var(--sub-text); font-size: .64rem; }
+        .medal-item svg { width: 15px; height: 15px; flex-shrink: 0; }
+        .medal-item.is-earned { color: var(--medal); border-color: var(--medal); background: rgba(255,255,255,.03); }
+        .medal-min { opacity: .8; }
+        .point-rules { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+        .point-rule { padding: 5px 10px; border-radius: 8px; background: var(--neon-glow); color: var(--sub-text); font-size: .68rem; }
+        .point-rule b { color: var(--neon); }
+        .point-recent { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+        .point-chip { padding: 4px 9px; border: 1px solid var(--border); border-radius: 999px; color: var(--sub-text); font-size: .66rem; }
 
         .prof-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; width: 100%; }
         .prof-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; padding: 24px; text-decoration: none; color: var(--text); transition: all 0.2s ease; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; position: relative; opacity: 1 !important; visibility: visible !important; }
@@ -480,56 +409,38 @@ try {
         .dash-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.32;animation:nsFloat 10s ease-in-out infinite}
         .dash-ambient .b1{width:420px;height:420px;background:#e33d92;top:-140px;left:8%}
         .dash-ambient .b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.28}
-        .dash-ambient .b3{width:300px;height:300px;background:#8b5cf6;top:45%;left:52%;animation-delay:5s;opacity:.22}
+        .dash-ambient .b3{width:300px;height:300px;background:#a855f7;top:45%;left:52%;animation-delay:5s;opacity:.22}
         @keyframes nsFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
 
         body{min-height:100vh}
         body > main{position:relative;z-index:1}
 
         .sidebar{
-            background:
-                linear-gradient(165deg,rgba(255,110,180,.22) 0%,rgba(160,107,255,.18) 48%,rgba(76,201,255,.16) 100%),
-                var(--panel-solid)!important;
-            border-right:1px solid rgba(160,107,255,.3)!important;
-            box-shadow:10px 0 40px rgba(4,2,16,.4);
+            background:var(--panel-solid)!important;
+            border-right:1px solid var(--line)!important;
+            box-shadow:var(--shadow);
         }
         [data-theme="light"] .sidebar{
-            background:
-                linear-gradient(165deg,rgba(255,110,180,.12) 0%,rgba(160,107,255,.1) 48%,rgba(76,201,255,.12) 100%),
-                #ffffff!important;
-            border-right-color:rgba(160,107,255,.25)!important;
-            box-shadow:10px 0 40px rgba(70,40,140,.08);
+            background:#ffffff!important;
+            border-right-color:var(--line)!important;
+            box-shadow:var(--shadow);
         }
-        .sidebar .menu a.active{background:rgba(160,107,255,.18)!important;color:#e9d5ff!important}
-        [data-theme="light"] .sidebar .menu a.active{color:#6d28d9!important}
 
         .welcome-box{
             position:relative;overflow:hidden;
-            background:radial-gradient(circle at 12% 10%,rgba(255,110,180,.14),transparent 45%),radial-gradient(circle at 88% 90%,rgba(76,201,255,.14),transparent 45%),var(--card)!important;
-            border:1px solid rgba(160,107,255,.32)!important;
+            background:radial-gradient(circle at 12% 10%,rgba(168,85,247,.16),transparent 45%),radial-gradient(circle at 88% 90%,rgba(124,58,237,.14),transparent 45%),var(--card)!important;
+            border:1px solid var(--line-strong)!important;
             border-radius:24px!important;padding:30px 34px!important;
-            box-shadow:0 24px 60px rgba(4,2,16,.4)!important;
+            box-shadow:0 24px 60px rgba(17,24,39,.4)!important;
             backdrop-filter:blur(16px);
             display:grid!important;
             grid-template-columns:minmax(0,1fr) minmax(170px,auto)!important;
-            grid-template-rows:auto auto!important;
+            grid-template-rows:auto!important;
             align-items:end!important;justify-content:space-between!important;
             gap:20px 28px!important;
         }
-        .welcome-box::before{
-            content:'ACADEMIC WORKSPACE';
-            grid-column:1 / -1!important;grid-row:1!important;
-            justify-self:center!important;align-self:start!important;
-            display:inline-flex;align-items:center;justify-content:center;
-            width:fit-content;max-width:100%;margin:0;padding:7px 13px;
-            border:1px solid rgba(160,107,255,.28);border-radius:999px;
-            background:rgba(255,255,255,.05);color:var(--muted-strong);
-            font-size:.72rem;line-height:1.2;font-weight:800;
-            letter-spacing:.12em;text-transform:uppercase;
-            white-space:nowrap;
-        }
         .welcome-box .welcome-copy{
-            grid-column:1!important;grid-row:2!important;align-self:end!important;
+            grid-column:1!important;grid-row:1!important;align-self:end!important;
             min-width:0;max-width:min(72ch,100%);
         }
         .welcome-box h1{
@@ -542,25 +453,6 @@ try {
             max-width:68ch;margin:0!important;color:var(--muted)!important;
             font-size:.95rem!important;line-height:1.6!important;
         }
-        .welcome-box .semester-badge{
-            grid-column:2!important;grid-row:2!important;
-            align-self:end!important;justify-self:end!important;
-            display:flex!important;flex-direction:column;align-items:center;justify-content:center;
-            background:var(--gradient)!important;color:#160a24!important;
-            border:0!important;border-radius:18px!important;
-            padding:11px 16px!important;font-weight:800!important;
-            line-height:1.3!important;text-align:center;
-            box-shadow:0 10px 28px var(--glow);
-            flex-shrink:0;max-width:100%;min-width:170px;
-            white-space:normal!important;overflow-wrap:anywhere;
-        }
-        .welcome-box .semester-badge .period-semester{
-            display:block;font-size:.82rem!important;letter-spacing:-.01em;
-        }
-        .welcome-box .semester-badge .period-year{
-            display:block;margin-top:4px;font-size:.72rem!important;font-weight:800!important;opacity:.78;
-        }
-
         .section-header{margin:10px 0 18px!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
         .section-header h2{font-size:clamp(1.6rem,3.4vw,2.3rem)!important;font-weight:800!important;letter-spacing:-.04em;line-height:1.15}
         .section-header p{font-size:1rem!important;line-height:1.6;color:var(--muted)!important;margin-top:6px!important}
@@ -572,33 +464,26 @@ try {
             backdrop-filter:blur(14px);
         }
         .prof-card:hover{
-            border-color:rgba(160,107,255,.5)!important;transform:translateY(-4px)!important;
-            box-shadow:0 18px 44px rgba(160,107,255,.18)!important;
+            border-color:rgba(168,85,247,.5)!important;transform:translateY(-4px)!important;
+            box-shadow:0 18px 44px rgba(124,58,237,.18)!important;
         }
         .prof-card h3{font-size:1.1rem!important;font-weight:800!important;letter-spacing:-.02em}
         .badge{
-            background:rgba(160,107,255,.14)!important;color:#c4b5fd!important;
-            border:1px solid rgba(160,107,255,.35)!important;border-radius:999px!important;
+            background:rgba(168,85,247,.16)!important;color:#c084fc!important;
+            border:1px solid rgba(168,85,247,.38)!important;border-radius:999px!important;
             font-weight:700!important;
         }
-        [data-theme="light"] .badge{color:#6d28d9!important}
-        .menu a.active{border-color:rgba(160,107,255,.45)!important}
+        [data-theme="light"] .badge{color:#7c3aed!important;background:rgba(124,58,237,.10)!important;border-color:rgba(124,58,237,.28)!important}
 
         @media (max-width:768px){
             .welcome-box{
                 padding:28px 22px!important;border-radius:20px!important;
-                grid-template-columns:1fr!important;grid-template-rows:auto auto auto!important;
+                grid-template-columns:1fr!important;grid-template-rows:auto auto!important;
                 align-items:start;gap:18px!important;
             }
-            .welcome-box::before{grid-column:1!important;grid-row:1!important;}
-            .welcome-box .welcome-copy{grid-column:1!important;grid-row:2!important;max-width:100%;}
+            .welcome-box .welcome-copy{grid-column:1!important;grid-row:1!important;max-width:100%;}
             .welcome-box h1{font-size:1.55rem!important}
             .welcome-box p{font-size:.92rem!important}
-            .welcome-box .semester-badge{
-                grid-column:1!important;grid-row:3!important;
-                justify-self:stretch!important;align-self:stretch!important;
-                max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:normal;
-            }
         }
         @media (max-width:480px){
             .welcome-box{padding:22px 18px!important;margin-bottom:22px}
@@ -610,7 +495,9 @@ try {
         }
     </style>
     <link rel="stylesheet" href="../assets/back-button.css">
+    <link rel="stylesheet" href="../assets/nav-theme.css">
     <script src="../assets/display-settings-head.js"></script>
+    <script>try{localStorage.setItem('notesphere_offline_ready','1')}catch(e){}</script>
 </head>
 <body>
 
@@ -650,28 +537,24 @@ try {
                 <span>View Notes</span>
             </a>
 
+            <a href="announcement_pro.php">
+                <svg viewBox="0 0 24 24"><path d="M3 10v4a1 1 0 0 0 1 1h2l4 4V5L6 9H4a1 1 0 0 0-1 1z"></path><path d="M15 8a5 5 0 0 1 0 8"></path></svg>
+                <span>Admin Announcement</span>
+            </a>
+
             <a href="help_board.php" class="ns-nav-link">
                 <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><circle cx="12" cy="10" r="1"></circle></svg>
                 <span>Help Board (Q&A)</span>
                 <span class="ns-count-badge ns-inline" data-ns-count-group="help messages" <?php echo (int)$ns_badge_counts['total'] > 0 ? '' : 'hidden'; ?>><?php echo (int)$ns_badge_counts['total'] > 99 ? '99+' : (int)$ns_badge_counts['total']; ?></span>
             </a>
 
-            <div class="menu-item-group" style="margin-top: 5px;">
-                <button type="button" onclick="toggleMoreMenu(event)" class="more-toggle-btn" id="moreToggleBtn">
-                    <div class="more-toggle-left">
-                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg>
-                        <span>More</span>
-                    </div>
-                    <svg class="more-chevron" id="moreChevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                </button>
+            <hr class="menu-divider" aria-hidden="true">
 
-                <div id="moreSubmenu" class="submenu-container" style="display: none;">
-                    <a href="system_settings.php">
-                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"></path></svg>
-                        <span>System Settings</span>
-                    </a>
-                </div>
-            </div>
+            <a href="system_settings.php">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"></path></svg>
+                <span>System Settings</span>
+            </a>
+
         </div>
     </div>
 
@@ -688,69 +571,84 @@ try {
     <div class="welcome-box">
         <div class="welcome-copy">
             <h1>Hello, <?php echo ns_home_escape($fullname); ?>! 👋</h1>
-            <p>Select a professor below to view their announcements, quizzes, and modules.</p>
-        </div>
-        <div class="semester-badge" id="academicPeriodBadge">
-            <span class="period-semester"><?php echo ns_home_escape($active_semester); ?></span>
-            <span class="period-year"><?php echo ns_home_escape($active_year); ?></span>
+            <p>Browse shared study notes or ask the community for help. Everything you need is one click away.</p>
         </div>
     </div>
 
     <div class="section-header">
-        <h2>Professors<?php if ($total_unread > 0): ?>
-            <span style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;color:#ff4d4d;font-size:0.50rem;vertical-align:middle;">🔔 <?php echo $total_unread; ?> unread</span>
-        <?php endif; ?></h2>
-        <p>Tap a professor's name to view current announcements, assignments, modules, and updates.</p>
+        <h2>Your Progress</h2>
+        <p>Points from helpful answers and ratings on your uploaded notes.</p>
     </div>
 
-    <?php if (!empty($professors)): ?>
-        <div class="prof-grid">
-            <?php foreach ($professors as $prof): ?>
-                <div class="prof-card">
-                    <?php if ($prof['unread_announcements'] > 0): ?>
-                        <div class="notif-badge">
-                            <svg viewBox="0 0 24 24" style="width: 12px; height: 12px; stroke: currentColor; stroke-width: 3; fill: none;"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
-                            <span><?php echo (int)$prof['unread_announcements']; ?> New</span>
-                        </div>
-                    <?php endif; ?>
-
-                    <a href="professor_announcements.php?prof_id=<?php echo (int)$prof['id']; ?>" style="text-decoration: none; color: inherit; flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
-                        <div>
-                            <h3 style="padding-right: <?php echo ($prof['unread_announcements'] > 0) ? '65px' : '0'; ?>;">Prof. <?php echo ns_home_escape($prof['full_name']); ?></h3>
-                            <p>Click to open updates, assignments, and files from this professor.</p>
-                        </div>
-                    </a>
-
-                    <div class="prof-footer">
-                        <span class="badge"><?php echo (int)$prof['total_announcements']; ?> Announcements</span>
-                        <a href="professor_announcements.php?prof_id=<?php echo (int)$prof['id']; ?>" style="font-size: 0.85rem; color: var(--neon); font-weight: 750; text-decoration: none; padding: 6px 10px;"></a>
-                    </div>
+    <div class="prof-grid" style="margin-bottom:28px;">
+        <div class="prof-card point-card">
+            <div class="point-head">
+                <div class="point-medal" style="color: <?php echo ns_home_escape($levelMedal['color']); ?>;">
+                    <svg viewBox="0 0 48 48" aria-hidden="true">
+                        <path d="M16 4l8 16-8 4-6-16z" fill="currentColor" opacity=".65"></path>
+                        <path d="M32 4l-8 16 8 4 6-16z" fill="currentColor" opacity=".65"></path>
+                        <circle cx="24" cy="31" r="13" fill="currentColor" opacity=".16" stroke="currentColor" stroke-width="2"></circle>
+                        <path d="M24 23l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="currentColor"></path>
+                    </svg>
                 </div>
-            <?php endforeach; ?>
+                <div class="point-copy">
+                    <div class="point-level">
+                        Level <?php echo (int) $pointLevel['level']; ?> · <?php echo ns_home_escape($pointLevel['name']); ?>
+                        <span class="point-badge" style="color: <?php echo ns_home_escape($levelMedal['color']); ?>;"><?php echo ns_home_escape($levelMedal['name']); ?></span>
+                    </div>
+                    <div class="point-meta">Points from helpful answers and rated notes.</div>
+                </div>
+                <div class="point-total"><?php echo number_format($studentPoints); ?> pts</div>
+            </div>
+
+            <div class="point-track" aria-hidden="true">
+                <div class="point-fill" style="width: <?php echo (int) $pointLevel['progress']; ?>%;"></div>
+            </div>
+            <div class="point-meta">
+                <?php if ($pointLevel['next'] !== null): ?>
+                    <?php echo number_format($pointLevel['next'] - $studentPoints); ?> pts to Level <?php echo (int) ($pointLevel['level'] + 1); ?> · <?php echo ns_home_escape($pointLevel['next_name']); ?>
+                <?php else: ?>
+                    Highest level reached — thank you for helping the community.
+                <?php endif; ?>
+            </div>
+
+            <div class="medal-road" aria-label="Medals and points needed">
+                <?php foreach ($medalRoadmap as $medal): ?>
+                    <?php $earned = $studentPoints >= $medal['min']; ?>
+                    <span class="medal-item <?php echo $earned ? 'is-earned' : ''; ?>" style="--medal: <?php echo ns_home_escape($medal['color']); ?>;">
+                        <svg viewBox="0 0 48 48" aria-hidden="true">
+                            <path d="M16 4l8 16-8 4-6-16z" fill="currentColor" opacity=".65"></path>
+                            <path d="M32 4l-8 16 8 4 6-16z" fill="currentColor" opacity=".65"></path>
+                            <circle cx="24" cy="31" r="13" fill="currentColor" opacity=".16" stroke="currentColor" stroke-width="2"></circle>
+                            <path d="M24 23l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="currentColor"></path>
+                        </svg>
+                        <span><?php echo ns_home_escape($medal['name']); ?></span>
+                        <span class="medal-min"><?php echo number_format($medal['min']); ?> pts</span>
+                    </span>
+                <?php endforeach; ?>
+            </div>
+
+            <div class="point-rules">
+                <span class="point-rule">Helpful answer <b>+10</b></span>
+                <span class="point-rule">Each note rating <b>+15</b></span>
+                <span class="point-rule">Awarded to the note owner</span>
+            </div>
+
+            <?php if (!empty($recentPoints)): ?>
+                <div class="point-recent">
+                    <?php foreach ($recentPoints as $entry): ?>
+                        <span class="point-chip">+<?php echo (int) $entry['points']; ?> · <?php echo ns_home_escape($entry['reason']); ?></span>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
         </div>
-    <?php else: ?>
-        <div style="text-align: center; padding: 40px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; color: var(--sub-text);">
-            No professors registered in the system yet.
-        </div>
-    <?php endif; ?>
+    </div>
+
 </main>
 
 <script>
     function toggleMobileSidebar() {
         document.body.classList.toggle('sidebar-open');
-    }
-
-    function toggleMoreMenu(event) {
-        event.preventDefault();
-        const submenu = document.getElementById('moreSubmenu');
-        const chevron = document.getElementById('moreChevron');
-        if (submenu.style.display === 'none' || submenu.style.display === '') {
-            submenu.style.display = 'flex';
-            chevron.style.transform = 'rotate(180deg)';
-        } else {
-            submenu.style.display = 'none';
-            chevron.style.transform = 'rotate(0deg)';
-        }
     }
 
     // Theme and notification controls now live in system_settings.php.
@@ -761,7 +659,7 @@ try {
             icon: 'question',
             showCancelButton: true,
             confirmButtonColor: '#ff4d4d',
-            cancelButtonColor: '#39FF14',
+            cancelButtonColor: '#a855f7',
             confirmButtonText: 'Yes, logout'
         }).then((result) => {
             if (result.isConfirmed) {
@@ -782,7 +680,7 @@ try {
         allowEscapeKey: false,
         background: helpBoardBanIsLight ? '#ffffff' : '#111111',
         color: helpBoardBanIsLight ? '#17211b' : '#ffffff',
-        confirmButtonColor: helpBoardBanIsLight ? '#24a812' : '#39ff14'
+        confirmButtonColor: helpBoardBanIsLight ? '#24a812' : '#a855f7'
     });
     <?php endif; ?>
 </script>
@@ -796,7 +694,22 @@ if ('serviceWorker' in navigator) {
 }
 </script>
     <script src="../assets/dashboard-theme-body.js" defer></script>
-    <script src="../assets/academic_period.js"></script>
+    <script>
+        // AI scoring runs after the dashboard is visible, never before.
+        window.addEventListener('load', function () {
+            fetch('../api/score_pending.php', {
+                method: 'GET',
+                credentials: 'same-origin',
+                cache: 'no-store'
+            }).then(function (response) {
+                return response.ok ? response.json() : null;
+            }).then(function (data) {
+                if (data && data.scored > 0) {
+                    window.setTimeout(function () { window.location.reload(); }, 400);
+                }
+            }).catch(function () {});
+        });
+    </script>
 
 <?php include __DIR__ . '/student_guide.php'; ?>
 </body>

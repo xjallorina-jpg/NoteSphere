@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Reset offline mode | NoteSphere</title>
+    <link rel="icon" type="image/png" href="assets/icon-512-maskable.png?v=8">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;800&display=swap" rel="stylesheet">
+    <style>
+        body{min-height:100vh;margin:0;display:grid;place-items:center;padding:24px;background:#0b0718;color:#faf7ff;font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+        .card{max-width:420px;width:100%;padding:30px;border:1px solid rgba(168,85,247,.22);border-radius:20px;background:#1a1233;text-align:center;box-shadow:0 12px 32px rgba(5,2,16,.42)}
+        h1{font-size:1.3rem;margin:0 0 10px}
+        p{color:#b9aed6;font-size:.88rem;line-height:1.7;margin-bottom:20px}
+        button{width:100%;min-height:46px;border:0;border-radius:11px;background:linear-gradient(120deg,#8b5cf6,#ec4899,#3b82f6);color:#fff;font:800 .9rem 'Plus Jakarta Sans',sans-serif;cursor:pointer}
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>Reset offline mode</h1>
+        <p>This removes the saved offline pages and service worker, then reopens NoteSphere online.</p>
+        <button id="resetBtn" type="button">Reset and continue</button>
+    </div>
+    <script>
+        async function reset() {
+            if ('serviceWorker' in navigator) {
+                const regs = await navigator.serviceWorker.getRegistrations();
+                await Promise.all(regs.map(function (r) { return r.unregister(); }));
+            }
+            if (window.caches) {
+                const keys = await caches.keys();
+                await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+            }
+            window.location.replace('website/index.php');
+        }
+
+        document.getElementById('resetBtn').addEventListener('click', reset);
+        window.addEventListener('load', reset);
+    </script>
+</body>
+</html>

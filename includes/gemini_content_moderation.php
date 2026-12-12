@@ -14,8 +14,13 @@ require_once __DIR__ . '/env.php';
  * @return array{approve: ?bool, reason: string}
  *         approve = true (auto-approve), false (flag), null (wait for admin)
  */
-function ns_ai_moderate_content(string $kind, string $title, string $details, string $extra = ''): array
-{
+function ns_ai_moderate_content(
+    string $kind,
+    string $title,
+    string $details,
+    string $extra = '',
+    int $timeoutSeconds = 6
+): array {
     $apiKey = trim((string) ns_env('GEMINI_API_KEY', ''));
     $undecided = ['approve' => null, 'reason' => 'AI unavailable; waiting for admin review.'];
 
@@ -30,6 +35,7 @@ function ns_ai_moderate_content(string $kind, string $title, string $details, st
         'You are reviewing ' . $label . ' submitted by a student. ' .
         'Approve ONLY when it is clearly academic, educational, or school-related ' .
         '(lessons, reviewers, notes, homework, course questions, school activities, or respectful peer help). ' .
+        'The text may be written in English, Filipino/Tagalog, Taglish, or a mix; understand it before deciding. ' .
         'Do NOT approve spam, selling or advertising, personal ads, unrelated promotions, ' .
         'profanity, harassment, gossip, or anything not related to school or academics. ' .
         'If the content is unclear, too short, unreadable, or you are not confident, set undecided=true. ' .
@@ -65,7 +71,7 @@ function ns_ai_moderate_content(string $kind, string $title, string $details, st
         CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
         // Fast path: never keep the student waiting on a slow AI call.
         CURLOPT_CONNECTTIMEOUT => 1,
-        CURLOPT_TIMEOUT => 6
+        CURLOPT_TIMEOUT => max(2, min(6, $timeoutSeconds))
     ]);
 
     $response = curl_exec($ch);
@@ -296,7 +302,8 @@ function ns_ai_review_note(
     string $description,
     string $selectedInstitute,
     string $content,
-    array $files
+    array $files,
+    int $timeoutSeconds = 8
 ): array {
     $pending = [
         'status' => 'pending',
@@ -431,8 +438,8 @@ function ns_ai_review_note(
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
             // Fast note review: a slow/unavailable AI falls back to admin.
-            CURLOPT_CONNECTTIMEOUT => 2,
-            CURLOPT_TIMEOUT => 8
+            CURLOPT_CONNECTTIMEOUT => 1,
+            CURLOPT_TIMEOUT => max(2, min(12, $timeoutSeconds))
         ]);
 
         $response = curl_exec($ch);

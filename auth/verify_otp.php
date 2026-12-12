@@ -30,15 +30,6 @@ function otpSafeOutput(string $value): string
     );
 }
 
-function otpValidSubjectCode(string $code): bool
-{
-    return strlen($code) <= 30 &&
-        (bool) preg_match(
-            '/^[A-Z][A-Z0-9]*(?:[ -][A-Z0-9]+)*$/',
-            $code
-        );
-}
-
 /* =========================================================
    CHECK TEMPORARY REGISTRATION SESSION
 ========================================================= */
@@ -163,29 +154,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             trim((string) ($userData['email'] ?? ''))
         );
 
-        $course = trim(
-            (string) ($userData['course'] ?? '')
-        );
-
-        $studentStatus = trim(
-            (string) ($userData['student_status'] ?? '')
-        );
-
-        /*
-         * IMPORTANT:
-         * The registration form stores year level as strings
-         * such as "1st Year", not integers.
-         */
-        $yearLevel = trim(
-            (string) ($userData['year_level'] ?? '')
-        );
-
-        $section = strtoupper(
-            trim((string) ($userData['section'] ?? ''))
-        );
-
-        $enrolledSubjects = strtoupper(
-            trim((string) ($userData['enrolled_subjects'] ?? ''))
+        $institute = strtoupper(
+            trim((string) ($userData['institute'] ?? ''))
         );
 
         // The registration page already hashes the password.
@@ -199,50 +169,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
            5. VALIDATE TEMPORARY REGISTRATION DATA
         ----------------------------------------- */
 
-        $allowedCourses = [
-            'BSIT',
-            'BSCpE',
-            'BSBA',
-            'BSE',
-            'BECE',
-            'BEE',
-            'BTLE',
-            'BSEnt'
-        ];
-
-        $allowedYears = [
-            '1st Year',
-            '2nd Year',
-            '3rd Year',
-            '4th Year'
-        ];
+        $allowedInstitutes = ['ICS', 'IBE', 'ITE'];
 
         $validData =
             $fullName !== '' &&
             strlen($fullName) <= 150 &&
             filter_var($email, FILTER_VALIDATE_EMAIL) &&
             strlen($email) <= 255 &&
-            in_array($course, $allowedCourses, true) &&
-            in_array(
-                $studentStatus,
-                ['Regular', 'Irregular'],
-                true
-            ) &&
-            in_array($yearLevel, $allowedYears, true) &&
+            in_array($institute, $allowedInstitutes, true) &&
             $passwordHash !== '' &&
-            strlen($passwordHash) >= 20 &&
-            $enrolledSubjects !== '' &&
-            $section !== '' &&
-            strlen($section) <= 50;
-
-        if (
-            $studentStatus === 'Regular' &&
-            $section !== '' &&
-            !in_array($section, ['A', 'B', 'C', 'D'], true) &&
-            strlen($section) > 50
-        ) {
-            $validData = false;
-        }
+            strlen($passwordHash) >= 20;
 
         if (!$validData) {
             unset(
@@ -257,54 +193,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         } else {
             /* -----------------------------------------
-               6. VALIDATE SUBJECT CODES AGAIN
+               CREATE ACCOUNT
             ----------------------------------------- */
 
-            $rawSubjectCodes = explode(',', $enrolledSubjects);
-            $subjectCodes = [];
-
-            foreach ($rawSubjectCodes as $rawCode) {
-                $code = strtoupper(trim($rawCode));
-
-                // Ignore empty parts, matching registration normalization.
-                if ($code === '') {
-                    continue;
-                }
-
-                if (!otpValidSubjectCode($code)) {
-                    $validData = false;
-                    break;
-                }
-
-                // Remove duplicate subject codes.
-                if (!in_array($code, $subjectCodes, true)) {
-                    $subjectCodes[] = $code;
-                }
-            }
-
-            if (count($subjectCodes) === 0) {
-                $validData = false;
-            }
-
-            if (!$validData) {
-                unset(
-                    $_SESSION['verify_user'],
-                    $_SESSION['temp_user'],
-                    $_SESSION['verify_email'],
-                    $_SESSION['otp_attempts']
-                );
-
-                $error =
-                    'The subject-code information is invalid. Please register again.';
-
-            } else {
-                $enrolledSubjects = implode(', ', $subjectCodes);
-
-                /* -----------------------------------------
-                   7. CREATE ACCOUNT
-                ----------------------------------------- */
-
-                try {
+            try {
                     if ($conn->inTransaction()) {
                         throw new RuntimeException(
                             'An unexpected database transaction is already active.'
@@ -343,21 +235,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 'INSERT INTO users (
                                     full_name,
                                     email,
-                                    course,
-                                    student_status,
-                                    year_level,
-                                    section,
-                                    enrolled_subjects,
+                                    institute,
                                     password,
                                     role
                                 ) VALUES (
                                     :full_name,
                                     :email,
-                                    :course,
-                                    :student_status,
-                                    :year_level,
-                                    :section,
-                                    :enrolled_subjects,
+                                    :institute,
                                     :password,
                                     :role
                                 )'
@@ -366,11 +250,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $insertStmt->execute([
                                 ':full_name' => $fullName,
                                 ':email' => $email,
-                                ':course' => $course,
-                                ':student_status' => $studentStatus,
-                                ':year_level' => $yearLevel,
-                                ':section' => $section,
-                                ':enrolled_subjects' => $enrolledSubjects,
+                                ':institute' => $institute,
                                 ':password' => $passwordHash,
                                 ':role' => $role
                             ]);
@@ -488,104 +368,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             session_regenerate_id(true);
 
                             /*
-                             * Redirect to a small success page.
-                             * No second database insert occurs here.
+                             * Account created. Go straight to sign-in —
+                             * no confirmation popup is needed.
                              */
-                            ?>
-                            <!DOCTYPE html>
-                            <html lang="en">
-                            <head>
-    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
-                                <meta charset="UTF-8">
-                                <meta
-                                    name="viewport"
-                                    content="width=device-width, initial-scale=1.0"
-                                >
-                                <title>Email Verified | NoteSphere</title>
-
-                                <link
-                                    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap"
-                                    rel="stylesheet"
-                                >
-
-                                <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
-                                <style>
-                                    * {
-                                        box-sizing: border-box;
-                                    }
-
-                                    body {
-                                        margin: 0;
-                                        min-height: 100vh;
-                                        display: flex;
-                                        align-items: center;
-                                        justify-content: center;
-                                        padding: 20px;
-                                        font-family: 'Plus Jakarta Sans', sans-serif;
-                                        color: #f4f7f5;
-                                        background:
-                                            linear-gradient(
-                                                rgba(3, 7, 5, .78),
-                                                rgba(3, 7, 5, .92)
-                                            ),
-                                            url('../assets/login.jpg')
-                                            center / cover no-repeat,
-                                            #070b0a;
-                                    }
-
-                                    .success-card {
-                                        width: 100%;
-                                        max-width: 420px;
-                                        padding: 32px 24px;
-                                        text-align: center;
-                                        border: 1px solid rgba(57, 255, 20, .22);
-                                        border-radius: 20px;
-                                        background: #111815;
-                                    }
-
-                                    h1 {
-                                        margin: 0 0 12px;
-                                        color: #39ff14;
-                                        font-size: 24px;
-                                    }
-
-                                    p {
-                                        color: #b6c0b9;
-                                        font-size: 14px;
-                                        line-height: 1.7;
-                                    }
-                                </style>
-                                <link rel="stylesheet" href="../assets/auth-theme.css">
-                            </head>
-                            <body>
-                                <main class="success-card">
-                                    <h1>Email Verified!</h1>
-                                    <p>
-                                        Your NoteSphere account has been
-                                        created successfully. You can now log in.
-                                    </p>
-                                </main>
-
-                                <script>
-                                    Swal.fire({
-                                        title: 'Email Verified!',
-                                        text: 'Your account has been created successfully. You can now log in.',
-                                        icon: 'success',
-                                        background: '#111815',
-                                        color: '#f4f7f5',
-                                        confirmButtonColor: '#39FF14',
-                                        confirmButtonText: 'Go to Login',
-                                        allowOutsideClick: false,
-                                        allowEscapeKey: false
-                                    }).then(function () {
-                                        window.location.replace('login.php');
-                                    });
-                                </script>
-                                <script src="../assets/auth-theme.js" defer></script>
-</body>
-                            </html>
-                            <?php
+                            $_SESSION['account_created_notice'] =
+                                'Your account was created. You can now log in.';
+                            session_write_close();
+                            header('Location: login.php');
                             exit;
                         }
 
@@ -628,7 +417,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $error =
                         'A system error occurred while creating your account. Please check the server error log.';
                 }
-            }
         }
     }
 }
@@ -650,8 +438,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet"
     >
-
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <style>
         * {
@@ -695,7 +481,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         .brand {
             margin-bottom: 9px;
-            color: #39ff14;
+            color: #a855f7;
             font-size: 14px;
             font-weight: 800;
             letter-spacing: 2px;
@@ -757,7 +543,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         input:focus {
-            border-color: #39ff14;
+            border-color: #a855f7;
             box-shadow: 0 0 0 4px rgba(57, 255, 20, .09);
         }
 
@@ -774,7 +560,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             padding: 13px 16px;
             border: 1px solid transparent;
             border-radius: 11px;
-            background: #39ff14;
+            background: #a855f7;
             color: #061006;
             cursor: pointer;
             font-family: inherit;
@@ -785,7 +571,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         .submit-btn:hover {
-            background: #32e010;
+            background: #c084fc;
             transform: translateY(-1px);
             box-shadow: 0 6px 20px rgba(57, 255, 20, .14);
         }
@@ -810,6 +596,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             overflow-wrap: anywhere;
         }
 
+        /* ===== TOP LOADING BAR ===== */
+        .otp-top-loader {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 5px;
+            z-index: 9999;
+            overflow: hidden;
+            background: rgba(168, 85, 247, .15);
+        }
+
+        .otp-top-loader[hidden] { display: none !important; }
+
+        .otp-top-loader span {
+            display: block;
+            width: 40%;
+            height: 100%;
+            border-radius: 0 6px 6px 0;
+            background: linear-gradient(90deg, #a855f7, #f0abfc, #a855f7);
+            box-shadow: 0 0 18px rgba(168, 85, 247, .7);
+            animation: otp-slide 1.1s ease-in-out infinite;
+        }
+
+        @keyframes otp-slide {
+            0%   { transform: translateX(-110%); }
+            100% { transform: translateX(260%); }
+        }
+
         .back-link {
             display: inline-block;
             margin-top: 22px;
@@ -820,7 +635,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         .back-link:hover {
-            color: #39ff14;
+            color: #a855f7;
         }
 
         @media (max-width: 480px) {
@@ -864,6 +679,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 
 <body>
+    <div class="otp-top-loader" id="otpLoader" hidden><span></span></div>
+
     <main class="card">
         <div class="brand">NoteSphere</div>
 
@@ -884,6 +701,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?= otpSafeOutput($error) ?>
             </div>
         <?php endif; ?>
+        <div class="alert" id="otpClientError" role="alert" hidden></div>
 
         <form
             method="POST"
@@ -931,6 +749,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         const otpInput = document.getElementById('otp_code');
         const otpForm = document.getElementById('otpForm');
         const verifyBtn = document.getElementById('verifyBtn');
+        const otpLoader = document.getElementById('otpLoader');
+        const otpClientError = document.getElementById('otpClientError');
 
         // Keep only digits and limit the value to six characters.
         otpInput.addEventListener('input', function () {
@@ -944,61 +764,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (!/^[0-9]{6}$/.test(value)) {
                 event.preventDefault();
-
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Invalid OTP Format',
-                    text: 'Please enter all six digits of your verification code.',
-                    confirmButtonText: 'OK',
-                    confirmButtonColor: '#39FF14',
-                    background: '#111815',
-                    color: '#f4f7f5'
-                });
-
+                otpClientError.textContent =
+                    'Please enter all six digits of your verification code.';
+                otpClientError.hidden = false;
                 otpInput.focus();
                 return;
             }
 
+            // Inline feedback only — no confirmation popup to dismiss.
+            otpClientError.hidden = true;
+            otpLoader.hidden = false;
             verifyBtn.disabled = true;
             verifyBtn.textContent = 'VERIFYING...';
         });
-
-        <?php if (($_GET['registered'] ?? '') === '1'): ?>
-        Swal.fire({
-            icon: 'success',
-            title: 'Registration Successful!',
-            html:
-                '<strong>Your CDM ID was verified.</strong><br>' +
-                'We sent a six-digit verification code to your email.' +
-                '<br>Please enter it below to continue.',
-            confirmButtonText: 'Continue',
-            confirmButtonColor: '#39FF14',
-            background: '#111815',
-            color: '#f4f7f5',
-            allowOutsideClick: false,
-            allowEscapeKey: false
-        }).then(function () {
-            otpInput.focus();
-        });
-        <?php endif; ?>
-
-        <?php if ($error !== ''): ?>
-        Swal.fire({
-            icon: 'error',
-            title: 'Verification Failed',
-            text: <?= json_encode(
-                $error,
-                JSON_HEX_TAG |
-                JSON_HEX_APOS |
-                JSON_HEX_QUOT |
-                JSON_HEX_AMP
-            ) ?>,
-            confirmButtonText: 'OK',
-            confirmButtonColor: '#39FF14',
-            background: '#111815',
-            color: '#f4f7f5'
-        });
-        <?php endif; ?>
     </script>
     <script src="../assets/auth-theme.js" defer></script>
 </body>

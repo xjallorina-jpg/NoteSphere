@@ -16,6 +16,7 @@ $groups = $groups->fetchAll(PDO::FETCH_ASSOC);
     <script src="../assets/dashboard-theme-head.js"></script>
     <link rel="stylesheet" href="../assets/back-button.css">
     <script src="../assets/display-settings-head.js"></script>
+    <script src="../assets/offline-guard.js"></script>
 </head><body>
 <a href="student_home.php" class="back-btn" title="Back to Dashboard" aria-label="Back to Dashboard">Back</a>
 <h1>Group Chat</h1>

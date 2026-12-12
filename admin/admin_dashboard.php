@@ -181,35 +181,6 @@ if (empty($_SESSION['csrf_token'])) {
 
 $csrf_token = $_SESSION['csrf_token'];
 
-// =========================================================
-// SIGN-UP ACCESS CONTROL (CLOSE / OPEN PUBLIC REGISTRATION)
-// =========================================================
-
-$signup_notice = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['signup_action'])) {
-    $signupToken = (string) ($_POST['csrf_token'] ?? '');
-
-    if (!hash_equals($csrf_token, $signupToken)) {
-        $signup_notice = 'signup_error';
-    } else {
-        $openSignup = (string) $_POST['signup_action'] === 'open';
-
-        try {
-            ns_set_signup_enabled($conn, $openSignup);
-            $signup_notice = $openSignup ? 'signup_opened' : 'signup_closed';
-        } catch (Throwable $e) {
-            error_log('NoteSphere sign-up control failed: ' . $e->getMessage());
-            $signup_notice = 'signup_error';
-        }
-    }
-
-    if ($signup_notice !== '') {
-        header('Location: ' . strtok($_SERVER['REQUEST_URI'], '?') . '?signup_notice=' . rawurlencode($signup_notice));
-        exit();
-    }
-}
-
-$signup_open = ns_signup_enabled($conn);
 
 // =========================================================
 // SECURITY ADMIN ACTIONS: LOCK LOGIN, BLOCK IP, UNBLOCK IP, DELETE ALERT
@@ -334,7 +305,6 @@ try {
 $approval_counts = ns_admin_approval_counts($conn);
 
 $total_users = 0;
-$total_announcements = 0;
 $approved_notes = 0;
 $pending_notes = 0;
 
@@ -733,25 +703,6 @@ try {
 } catch (PDOException $e) {
 
     // Keep default values
-}
-
-// =========================================================
-// ANNOUNCEMENTS COUNT
-// =========================================================
-
-try {
-
-    $announcement_stmt = $conn->query("
-        SELECT COUNT(*)
-        FROM announcements
-    ");
-
-    $total_announcements =
-        (int) $announcement_stmt->fetchColumn();
-
-} catch (PDOException $e) {
-
-    $total_announcements = 0;
 }
 
 // =========================================================
@@ -1289,16 +1240,16 @@ if ($clean_admin_name !== '') {
 
         :root {
 
-            --primary: #233961;
-            --primary-light: #3D8BFF;
+            --primary: #7c3aed;
+            --primary-light: #a855f7;
 
-            --background: #f5f7fb;
+            --background: #f8f5ff;
             --card: #ffffff;
 
-            --text: #1f2937;
-            --muted: #6b7280;
+            --text: #1b1533;
+            --muted: #66617f;
 
-            --border: #e5e7eb;
+            --border: rgba(124, 58, 237, .14);
             --sidebar: #ffffff;
 
             --success: #16a34a;
@@ -1306,22 +1257,22 @@ if ($clean_admin_name !== '') {
             --danger: #dc2626;
 
             --shadow:
-                0 8px 25px rgba(35, 57, 97, 0.08);
+                0 10px 28px rgba(76, 29, 149, .10);
         }
 
         html.dark-mode {
 
-            --background: #111827;
-            --card: #1f2937;
+            --background: #0b0718;
+            --card: #1a1233;
 
-            --text: #f9fafb;
-            --muted: #9ca3af;
+            --text: #faf7ff;
+            --muted: #b9aed6;
 
-            --border: #374151;
-            --sidebar: #182235;
+            --border: rgba(168, 85, 247, .22);
+            --sidebar: #1a1233;
 
             --shadow:
-                0 8px 25px rgba(0, 0, 0, 0.25);
+                0 12px 32px rgba(5, 2, 16, .42);
         }
 
         body {
@@ -1487,7 +1438,7 @@ if ($clean_admin_name !== '') {
         .sidebar-link:hover {
 
             background:
-                rgba(61, 139, 255, 0.08);
+                rgba(168, 85, 247, 0.08);
 
             color: var(--primary-light);
         }
@@ -1616,7 +1567,7 @@ if ($clean_admin_name !== '') {
         .theme-button:hover {
 
             background:
-                rgba(61, 139, 255, 0.08);
+                rgba(168, 85, 247, 0.08);
         }
 
         /* =====================================================
@@ -1643,9 +1594,9 @@ if ($clean_admin_name !== '') {
         }
 
         .approval-bell:hover {
-            background: rgba(160, 107, 255, 0.10);
-            border-color: rgba(160, 107, 255, 0.45);
-            color: var(--violet, #a06bff);
+            background: rgba(168, 85, 247, 0.12);
+            border-color: rgba(168, 85, 247, 0.45);
+            color: var(--primary-light, #a855f7);
         }
 
         .approval-bell svg {
@@ -1666,14 +1617,14 @@ if ($clean_admin_name !== '') {
             height: 18px;
             padding: 0 4px;
             border-radius: 999px;
-            background: linear-gradient(105deg, #ff6eb4, #a06bff);
-            color: #160a24;
+            background: #dc2626;
+            color: #ffffff;
             font-size: 10px;
             font-weight: 800;
             display: flex;
             align-items: center;
             justify-content: center;
-            box-shadow: 0 4px 10px rgba(160, 107, 255, 0.4);
+            box-shadow: none;
         }
 
         .approval-badge[hidden],
@@ -1713,8 +1664,8 @@ if ($clean_admin_name !== '') {
             height: 22px;
             padding: 0 6px;
             border-radius: 999px;
-            background: rgba(160, 107, 255, 0.14);
-            color: #a06bff;
+            background: rgba(168, 85, 247, 0.14);
+            color: var(--primary-light, #a855f7);
             font-size: 11px;
             font-weight: 800;
             display: inline-flex;
@@ -1734,7 +1685,7 @@ if ($clean_admin_name !== '') {
         }
 
         .approval-item:hover {
-            background: rgba(160, 107, 255, 0.08);
+            background: rgba(168, 85, 247, 0.08);
         }
 
         .approval-item-icon {
@@ -1742,7 +1693,7 @@ if ($clean_admin_name !== '') {
             height: 34px;
             flex: 0 0 34px;
             border-radius: 10px;
-            background: rgba(160, 107, 255, 0.10);
+            background: rgba(168, 85, 247, 0.10);
             display: grid;
             place-items: center;
             font-size: 16px;
@@ -1768,7 +1719,7 @@ if ($clean_admin_name !== '') {
         .approval-item-count {
             font-size: 13px;
             font-weight: 800;
-            color: #a06bff;
+            color: var(--primary-light, #a855f7);
         }
 
         .approval-panel-foot {
@@ -1898,7 +1849,7 @@ if ($clean_admin_name !== '') {
             border-radius: 10px;
 
             background:
-                rgba(61, 139, 255, 0.1);
+                rgba(168, 85, 247, 0.1);
 
             color: var(--primary-light);
 
@@ -2630,31 +2581,38 @@ if ($clean_admin_name !== '') {
            original dashboard markup and behaviour stay untouched.
         ====================================================== */
         :root {
-            --primary: #a06bff;
-            --primary-light: #ff6eb4;
-            --pink: #ff6eb4;
-            --violet: #a06bff;
-            --blue: #4cc9ff;
-            --gradient: linear-gradient(105deg, #ff6eb4 0%, #a06bff 50%, #4cc9ff 100%);
-            --glow: rgba(160, 107, 255, .35);
+            --primary: #7c3aed;
+            --primary-light: #c084fc;
+            --pink: #db2777;
+            --violet: #7c3aed;
+            --blue: #2563eb;
+            --gradient: linear-gradient(120deg, #7c3aed 0%, #db2777 52%, #2563eb 100%);
+            --glow: rgba(124, 58, 237, .18);
 
-            --background: #f7f5ff;
-            --card: rgba(255, 255, 255, .74);
+            --background: #f8f5ff;
+            --card: #ffffff;
             --text: #1b1533;
             --muted: #66617f;
-            --border: rgba(27, 21, 51, .11);
+            --border: rgba(124, 58, 237, .14);
             --sidebar: #ffffff;
-            --shadow: 0 20px 50px rgba(70, 40, 140, .12);
+            --shadow: 0 10px 28px rgba(76, 29, 149, .10);
         }
 
         html.dark-mode {
-            --background: #080713;
-            --card: rgba(255, 255, 255, .035);
-            --text: #f8f6ff;
-            --muted: #a7a2c3;
-            --border: rgba(255, 255, 255, .10);
-            --sidebar: rgba(20, 17, 42, .88);
-            --shadow: 0 24px 60px rgba(4, 2, 16, .45);
+            --primary: #8b5cf6;
+            --primary-light: #c084fc;
+            --pink: #ec4899;
+            --violet: #8b5cf6;
+            --blue: #3b82f6;
+            --gradient: linear-gradient(120deg, #8b5cf6 0%, #ec4899 52%, #3b82f6 100%);
+            --glow: rgba(139, 92, 246, .28);
+            --background: #0b0718;
+            --card: #1a1233;
+            --text: #faf7ff;
+            --muted: #b9aed6;
+            --border: rgba(168, 85, 247, .22);
+            --sidebar: #1a1233;
+            --shadow: 0 12px 32px rgba(5, 2, 16, .42);
         }
 
         body {
@@ -2672,13 +2630,13 @@ if ($clean_admin_name !== '') {
         .logo-section { border-bottom-color: var(--border); }
 
         .sidebar-link:hover {
-            background: rgba(160, 107, 255, .1);
-            color: var(--violet);
+            background: rgba(168, 85, 247, .1);
+            color: var(--primary-light);
         }
 
         .sidebar-link.active {
-            background: linear-gradient(105deg, rgba(255, 110, 180, .18), rgba(160, 107, 255, .28));
-            color: var(--text);
+            background: var(--primary);
+            color: #ffffff;
         }
 
         .topbar {
@@ -2699,7 +2657,20 @@ if ($clean_admin_name !== '') {
             border-color: var(--border);
             color: var(--violet);
         }
-        .theme-button:hover { background: rgba(160, 107, 255, .12); }
+        .theme-button:hover { background: rgba(168, 85, 247, .12); }
+
+        .theme-button svg {
+            width: 18px;
+            height: 18px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        .theme-button .ns-icon-sun { display: none; }
+        html.dark-mode .theme-button .ns-icon-moon { display: none; }
+        html.dark-mode .theme-button .ns-icon-sun { display: block; }
 
         .stat-card,
         .dashboard-card {
@@ -2713,8 +2684,8 @@ if ($clean_admin_name !== '') {
 
         .stat-icon {
             border-radius: 13px;
-            background: linear-gradient(140deg, rgba(255, 110, 180, .16), rgba(76, 201, 255, .12));
-            color: var(--pink);
+            background: rgba(168, 85, 247, .12);
+            color: var(--primary-light);
         }
 
         .stat-icon svg {
@@ -2730,56 +2701,13 @@ if ($clean_admin_name !== '') {
         .stat-number { font-weight: 800; letter-spacing: -.04em; }
         .card-header h2 { font-weight: 800; letter-spacing: -.03em; }
 
-        /* Satisfaction analytics */
-        .sat-card .card-body { padding-top: 22px; }
-        .sat-wrap { display: grid; grid-template-columns: 168px 1fr; gap: 22px; align-items: center; }
-        .sat-donut {
-            position: relative; width: 150px; height: 150px; margin: 0 auto;
-            border-radius: 50%; display: grid; place-items: center;
-            background: conic-gradient(var(--pink) 0 var(--sat-pct), rgba(160, 107, 255, .14) var(--sat-pct) 100%);
-            box-shadow: 0 12px 34px var(--glow);
-        }
-        .sat-donut::after {
-            content: ''; position: absolute; inset: 13px; border-radius: 50%;
-            background: var(--card); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-        }
-        .sat-donut-inner { position: relative; z-index: 1; text-align: center; }
-        .sat-donut-inner strong { display: block; font-size: 2rem; font-weight: 800; letter-spacing: -.05em; line-height: 1; }
-        .sat-donut-inner span { display: block; margin-top: 5px; color: var(--muted); font-size: .66rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
-        .sat-summary h3 { margin: 0 0 6px; font-size: 1.15rem; font-weight: 800; letter-spacing: -.03em; }
-        .sat-summary p { margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.65; }
-        .sat-pill {
-            display: inline-flex; align-items: center; margin-top: 11px;
-            padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px;
-            background: var(--panel); font-size: .66rem; font-weight: 800;
-            letter-spacing: .09em; text-transform: uppercase;
-        }
-        .sat-stars { display: flex; gap: 5px; margin-top: 10px; }
-        .sat-stars svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
-        .sat-stars .is-filled svg { fill: #fbbf24; stroke: #fbbf24; }
-        .sat-bars { display: grid; gap: 8px; margin-top: 20px; }
-        .sat-bar-row { display: grid; grid-template-columns: 20px 1fr 26px; gap: 10px; align-items: center; color: var(--muted); font-size: .72rem; font-weight: 700; }
-        .sat-track { height: 7px; border-radius: 999px; background: rgba(160, 107, 255, .13); overflow: hidden; }
-        .sat-fill { display: block; height: 100%; border-radius: 999px; background: var(--gradient); }
-        .sat-bar-row b { text-align: right; color: var(--text); font-weight: 800; }
-        .sat-comments { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
-        .sat-comment { padding: 9px 0; border-bottom: 1px solid var(--border); color: var(--text); font-size: .8rem; line-height: 1.6; }
-        .sat-comment:last-child { border-bottom: 0; }
-        .sat-comment small { color: var(--muted); font-size: .68rem; }
-        .sat-role {
-            display: inline-block; margin-right: 8px; padding: 3px 8px;
-            border: 1px solid rgba(160, 107, 255, .35); border-radius: 999px;
-            background: rgba(160, 107, 255, .12); color: var(--violet);
-            font-size: .6rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
-        }
-        @media (max-width: 640px) {
-            .sat-wrap { grid-template-columns: 1fr; }
-        }
     </style>
 
     <link rel="stylesheet" href="admin_dark_controls.css">
     <link rel="stylesheet" href="../assets/back-button.css">
+    <link rel="stylesheet" href="../assets/nav-theme.css">
     <script src="../assets/display-settings-head.js"></script>
+    <script>try{localStorage.setItem('notesphere_offline_ready','1')}catch(e){}</script>
 </head>
 
 <body>
@@ -2871,37 +2799,6 @@ if ($clean_admin_name !== '') {
 
             </a>
 
-            <!-- ID APPROVALS -->
-
-            <a
-                href="pending_registrations.php"
-                class="sidebar-link"
-            >
-
-                <span class="sidebar-icon">
-
-                    <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                    >
-                        <rect x="3" y="4" width="18" height="16" rx="2"></rect>
-                        <circle cx="9" cy="10" r="2"></circle>
-                        <path d="M6 16c.7-1.5 1.8-2 3-2s2.3.5 3 2"></path>
-                        <path d="M15 9h4"></path>
-                        <path d="M15 13h4"></path>
-                    </svg>
-
-                </span>
-
-                <span>
-                    ID Approvals
-                </span>
-
-            </a>
-
             <!-- MANAGE NOTES -->
 
             <a
@@ -2961,10 +2858,10 @@ if ($clean_admin_name !== '') {
 
             </a>
 
-            <!-- ANNOUNCEMENTS -->
+            <!-- ADMIN ANNOUNCEMENT -->
 
             <a
-                href="manage_announcements.php"
+                href="announcement_control.php"
                 class="sidebar-link"
             >
 
@@ -2977,50 +2874,17 @@ if ($clean_admin_name !== '') {
                         stroke-linecap="round"
                         stroke-linejoin="round"
                     >
-                        <path d="M4 11h4l9-5v12l-9-5H4z"></path>
-                        <path d="M8 13v5"></path>
-                        <path d="M20 9v6"></path>
+                        <path d="M3 10v4a1 1 0 0 0 1 1h2l4 4V5L6 9H4a1 1 0 0 0-1 1z"></path>
+                        <path d="M15 8a5 5 0 0 1 0 8"></path>
                     </svg>
 
                 </span>
 
                 <span>
-                    Announcements
+                    Admin Announcement
                 </span>
 
             </a>
-
-<!-- USER SATISFACTION moved to card near warning alerts -->
-            <!-- STORAGE -->
-
-            <a
-                href="manage_storage.php"
-                class="sidebar-link"
-            >
-
-                <span class="sidebar-icon">
-
-                    <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                    >
-                        <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
-                        <path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5"></path>
-                        <path d="M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"></path>
-                    </svg>
-
-                </span>
-
-                <span>
-                    Academic Settings
-                </span>
-
-            </a>
-
-
 
             <!-- LOGOUT -->
 
@@ -3075,8 +2939,10 @@ if ($clean_admin_name !== '') {
                 class="theme-button"
                 id="mobileThemeButton"
                 title="Toggle theme"
+                aria-label="Toggle theme"
             >
-                ☾
+                <svg class="ns-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>
+                <svg class="ns-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
             </button>
 
         </div>
@@ -3140,7 +3006,7 @@ if ($clean_admin_name !== '') {
                             href="manage_notes.php?filter=pending"
                             class="approval-item"
                         >
-                            <span class="approval-item-icon">📝</span>
+                            <span class="approval-item-icon">ðŸ“</span>
                             <span class="approval-item-copy">
                                 <strong>Shared notes</strong>
                                 <small>Waiting for your approval</small>
@@ -3154,27 +3020,13 @@ if ($clean_admin_name !== '') {
                             href="manage_helpboard.php?status=pending"
                             class="approval-item"
                         >
-                            <span class="approval-item-icon">💬</span>
+                            <span class="approval-item-icon">ðŸ’¬</span>
                             <span class="approval-item-copy">
                                 <strong>Helpboard posts</strong>
                                 <small>New student questions</small>
                             </span>
                             <span class="approval-item-count" id="approvalHelpCount">
                                 <?php echo (int) $approval_counts['help']; ?>
-                            </span>
-                        </a>
-
-                        <a
-                            href="pending_registrations.php?filter=pending"
-                            class="approval-item"
-                        >
-                            <span class="approval-item-icon">🪪</span>
-                            <span class="approval-item-copy">
-                                <strong>ID approvals</strong>
-                                <small>Signups waiting for review</small>
-                            </span>
-                            <span class="approval-item-count" id="approvalRegistrationsCount">
-                                <?php echo (int) $approval_counts['registrations']; ?>
                             </span>
                         </a>
 
@@ -3194,8 +3046,10 @@ if ($clean_admin_name !== '') {
                     class="theme-button"
                     id="themeButton"
                     title="Toggle theme"
+                    aria-label="Toggle theme"
                 >
-                    ☾
+                    <svg class="ns-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>
+                    <svg class="ns-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
                 </button>
 
 
@@ -3246,42 +3100,6 @@ if ($clean_admin_name !== '') {
                     </div>
 
 
-
-                </div>
-
-                <!-- ANNOUNCEMENTS -->
-
-                <div class="stat-card">
-
-                    <div class="stat-top">
-
-                        <div class="stat-title">
-                            Announcements
-                        </div>
-
-                        <div class="stat-icon">
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                                <path d="M3 11v2a1 1 0 0 0 1 1h3l9 5V5L7 10H4a1 1 0 0 0-1 1z"></path>
-                                <path d="M18 8a5 5 0 0 1 0 8"></path>
-                                <path d="M6 14v5a1 1 0 0 0 1 1h2"></path>
-                            </svg>
-                        </div>
-
-                    </div>
-
-                    <div class="stat-number">
-
-                        <?php
-                        echo number_format(
-                            $total_announcements
-                        );
-                        ?>
-
-                    </div>
-
-                    <div class="stat-limit">
-                        From professors
-                    </div>
 
                 </div>
 
@@ -3364,218 +3182,6 @@ if ($clean_admin_name !== '') {
 
             <div class="dashboard-grid">
 
-                <!-- SIGN-UP APPROVALS & CONTROL (SHOWN BEFORE SECURITY WARNINGS) -->
-                <div class="dashboard-card security-alert-card" id="signupControlCard">
-                    <div class="card-header">
-                        <div class="security-alert-heading">
-                            <div class="security-alert-symbol" aria-hidden="true" style="background:#0ea5e9;">🪪</div>
-                            <div>
-                                <h2>Sign-up Approvals &amp; Control</h2>
-                                <p>ID review queue and public registration access</p>
-                            </div>
-                            <span class="security-alert-count" id="signupPendingCount" title="IDs waiting for admin review"><?php echo (int) $approval_counts['registrations']; ?></span>
-                        </div>
-                    </div>
-                    <div class="card-body">
-                        <div class="login-lock-panel <?php echo $signup_open ? 'is-open' : 'is-locked'; ?>">
-                            <div class="login-lock-copy">
-                                <strong><?php echo $signup_open ? 'Sign-up Page Is Open' : 'Sign-up Page Temporarily Closed'; ?></strong>
-                                <span><?php echo $signup_open
-                                    ? 'New students can register. Turn this off to pause public sign-up.'
-                                    : 'Students cannot open the registration page. It stays closed until you open it again.'; ?></span>
-                            </div>
-                            <form method="post" id="signupControlForm">
-                                <input type="hidden" name="csrf_token" value="<?php echo e($csrf_token); ?>">
-                                <button type="submit" name="signup_action" value="<?php echo $signup_open ? 'close' : 'open'; ?>" class="security-lock-button <?php echo $signup_open ? 'is-lock' : 'is-unlock'; ?>" id="signupControlButton"><?php echo $signup_open ? 'Close Sign-up' : 'Open Sign-up'; ?></button>
-                            </form>
-                        </div>
-                        <div style="display:flex; justify-content:flex-end; margin:12px 0;">
-                            <a href="pending_registrations.php?filter=pending" class="security-notification-button" style="text-decoration:none; display:inline-block;">Review ID approvals</a>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- LOGIN SECURITY ALERTS -->
-                <div class="dashboard-card security-alert-card" id="securityAlertCard" data-latest-alert-id="<?php echo (int) $latest_security_alert_id; ?>">
-                    <div class="card-header">
-                        <div class="security-alert-heading">
-                            <div class="security-alert-symbol" aria-hidden="true">⚠</div>
-                            <div>
-                                <h2>Security Warning Alerts</h2>
-                                <p>Repeated attempts using unregistered emails</p>
-                            </div>
-                            <span class="security-alert-count" id="securityAlertCount"><?php echo number_format($security_alert_count); ?></span>
-                        </div>
-                    </div>
-                    <div class="card-body">
-                        <div class="login-lock-panel <?php echo $login_lock_active ? 'is-locked' : 'is-open'; ?>">
-                            <div class="login-lock-copy">
-                                <strong><?php echo $login_lock_active ? 'Login Page Temporarily Locked' : 'Login Page Is Open'; ?></strong>
-                                <span><?php echo $login_lock_active ? 'Students and professors cannot sign in until you unlock access. Admin sign-in remains available to prevent admin lockout.' : 'Lock sign-in temporarily if repeated suspicious attempts are detected.'; ?></span>
-                            </div>
-                            <form method="post" id="loginLockForm">
-                                <input type="hidden" name="csrf_token" value="<?php echo e($csrf_token); ?>">
-                                <button type="submit" name="security_action" value="<?php echo $login_lock_active ? 'unlock_login' : 'lock_login'; ?>" class="security-lock-button <?php echo $login_lock_active ? 'is-unlock' : 'is-lock'; ?>" id="loginLockButton"><?php echo $login_lock_active ? 'Unlock Login Page' : 'Lock Login Page'; ?></button>
-                            </form>
-                        </div>
-                        <div style="display:flex; justify-content:flex-end; margin:12px 0;">
-                            <button type="button" class="security-notification-button" id="enableSecurityNotifications">Enable Device Notifications</button>
-                        </div>
-                        <div class="security-alert-list" id="securityAlertList" aria-live="polite">
-                            <?php if (empty($security_alerts)): ?>
-                                <div class="security-alert-empty" id="securityAlertEmpty">No third-attempt security alerts recorded in the log yet. New alerts will appear here automatically while this dashboard is open.</div>
-                            <?php else: ?>
-                                <?php foreach ($security_alerts as $security_alert): ?>
-                                    <div class="security-alert-item" data-alert-id="<?php echo (int) $security_alert['id']; ?>">
-                                        <div class="security-alert-email"><?php echo e($security_alert['email_attempted']); ?></div>
-                                        <div class="security-alert-meta">
-                                            IP: <?php echo e($security_alert['ip_address']); ?><br>
-                                            <?php echo e($security_alert['created_at']); ?>
-                                        </div>
-                                        <div class="security-alert-actions">
-                                            <?php $alertIpBlocked = false; foreach ($security_blocked_ips as $blockedEntry) { if ($blockedEntry['blocked_ip'] === $security_alert['ip_address']) { $alertIpBlocked = true; break; } } ?>
-                                            <form method="post" class="security-action-form" data-confirm="<?php echo $alertIpBlocked ? 'unblock' : 'block'; ?>">
-                                                <input type="hidden" name="csrf_token" value="<?php echo e($csrf_token); ?>">
-                                                <input type="hidden" name="alert_id" value="<?php echo (int)$security_alert['id']; ?>">
-                                                <input type="hidden" name="blocked_ip" value="<?php echo e($security_alert['ip_address']); ?>">
-                                                <input type="hidden" name="email_attempted" value="<?php echo e($security_alert['email_attempted']); ?>">
-                                                <button type="submit" name="security_action" value="<?php echo $alertIpBlocked ? 'unblock_ip' : 'block_ip'; ?>" class="security-action-button <?php echo $alertIpBlocked ? 'is-unblock' : 'is-block'; ?>"><?php echo $alertIpBlocked ? 'Unblock IP' : 'Block IP'; ?></button>
-                                            </form>
-                                            <form method="post" class="security-action-form" data-confirm="delete">
-                                                <input type="hidden" name="csrf_token" value="<?php echo e($csrf_token); ?>">
-                                                <input type="hidden" name="alert_id" value="<?php echo (int)$security_alert['id']; ?>">
-                                                <button type="submit" name="security_action" value="delete_alert" class="security-action-button is-delete">Delete Alert</button>
-                                            </form>
-                                        </div>
-                                    </div>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                        </div>
-                        <div class="security-blocked-section">
-                            <h3>Blocked IP Addresses <span><?php echo count($security_blocked_ips); ?></span></h3>
-                            <?php if (empty($security_blocked_ips)): ?>
-                                <p class="security-alert-empty">No IP addresses are currently blocked.</p>
-                            <?php else: ?>
-                                <?php foreach ($security_blocked_ips as $blockedEntry): ?>
-                                    <div class="security-blocked-row">
-                                        <div><strong><?php echo e($blockedEntry['blocked_ip']); ?></strong><small><?php echo e($blockedEntry['email_attempted'] ?? ''); ?> · <?php echo e($blockedEntry['blocked_at']); ?></small></div>
-                                        <form method="post" class="security-action-form" data-confirm="unblock">
-                                            <input type="hidden" name="csrf_token" value="<?php echo e($csrf_token); ?>">
-                                            <input type="hidden" name="blocked_ip" value="<?php echo e($blockedEntry['blocked_ip']); ?>">
-                                            <button type="submit" name="security_action" value="unblock_ip" class="security-action-button is-unblock">Unblock</button>
-                                        </form>
-                                    </div>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- USER SATISFACTION RESULTS CARD -->
-                <div class="dashboard-card sat-card">
-                    <div class="card-header">
-                        <h2>User Satisfaction Level</h2>
-                    </div>
-                    <div class="card-body">
-                        <?php
-                        $satTotal = 0; $satMean = 0.0;
-                        $satCounts = [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0];
-
-                        try {
-                            $rs = $conn->query("SELECT COUNT(*) AS c, AVG(rating) AS m FROM user_satisfaction_ratings");
-                            $r = $rs->fetch(PDO::FETCH_ASSOC);
-                            $satTotal = (int)($r['c'] ?? 0);
-                            $satMean = (float)($r['m'] ?? 0);
-
-                            $rc = $conn->query("SELECT rating, COUNT(*) AS c FROM user_satisfaction_ratings GROUP BY rating");
-                            foreach ($rc->fetchAll(PDO::FETCH_ASSOC) as $row) {
-                                $ratingKey = (int)($row['rating'] ?? 0);
-                                if (isset($satCounts[$ratingKey])) {
-                                    $satCounts[$ratingKey] = (int)($row['c'] ?? 0);
-                                }
-                            }
-                        } catch (Throwable $e) {}
-
-                        $satMax = max(1, max($satCounts));
-                        $satPct = $satTotal > 0 ? min(100, max(0, ($satMean / 5) * 100)) : 0;
-
-                        if ($satMean >= 4.5)      { $level = 'Excellent'; $levelColor = '#22c55e'; }
-                        elseif ($satMean >= 3.5)  { $level = 'Good';      $levelColor = '#4cc9ff'; }
-                        elseif ($satMean >= 2.5)  { $level = 'Fair';      $levelColor = '#f59e0b'; }
-                        elseif ($satMean >= 1)    { $level = 'Poor';      $levelColor = '#ef4444'; }
-                        else                      { $level = 'No ratings yet'; $levelColor = '#94a3b8'; }
-
-                        $starSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.1 8.4 22 9.3 17 14.2 18.2 21 12 17.8 5.8 21 7 14.2 2 9.3 8.9 8.4"></polygon></svg>';
-                        ?>
-
-                        <div class="sat-wrap">
-                            <div class="sat-donut" style="--sat-pct:<?= e(number_format($satPct, 2, '.', '')) ?>%;">
-                                <div class="sat-donut-inner">
-                                    <strong style="color:<?= e($levelColor) ?>;">
-                                        <?= $satTotal > 0 ? e(number_format($satMean, 2)) : '—' ?>
-                                    </strong>
-                                    <span>out of 5</span>
-                                </div>
-                            </div>
-
-                            <div class="sat-summary">
-                                <h3><?= e($level) ?></h3>
-                                <p>
-                                    <?php if ($satTotal > 0): ?>
-                                        <?= e(number_format($satTotal)) ?> respondent<?= $satTotal === 1 ? '' : 's' ?> rated their NoteSphere experience at logout.
-                                    <?php else: ?>
-                                        Ratings are submitted when users log out. The chart will appear here once the first rating arrives.
-                                    <?php endif; ?>
-                                </p>
-
-                                <span class="sat-pill" style="color:<?= e($levelColor) ?>;">
-                                    <?= e($level) ?>
-                                </span>
-
-                                <?php if ($satTotal > 0): ?>
-                                    <div class="sat-stars" style="color:<?= e($levelColor) ?>;">
-                                        <?php for ($i = 1; $i <= 5; $i++): ?>
-                                            <span class="<?= $i <= round($satMean) ? 'is-filled' : '' ?>">
-                                                <?= $starSvg ?>
-                                            </span>
-                                        <?php endfor; ?>
-                                    </div>
-                                <?php endif; ?>
-                            </div>
-                        </div>
-
-                        <div class="sat-bars">
-                            <?php for ($i = 5; $i >= 1; $i--): ?>
-                                <?php $barPct = $satTotal > 0 ? ($satCounts[$i] / $satMax) * 100 : 0; ?>
-                                <div class="sat-bar-row">
-                                    <span><?= $i ?>★</span>
-                                    <span class="sat-track">
-                                        <span class="sat-fill" style="width:<?= e(number_format($barPct, 2, '.', '')) ?>%;"></span>
-                                    </span>
-                                    <b><?= e(number_format($satCounts[$i])) ?></b>
-                                </div>
-                            <?php endfor; ?>
-                        </div>
-
-                        <?php
-                        try {
-                            $cs = $conn->query("SELECT comments, user_role, submitted_at FROM user_satisfaction_ratings WHERE comments IS NOT NULL AND TRIM(comments) <> '' ORDER BY submitted_at DESC LIMIT 8");
-                            $coms = $cs->fetchAll(PDO::FETCH_ASSOC);
-                            if ($coms) {
-                                echo '<div class="sat-comments">';
-                                foreach ($coms as $c) {
-                                    echo '<div class="sat-comment">';
-                                    echo '<span class="sat-role">' . e($c['user_role']) . '</span>';
-                                    echo e($c['comments']);
-                                    echo '<br><small>' . e($c['submitted_at']) . '</small>';
-                                    echo '</div>';
-                                }
-                                echo '</div>';
-                            }
-                        } catch (Throwable $e) {}
-                        ?>
-                    </div>
-                </div>
 
             </div>
 
@@ -3607,7 +3213,7 @@ if ($clean_admin_name !== '') {
                 class="modal-close"
                 id="closeStorageModal"
             >
-                ×
+                Ã—
             </button>
 
         </div>
@@ -3830,26 +3436,7 @@ if ($clean_admin_name !== '') {
             'mobileThemeButton'
         );
 
-    function updateThemeIcons() {
-
-        const isDark =
-            document.documentElement.classList.contains(
-                'dark-mode'
-            );
-
-        if (themeButton) {
-
-            themeButton.textContent =
-                isDark ? '☀' : '☾';
-        }
-
-        if (mobileThemeButton) {
-
-            mobileThemeButton.textContent =
-                isDark ? '☀' : '☾';
-        }
-    }
-
+    // The moon/sun SVGs swap through CSS on html.dark-mode.
     function toggleTheme() {
 
         const html =
@@ -3864,8 +3451,6 @@ if ($clean_admin_name !== '') {
             'notesphere_admin_theme',
             isDark ? 'dark' : 'light'
         );
-
-        updateThemeIcons();
     }
 
     if (themeButton) {
@@ -3883,8 +3468,6 @@ if ($clean_admin_name !== '') {
             toggleTheme
         );
     }
-
-    updateThemeIcons();
 
     // ========================================================
     // STORAGE MODAL
@@ -4226,295 +3809,6 @@ if ($clean_admin_name !== '') {
 <?php endif; ?>
 
 
-<script>
-(function () {
-    'use strict';
-
-    const alertCard = document.getElementById('securityAlertCard');
-    const alertList = document.getElementById('securityAlertList');
-    const alertCount = document.getElementById('securityAlertCount');
-    const enableButton = document.getElementById('enableSecurityNotifications');
-    const storageEnableButton = document.getElementById('storageEnableNotifications');
-    if (!alertCard || !alertList || !alertCount || !enableButton) return;
-
-    let latestAlertId = parseInt(alertCard.dataset.latestAlertId || '0', 10) || 0;
-    let displayedCount = parseInt((alertCount.textContent || '0').replace(/,/g, ''), 10) || 0;
-    let notificationEnabled = ('Notification' in window && Notification.permission === 'granted');
-
-    function escapeHtml(value) {
-        return String(value == null ? '' : value).replace(/[&<>"']/g, function (char) {
-            return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'})[char];
-        });
-    }
-
-    function setNotificationButtonText(button, text) {
-        if (button) button.textContent = text;
-    }
-
-    function updateNotificationButton() {
-        if (!('Notification' in window)) {
-            setNotificationButtonText(enableButton, 'Notifications Not Supported');
-            setNotificationButtonText(storageEnableButton, 'Notifications Not Supported');
-            if (enableButton) enableButton.disabled = true;
-            if (storageEnableButton) storageEnableButton.disabled = true;
-            return;
-        }
-        if (Notification.permission === 'granted' && notificationEnabled) {
-            setNotificationButtonText(enableButton, 'Device Notifications Enabled');
-            setNotificationButtonText(storageEnableButton, 'Device Notifications Enabled');
-        } else if (Notification.permission === 'denied') {
-            setNotificationButtonText(enableButton, 'Notifications Blocked in Browser');
-            setNotificationButtonText(storageEnableButton, 'Notifications Blocked in Browser');
-        } else {
-            setNotificationButtonText(enableButton, 'Enable Device Notifications');
-            setNotificationButtonText(storageEnableButton, 'Enable Device Notifications');
-        }
-    }
-
-    function bindSecurityActionForms(root) {
-        const scope = root || document;
-        scope.querySelectorAll('.security-action-form:not([data-bound="1"])').forEach(function (actionForm) {
-            actionForm.dataset.bound = '1';
-            actionForm.addEventListener('submit', function (event) {
-                event.preventDefault();
-                const submitter = event.submitter;
-                const action = submitter ? submitter.value : '';
-                const label = action === 'block_ip' ? 'Block this IP address?' : action === 'unblock_ip' ? 'Unblock this IP address?' : action === 'delete_alert' ? 'Delete this security alert? This only removes the alert record.' : 'Change login access?';
-                const text = action === 'block_ip' ? 'This IP will be prevented from signing in to student/professor accounts. Admin sign-in is preserved.' : action === 'unblock_ip' ? 'This IP will be allowed to try signing in again.' : 'This action cannot be undone.';
-                const submitAction = function () {
-                    const hiddenAction = document.createElement('input');
-                    hiddenAction.type = 'hidden'; hiddenAction.name = 'security_action'; hiddenAction.value = action;
-                    actionForm.appendChild(hiddenAction);
-                    HTMLFormElement.prototype.submit.call(actionForm);
-                };
-                if (window.Swal) {
-                    Swal.fire({icon: action === 'delete_alert' ? 'warning' : 'question', title: label, text: text, showCancelButton: true, confirmButtonText: 'Continue', cancelButtonText: 'Cancel', confirmButtonColor: action === 'delete_alert' ? '#64748b' : '#dc2626', background: getComputedStyle(document.body).getPropertyValue('--card') || '#fff', color: getComputedStyle(document.body).getPropertyValue('--text') || '#111'}).then(function(result) { if (result.isConfirmed) submitAction(); });
-                } else if (window.confirm(label + '\n' + text)) {
-                    submitAction();
-                }
-            });
-        });
-    }
-    bindSecurityActionForms(document);
-
-    const lockForm = document.getElementById('loginLockForm');
-    if (lockForm) {
-        lockForm.addEventListener('submit', function(event) {
-            event.preventDefault();
-            const button = event.submitter;
-            const action = button ? button.value : '';
-            const isLocking = action === 'lock_login';
-            Swal.fire({icon: isLocking ? 'warning' : 'question', title: isLocking ? 'Temporarily lock login page?' : 'Unlock login page?', text: isLocking ? 'Students and professors will see a temporary lock notice and cannot sign in until you unlock access. Admin sign-in remains available.' : 'Students and professors will be able to sign in again.', showCancelButton:true, confirmButtonText:isLocking ? 'Lock Login' : 'Unlock Login', cancelButtonText:'Cancel', confirmButtonColor:isLocking ? '#dc2626' : '#059669', background:'#fff', color:'#111'}).then(function(result) {
-                if (result.isConfirmed) {
-                    const hiddenAction = document.createElement('input'); hiddenAction.type='hidden'; hiddenAction.name='security_action'; hiddenAction.value=action; lockForm.appendChild(hiddenAction);
-                    HTMLFormElement.prototype.submit.call(lockForm);
-                }
-            });
-        });
-    }
-
-    const signupForm = document.getElementById('signupControlForm');
-    if (signupForm) {
-        signupForm.addEventListener('submit', function (event) {
-            event.preventDefault();
-            const button = event.submitter;
-            const action = button ? button.value : '';
-            const isClosing = action === 'close';
-            Swal.fire({
-                icon: isClosing ? 'warning' : 'question',
-                title: isClosing ? 'Close public sign-up?' : 'Open public sign-up?',
-                text: isClosing
-                    ? 'Students will see a notice and cannot open the registration page until you open it again.'
-                    : 'Students will be able to register again.',
-                showCancelButton: true,
-                confirmButtonText: isClosing ? 'Close Sign-up' : 'Open Sign-up',
-                cancelButtonText: 'Cancel',
-                confirmButtonColor: isClosing ? '#dc2626' : '#059669',
-                background: getComputedStyle(document.body).getPropertyValue('--card') || '#fff',
-                color: getComputedStyle(document.body).getPropertyValue('--text') || '#111'
-            }).then(function (result) {
-                if (result.isConfirmed) {
-                    const hiddenAction = document.createElement('input');
-                    hiddenAction.type = 'hidden'; hiddenAction.name = 'signup_action'; hiddenAction.value = action;
-                    signupForm.appendChild(hiddenAction);
-                    HTMLFormElement.prototype.submit.call(signupForm);
-                }
-            });
-        });
-    }
-
-    const signupNotice = new URLSearchParams(window.location.search).get('signup_notice');
-    if (signupNotice && window.Swal) {
-        const signupNotices = {
-            signup_closed: ['warning','Sign-up Closed','Students can no longer open the registration page until you open it again.'],
-            signup_opened: ['success','Sign-up Open','Students can register again.'],
-            signup_error: ['error','Action Failed','The sign-up setting could not be updated. Check the PHP error log.']
-        };
-        const entry = signupNotices[signupNotice];
-        if (entry) {
-            Swal.fire({icon:entry[0], title:entry[1], text:entry[2], confirmButtonColor:'#233961'});
-            window.history.replaceState({}, document.title, window.location.pathname);
-        }
-    }
-
-    const noticeParams = new URLSearchParams(window.location.search);
-    const notice = noticeParams.get('security_notice');
-    const notices = {
-        login_locked: ['warning','Login Temporarily Locked','Student and professor sign-in has been paused. A notice will appear on the login page.'],
-        login_unlocked: ['success','Login Page Unlocked','Students and professors can sign in again.'],
-        ip_blocked: ['success','IP Address Blocked','Sign-in attempts from this IP are blocked for student and professor accounts.'],
-        ip_unblocked: ['success','IP Address Unblocked','This IP can attempt to sign in again.'],
-        alert_deleted: ['success','Alert Deleted','The selected security alert record was deleted.'],
-        security_action_error: ['error','Action Failed','The security action could not be completed. Check the PHP error log.']
-    };
-    if (notice && notices[notice] && window.Swal) {
-        Swal.fire({icon:notices[notice][0], title:notices[notice][1], text:notices[notice][2], confirmButtonColor:'#233961'});
-        window.history.replaceState({}, document.title, window.location.pathname);
-    }
-
-    function urlBase64ToUint8Array(base64String) {
-        const padding = '='.repeat((4 - base64String.length % 4) % 4);
-        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-        const rawData = window.atob(base64);
-        const outputArray = new Uint8Array(rawData.length);
-        for (let i = 0; i < rawData.length; i++) outputArray[i] = rawData.charCodeAt(i);
-        return outputArray;
-    }
-
-    const currentUserId = <?php echo (int) ($_SESSION['user_id'] ?? 0); ?>;
-
-    async function requestDeviceNotifications() {
-        if (!('Notification' in window)) {
-            if (window.Swal) Swal.fire({icon:'info', title:'Not Supported', text:'This browser does not support device notifications.'});
-            return;
-        }
-        try {
-            const permission = await Notification.requestPermission();
-            notificationEnabled = permission === 'granted';
-            updateNotificationButton();
-            if (permission === 'granted') {
-                try {
-                    const registration = await navigator.serviceWorker.ready;
-                    const vapidResponse = await fetch('../api/push_proxy.php?endpoint=vapid-public', { cache: 'no-store' });
-                    const vapid = await vapidResponse.json();
-                    if (vapid && vapid.publicKey) {
-                        const subscription = await registration.pushManager.subscribe({
-                            userVisibleOnly: true,
-                            applicationServerKey: urlBase64ToUint8Array(vapid.publicKey)
-                        });
-                        await fetch('../api/push_proxy.php?endpoint=subscribe', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                            body: JSON.stringify({ subscription: subscription, user: currentUserId })
-                        });
-                    }
-                } catch (pushError) {
-                    console.warn('Push subscription could not be completed. Browser notifications still work while NoteSphere is open.', pushError);
-                }
-                if (window.Swal) Swal.fire({icon:'success', title:'Notifications Enabled', text:'Device notifications are enabled. Keep the push server running for alerts while NoteSphere is closed.'});
-            } else if (permission === 'denied') {
-                if (window.Swal) Swal.fire({icon:'warning', title:'Permission Blocked', text:'Allow notifications for NoteSphere in your browser or device settings.'});
-            }
-        } catch (error) {
-            console.error('Unable to request notification permission:', error);
-        }
-    }
-
-    if (enableButton) enableButton.addEventListener('click', requestDeviceNotifications);
-    if (storageEnableButton) storageEnableButton.addEventListener('click', requestDeviceNotifications);
-
-    function addAlert(alert) {
-        const empty = document.getElementById('securityAlertEmpty');
-        if (empty) empty.remove();
-        const item = document.createElement('div');
-        item.className = 'security-alert-item';
-        item.dataset.alertId = String(alert.id);
-        item.innerHTML = '<div class="security-alert-email">' + escapeHtml(alert.email_attempted) + '</div>' +
-            '<div class="security-alert-meta">IP: ' + escapeHtml(alert.ip_address) + '<br>' + escapeHtml(alert.created_at) + '</div>' +
-            '<div class="security-alert-actions">' +
-            '<form method="post" class="security-action-form" data-confirm="block">' +
-            '<input type="hidden" name="csrf_token" value="<?php echo e($csrf_token); ?>">' +
-            '<input type="hidden" name="alert_id" value="' + escapeHtml(alert.id) + '">' +
-            '<input type="hidden" name="blocked_ip" value="' + escapeHtml(alert.ip_address) + '">' +
-            '<input type="hidden" name="email_attempted" value="' + escapeHtml(alert.email_attempted) + '">' +
-            '<button type="submit" name="security_action" value="block_ip" class="security-action-button is-block">Block IP</button></form>' +
-            '<form method="post" class="security-action-form" data-confirm="delete">' +
-            '<input type="hidden" name="csrf_token" value="<?php echo e($csrf_token); ?>">' +
-            '<input type="hidden" name="alert_id" value="' + escapeHtml(alert.id) + '">' +
-            '<button type="submit" name="security_action" value="delete_alert" class="security-action-button is-delete">Delete Alert</button></form></div>';
-        bindSecurityActionForms(item);
-        alertList.prepend(item);
-        while (alertList.querySelectorAll('.security-alert-item').length > 5) {
-            const items = alertList.querySelectorAll('.security-alert-item');
-            items[items.length - 1].remove();
-        }
-        latestAlertId = Math.max(latestAlertId, parseInt(alert.id, 10) || 0);
-        alertCard.dataset.latestAlertId = String(latestAlertId);
-        displayedCount += 1;
-        alertCount.textContent = displayedCount.toLocaleString();
-
-        if ('Notification' in window && Notification.permission === 'granted' && notificationEnabled) {
-            try {
-                const notice = new Notification('NoteSphere Security Warning', {
-                    body: 'Third failed attempt with unregistered email: ' + alert.email_attempted,
-                    tag: 'notesphere-security-' + alert.id,
-                    icon: '../assets/icon-512-maskable.png?v=8'
-                });
-                notice.onclick = function () {
-                    window.focus();
-                    notice.close();
-                };
-            } catch (error) {
-                console.error('Could not display security notification:', error);
-            }
-        }
-    }
-
-    async function pollSecurityAlerts() {
-        try {
-            const response = await fetch(window.location.pathname + '?security_alerts_json=1&after_id=' + encodeURIComponent(latestAlertId), {
-                method: 'GET',
-                credentials: 'same-origin',
-                cache: 'no-store',
-                headers: {'Accept': 'application/json'}
-            });
-            if (!response.ok) return;
-            const data = await response.json();
-            if (!data || !data.ok || !Array.isArray(data.alerts)) return;
-            data.alerts.forEach(addAlert);
-        } catch (error) {
-            console.debug('Security alert polling is temporarily unavailable.', error);
-        }
-    }
-
-    async function pollLoginLockStatus() {
-        try {
-            const response = await fetch(window.location.pathname + '?security_status_json=1', {credentials:'same-origin', cache:'no-store', headers:{'Accept':'application/json'}});
-            if (!response.ok) return;
-            const data = await response.json();
-            if (!data || !data.ok) return;
-            const wasLocked = alertCard.dataset.loginLocked === '1';
-            alertCard.dataset.loginLocked = data.login_locked ? '1' : '0';
-            if (wasLocked !== data.login_locked) {
-                const title = data.login_locked ? 'Login Page Locked' : 'Login Page Unlocked';
-                const body = data.login_locked ? 'Student and professor sign-in is temporarily paused.' : 'Student and professor sign-in has been restored.';
-                if ('Notification' in window && Notification.permission === 'granted' && notificationEnabled) {
-                    try { new Notification('NoteSphere Security Control', {body:body, tag:'notesphere-login-lock-state'}); } catch (e) {}
-                }
-                if (window.Swal) Swal.fire({icon:data.login_locked ? 'warning' : 'success', title:title, text:body, confirmButtonColor:'#233961'});
-                window.location.reload();
-            }
-        } catch (error) { console.debug('Login lock status check unavailable.', error); }
-    }
-
-    alertCard.dataset.loginLocked = alertCard.dataset.loginLocked || '<?php echo $login_lock_active ? '1' : '0'; ?>';
-    updateNotificationButton();
-    // Poll while this admin dashboard is open so repeated suspicious login
-    // attempts are shown without requiring a manual page refresh.
-    window.setInterval(pollSecurityAlerts, 15000);
-    window.setInterval(pollLoginLockStatus, 10000);
-})();
-</script>
 
 <script>
 (function () {
@@ -4526,7 +3820,6 @@ if ($clean_admin_name !== '') {
     var notesEl = document.getElementById('approvalNotesCount');
     var helpEl = document.getElementById('approvalHelpCount');
     var reviewEl = document.getElementById('approvalReviewCount');
-    var registrationsEl = document.getElementById('approvalRegistrationsCount');
 
     if (!bell || !panel || !badge) {
         return;
@@ -4536,7 +3829,6 @@ if ($clean_admin_name !== '') {
         total: parseInt(badge.textContent, 10) || 0,
         notes: parseInt(notesEl ? notesEl.textContent : '0', 10) || 0,
         help: parseInt(helpEl ? helpEl.textContent : '0', 10) || 0,
-        registrations: parseInt(registrationsEl ? registrationsEl.textContent : '0', 10) || 0,
         latest: <?php echo (int) $approval_counts['latest']; ?>
     };
 
@@ -4594,8 +3886,6 @@ if ($clean_admin_name !== '') {
         if (helpEl) {
             helpEl.textContent = String(parseInt(counts.help, 10) || 0);
         }
-        if (registrationsEl) {
-            registrationsEl.textContent = String(parseInt(counts.registrations, 10) || 0);
         }
         if (reviewEl) {
             reviewEl.textContent = String(parseInt(counts.review, 10) || 0);

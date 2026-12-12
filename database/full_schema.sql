@@ -623,3 +623,52 @@ CREATE TABLE IF NOT EXISTS `login_security_blocklist` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_login_security_blocked_ip` (`blocked_ip`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =========================================================
+-- STUDENT POINTS / LEVELS
+-- Added at runtime by includes/points.php on first use.
+-- =========================================================
+ALTER TABLE `users`
+    ADD COLUMN IF NOT EXISTS `points` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `warning_count`;
+
+ALTER TABLE `help_comments`
+    ADD COLUMN IF NOT EXISTS `ai_helpful` TINYINT(1) NULL AFTER `comment`,
+    ADD COLUMN IF NOT EXISTS `ai_reason` TEXT NULL AFTER `ai_helpful`;
+
+ALTER TABLE `note_ratings`
+    ADD COLUMN IF NOT EXISTS `points_awarded` TINYINT(1) NOT NULL DEFAULT 0 AFTER `rating`;
+
+CREATE TABLE IF NOT EXISTS `points_history` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id` INT UNSIGNED NOT NULL,
+    `points` INT NOT NULL DEFAULT 0,
+    `reason` VARCHAR(120) NOT NULL,
+    `ref_type` VARCHAR(40) NOT NULL,
+    `ref_key` VARCHAR(191) NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_points_ref` (`user_id`, `ref_key`),
+    KEY `idx_points_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- AI-confirmed helpful answer closes a Help Board post.
+ALTER TABLE `help_questions`
+    ADD COLUMN IF NOT EXISTS `helpful_comment_id` INT UNSIGNED NULL AFTER `details`,
+    ADD COLUMN IF NOT EXISTS `resolved_at` DATETIME NULL AFTER `helpful_comment_id`;
+
+-- =========================================================
+-- ADMIN ANNOUNCEMENT PRO (schedule, publish state, refresh mode, copy)
+-- =========================================================
+CREATE TABLE IF NOT EXISTS `announcement_settings` (
+    `id` TINYINT UNSIGNED NOT NULL,
+    `is_published` TINYINT(1) NOT NULL DEFAULT 0,
+    `publish_at` DATETIME NULL,
+    `refresh_mode` VARCHAR(20) NOT NULL DEFAULT 'manual',
+    `announcement_text` TEXT NULL,
+    `updated_by` INT UNSIGNED NULL,
+    `updated_at` DATETIME NULL,
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO `announcement_settings` (`id`, `is_published`, `refresh_mode`)
+VALUES (1, 0, 'manual');

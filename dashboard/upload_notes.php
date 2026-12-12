@@ -278,43 +278,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $conn->commit(); $transactionStarted=false;
 
             /*
-             * AI review: text notes, images, PDFs and Office files are read by
-             * Gemini. AI supplies an assessment and suggestions, but every note
-             * remains pending until an administrator approves it. Non-academic
-             * or unreadable content can still be reviewed/rejected by the admin;
-             * it is not silently published or discarded.
+             * Upload is saved as pending. AI review/auto-approval runs in
+             * Admin Manage Notes so the student's upload stays fast.
              */
-            $aiFiles = $activeType === 'created' ? [] : $savedPaths;
-            $aiReview = ns_ai_review_note(
-                $title,
-                $description,
-                $institute,
-                (string) $noteContent,
-                $aiFiles
-            );
-
-            $aiStatus = (string) ($aiReview['status'] ?? 'pending');
-            $aiReason = trim((string) ($aiReview['reason'] ?? ''));
-            $detectedInstitute = strtoupper(trim((string) ($aiReview['institute'] ?? '')));
-
-            // Keep the AI verdict in ai_status/ai_reason, but not in publication status.
-            ns_note_ai_save_review($conn, $noteId, $aiReview, 'pending');
-
-            if ($aiStatus === 'approved') {
-                $aiSuggestion = 'AI suggests APPROVE';
-            } elseif ($aiStatus === 'rejected') {
-                $aiSuggestion = 'AI suggests REJECT';
-            } else {
-                $aiSuggestion = 'AI needs administrator review';
-            }
+            ns_note_ai_save_review($conn, $noteId, [
+                'status' => 'pending',
+                'institute' => '',
+                'reason' => 'Waiting for AI review in Manage Notes.'
+            ], 'pending');
 
             $reviewMessage = 'Note: ' . $title . ' | Submitted by user #' . $userId
-                . ' | Institute: ' . ($detectedInstitute !== '' ? $detectedInstitute : $institute)
-                . ' | ' . $aiSuggestion;
-
-            if ($aiReason !== '') {
-                $reviewMessage .= ' | AI reason: ' . $aiReason;
-            }
+                . ' | Institute: ' . $institute
+                . ' | Waiting for AI/admin review.';
 
             // Every upload needs a final administrator decision.
             ns_notify_admins_review(
@@ -374,10 +349,10 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <style>
-:root{color-scheme:dark;--neon:#39FF14;--neon-glow:rgba(57,255,20,.12);--card-bg:rgba(12,12,12,.94);--page-bg:#080808;--text:#f8fafc;--sub-text:#94a3b8;--border:rgba(148,163,184,.18);--input-bg:#111713;--soft:rgba(57,255,20,.07);--danger:#ff6464;--shadow:0 12px 35px rgba(0,0,0,.18)}
-:root.light-mode,body.light-mode{color-scheme:light;--neon:#087f3e;--neon-glow:rgba(8,127,62,.12);--card-bg:rgba(255,255,255,.95);--page-bg:#ffffff;--text:#000000;--sub-text:#334155;--border:rgba(15,23,42,.12);--input-bg:#fff;--soft:rgba(8,127,62,.07);--danger:#dc2626;--shadow:0 12px 35px rgba(21,54,39,.07)}
+:root{color-scheme:dark;--neon:#a855f7;--neon-glow:rgba(168,85,247,.12);--card-bg:rgba(12,12,12,.94);--page-bg:#080808;--text:#f8fafc;--sub-text:#94a3b8;--border:rgba(148,163,184,.18);--input-bg:#111713;--soft:rgba(168,85,247,.07);--danger:#ff6464;--shadow:0 12px 35px rgba(0,0,0,.18)}
+:root.light-mode,body.light-mode{color-scheme:light;--neon:#233961;--neon-glow:rgba(35,57,97,.12);--card-bg:rgba(255,255,255,.95);--page-bg:#ffffff;--text:#000000;--sub-text:#334155;--border:rgba(15,23,42,.12);--input-bg:#fff;--soft:rgba(35,57,97,.07);--danger:#dc2626;--shadow:0 12px 35px rgba(21,54,39,.07)}
 *,*::before,*::after{box-sizing:border-box}html{width:100%;min-height:100%;overflow-x:clip;-webkit-text-size-adjust:100%}body{position:relative;width:100%;min-width:0;min-height:100vh;margin:0;overflow-x:clip;color:var(--text);background:var(--page-bg);font-family:'Plus Jakarta Sans',sans-serif;transition:background .25s,color .25s}body::before{content:none}button,input,select,textarea{max-width:100%;font:inherit}button,a{-webkit-tap-highlight-color:transparent}
-.close-button{position:fixed;top:18px;right:22px;z-index:1000;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;color:var(--sub-text);background:var(--card-bg);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);font-size:28px;line-height:1;font-weight:500;transition:color .2s,border-color .2s,background .2s}.close-button:hover,.close-button:focus-visible{color:var(--neon);border-color:var(--neon);background:var(--neon-glow);outline:none}
+.close-button,.back-btn{position:fixed;top:18px;right:22px;z-index:1000;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;color:var(--sub-text);background:var(--card-bg);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);font-size:28px;line-height:1;font-weight:500;transition:color .2s,border-color .2s,background .2s}.close-button:hover,.close-button:focus-visible,.back-btn:hover,.back-btn:focus-visible{color:var(--neon);border-color:var(--neon);background:var(--neon-glow);outline:none}
 .page{width:min(1000px,calc(100% - 36px));min-width:0;margin:35px auto 55px}.page-heading{margin-bottom:24px;padding-right:48px}.eyebrow{margin-bottom:9px;color:var(--neon);font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase}h1{margin:0 0 10px;font-size:clamp(26px,4vw,35px);line-height:1.25;letter-spacing:-1.1px;overflow-wrap:anywhere}.subtitle{max-width:720px;margin:0;color:var(--sub-text);font-size:14px;line-height:1.8}
 .storage-card{margin-bottom:24px;padding:21px 23px;background:var(--card-bg);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow)}.storage-top{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:14px}.storage-title{margin-bottom:5px;font-size:14px;font-weight:800}.storage-caption{color:var(--sub-text);font-size:12px;line-height:1.7}.storage-number{text-align:right;font-size:13px;font-weight:800;overflow-wrap:anywhere}.storage-number small{display:block;margin-top:5px;color:var(--sub-text);font-size:11px;font-weight:500}.progress-track{width:100%;height:9px;overflow:hidden;background:var(--border);border-radius:20px}.progress-fill{height:100%;background:var(--neon);border-radius:inherit;transition:width .25s}.storage-foot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:10px;color:var(--sub-text);font-size:11px}
 .form-card{min-width:0;padding:28px;background:var(--card-bg);border:1px solid var(--border);border-radius:20px;box-shadow:var(--shadow)}.section-heading{margin-bottom:18px}.section-heading h2{margin:0 0 6px;font-size:17px;line-height:1.5}.section-heading p{margin:0;color:var(--sub-text);font-size:12px;line-height:1.7}.method-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:27px}.method-option{position:relative;display:block;min-width:0;cursor:pointer}.method-option input{position:absolute;width:1px;height:1px;opacity:0}.method-card{height:100%;min-height:150px;padding:20px;background:var(--card-bg);border:1.5px solid var(--border);border-radius:16px;transition:background .2s,border-color .2s,box-shadow .2s}.method-option input:checked+.method-card{background:var(--soft);border-color:var(--neon);box-shadow:0 0 0 3px var(--neon-glow)}.method-option input:focus-visible+.method-card{outline:3px solid var(--neon-glow);outline-offset:3px}.method-icon{display:grid;place-items:center;width:43px;height:43px;margin-bottom:13px;color:var(--neon);background:var(--neon-glow);border-radius:13px;font-size:22px}.method-card h3{margin:0 0 7px;font-size:14px;line-height:1.5}.method-card p{margin:0;color:var(--sub-text);font-size:11px;line-height:1.7}
@@ -399,7 +374,7 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
  .main-file-card{display:none;align-items:center;gap:12px;margin-top:14px;padding:12px 14px;background:var(--card-bg);border:1px solid var(--border);border-radius:13px}
  .main-file-card.show{display:flex}
  .mf-icon{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;color:var(--neon);background:var(--neon-glow);border:1px solid var(--border);border-radius:11px;font-size:21px}
- .mf-icon.image{color:#4cc9ff;background:rgba(76,201,255,.12)}
+ .mf-icon.image{color:#a855f7;background:rgba(76,201,255,.12)}
  .mf-meta{flex:1;min-width:0}
  .mf-name{margin:0;font-size:12px;font-weight:800;overflow-wrap:anywhere}
  .mf-sub{margin:3px 0 0;color:var(--sub-text);font-size:10px;line-height:1.5}
@@ -408,7 +383,7 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
  .up-hint{display:block;margin-top:10px;color:var(--sub-text);font-size:10px;line-height:1.6}
  #note_file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .alert{margin-bottom:20px;padding:14px 16px;border-radius:12px;font-size:12px;line-height:1.7;overflow-wrap:anywhere}.alert.error{color:#ffb4b4;background:rgba(220,38,38,.12);border:1px solid rgba(220,38,38,.35)}.light-mode .alert.error{color:#991b1b;background:#fef2f2;border-color:#fecaca}.alert.success{color:#86efac;background:rgba(22,163,74,.12);border:1px solid rgba(22,163,74,.35)}.light-mode .alert.success{color:#166534;background:#f0fdf4;border-color:#bbf7d0}.notice{display:flex;align-items:flex-start;gap:10px;margin-top:8px;padding:14px;color:var(--sub-text);background:var(--soft);border:1px solid var(--border);border-radius:12px;font-size:11px;line-height:1.8}.notice>span{flex-shrink:0;color:var(--neon)}.notice strong{color:var(--text)}.actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;margin-top:26px}.btn{display:inline-flex;align-items:center;justify-content:center;min-height:45px;padding:12px 20px;border:1px solid transparent;border-radius:11px;font-size:12px;font-weight:800;cursor:pointer;transition:background .2s,border-color .2s,transform .2s}.btn-secondary{color:var(--text);background:var(--card-bg);border-color:var(--border)}.btn-secondary:hover{border-color:var(--neon);color:var(--neon)}.btn-primary{color:#07110a;background:var(--neon)}.btn-primary:hover{filter:brightness(.94);transform:translateY(-1px)}.btn-primary:disabled{opacity:.55;cursor:not-allowed;transform:none}.hidden{display:none!important}
-@media(max-width:800px){.page{margin-top:28px}.form-card{padding:23px}}@media(max-width:650px){.close-button{top:12px;right:12px;width:39px;height:39px;border-radius:10px;font-size:25px}.page{width:calc(100% - 24px);margin:23px auto 35px}.page-heading{margin-bottom:20px;padding-right:38px}h1{font-size:clamp(25px,7vw,32px)}.subtitle{font-size:13px}.form-card{padding:17px;border-radius:16px}.method-grid,.field-grid{grid-template-columns:minmax(0,1fr);gap:12px}.field.full{grid-column:auto}.method-card{min-height:0;padding:17px}.storage-card{padding:16px;border-radius:15px}.storage-top{flex-direction:column;gap:12px}.storage-number{text-align:left}.storage-foot{font-size:10px}.form-section{padding-top:20px;margin-top:20px}.note-editor{min-height:250px}.file-drop{padding:22px 12px}.actions{flex-direction:column-reverse;align-items:stretch}.actions .btn{width:100%;text-align:center}.photo-tools .photo-btn{flex:1 1 140px}}@media(max-width:360px){.close-button{top:10px;right:10px;width:36px;height:36px}.page{width:calc(100% - 18px)}.form-card,.storage-card{padding:13px}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}
+@media(max-width:800px){.page{margin-top:28px}.form-card{padding:23px}}@media(max-width:650px){.close-button,.back-btn{top:12px;right:12px;width:39px;height:39px;border-radius:10px;font-size:25px}.page{width:calc(100% - 24px);margin:23px auto 35px}.page-heading{margin-bottom:20px;padding-right:38px}h1{font-size:clamp(25px,7vw,32px)}.subtitle{font-size:13px}.form-card{padding:17px;border-radius:16px}.method-grid,.field-grid{grid-template-columns:minmax(0,1fr);gap:12px}.field.full{grid-column:auto}.method-card{min-height:0;padding:17px}.storage-card{padding:16px;border-radius:15px}.storage-top{flex-direction:column;gap:12px}.storage-number{text-align:left}.storage-foot{font-size:10px}.form-section{padding-top:20px;margin-top:20px}.note-editor{min-height:250px}.file-drop{padding:22px 12px}.actions{flex-direction:column-reverse;align-items:stretch}.actions .btn{width:100%;text-align:center}.photo-tools .photo-btn{flex:1 1 140px}}@media(max-width:360px){.close-button,.back-btn{top:10px;right:10px;width:36px;height:36px}.page{width:calc(100% - 18px)}.form-card,.storage-card{padding:13px}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}
         /* iOS: keep form fields at 16px so Safari does not zoom on focus. */
         @supports (-webkit-touch-callout: none) {
             input,
@@ -428,7 +403,7 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
         .up-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;animation:upFloat 10s ease-in-out infinite}
         .up-ambient .b1{width:420px;height:420px;background:#e33d92;top:-140px;left:8%}
         .up-ambient .b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.26}
-        .up-ambient .b3{width:300px;height:300px;background:#8b5cf6;top:45%;left:52%;animation-delay:5s;opacity:.2}
+        .up-ambient .b3{width:300px;height:300px;background:#a855f7;top:45%;left:52%;animation-delay:5s;opacity:.2}
         @keyframes upFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
 
         .page{position:relative;z-index:1}
@@ -437,37 +412,38 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
             background-clip:text!important;color:transparent!important;
             font-size:clamp(2rem,4.5vw,3rem)!important;letter-spacing:-.045em;
         }
-        .page-heading .eyebrow{border-color:rgba(160,107,255,.32)!important;background:rgba(160,107,255,.1)!important;color:var(--muted-strong)!important}
-        .page-heading .eyebrow::before{background:var(--pink)!important;box-shadow:0 0 0 4px rgba(255,110,180,.14)!important;content:'';display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px}
+        .page-heading .eyebrow{border-color:rgba(168,85,247,.32)!important;background:rgba(168,85,247,.1)!important;color:var(--muted-strong)!important}
+        .page-heading .eyebrow::before{background:var(--pink)!important;box-shadow:0 0 0 4px rgba(168,85,247,.14)!important;content:'';display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px}
         .subtitle,.help-text,.section-heading p{color:var(--muted)!important;line-height:1.7}
 
         .form-card,.storage-card{
-            background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.1),transparent 55%),var(--card)!important;
+            background:radial-gradient(circle at 50% 0%,rgba(168,85,247,.1),transparent 55%),var(--card)!important;
             border:1px solid var(--line)!important;border-radius:24px!important;
-            box-shadow:0 24px 60px rgba(4,2,16,.45)!important;backdrop-filter:blur(16px);
+            box-shadow:0 24px 60px rgba(17,24,39,.45)!important;backdrop-filter:blur(16px);
         }
         .section-heading h2{color:var(--text)!important;font-weight:800!important;letter-spacing:-.02em}
 
         .method-card{background:rgba(255,255,255,.04)!important;border:1px solid var(--line)!important;border-radius:16px!important;transition:border-color .2s ease,background .2s ease,transform .2s ease!important}
-        .method-card:hover{border-color:rgba(160,107,255,.45)!important;transform:translateY(-2px)!important}
-        .method-option:has(input:checked) .method-card{border-color:var(--violet)!important;background:rgba(160,107,255,.12)!important;box-shadow:0 0 0 3px rgba(160,107,255,.12)!important}
-        .method-icon{background:linear-gradient(140deg,rgba(255,110,180,.16),rgba(76,201,255,.12))!important;border:1px solid rgba(255,110,180,.28)!important;color:var(--pink)!important}
+        .method-card:hover{border-color:rgba(168,85,247,.45)!important;transform:translateY(-2px)!important}
+        .method-option:has(input:checked) .method-card{border-color:var(--violet)!important;background:rgba(168,85,247,.12)!important;box-shadow:0 0 0 3px rgba(168,85,247,.12)!important}
+        .method-icon{background:linear-gradient(140deg,rgba(168,85,247,.16),rgba(76,201,255,.12))!important;border:1px solid rgba(168,85,247,.28)!important;color:var(--pink)!important}
         .method-card h3{color:var(--text)!important}
         .method-card p{color:var(--muted)!important}
 
-        .file-drop{border-color:rgba(160,107,255,.4)!important;background:rgba(160,107,255,.06)!important;border-radius:14px!important}
-        .file-drop:hover{border-color:var(--violet)!important;background:rgba(160,107,255,.12)!important}
+        .file-drop{border-color:rgba(168,85,247,.4)!important;background:rgba(168,85,247,.06)!important;border-radius:14px!important}
+        .file-drop:hover{border-color:var(--violet)!important;background:rgba(168,85,247,.12)!important}
         .photo-btn{border:1px solid var(--line-strong)!important;border-radius:10px!important;background:rgba(255,255,255,.04)!important;color:var(--text)!important;font-weight:700!important}
-        .photo-btn:hover{border-color:var(--violet)!important;background:rgba(160,107,255,.12)!important}
-        .btn-primary{background:var(--gradient)!important;color:#160a24!important;border:0!important;border-radius:11px!important;font-weight:800!important;box-shadow:0 12px 30px var(--glow)}
+        .photo-btn:hover{border-color:var(--violet)!important;background:rgba(168,85,247,.12)!important}
+        .btn-primary{background:var(--gradient)!important;color:#ffffff!important;border:0!important;border-radius:11px!important;font-weight:800!important;box-shadow:0 12px 30px var(--glow)}
         .btn-secondary{background:transparent!important;border:1px solid var(--line-strong)!important;color:var(--text)!important;border-radius:11px!important}
-        .notice{background:rgba(160,107,255,.08)!important;border:1px solid rgba(160,107,255,.25)!important;border-radius:14px!important;color:var(--muted-strong)!important}
+        .notice{background:rgba(168,85,247,.08)!important;border:1px solid rgba(168,85,247,.25)!important;border-radius:14px!important;color:var(--muted-strong)!important}
         .alert{border-radius:12px!important}
 
         @media (prefers-reduced-motion:reduce){.up-ambient .blob{animation:none}}
     </style>
     <link rel="stylesheet" href="../assets/back-button.css">
     <script src="../assets/display-settings-head.js"></script>
+    <script src="../assets/offline-guard.js"></script>
 </head>
 <body>
 <div class="up-ambient" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
@@ -504,11 +480,11 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
      <input type="file" id="note_camera_picker" accept="image/*" capture="environment" hidden>
      <input type="file" id="note_images" name="note_images[]" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden>
      <div class="photo-summary" id="photoSummary">No extra photos selected. Use + Add Photos to select several images, or Take Photo to open your device camera when supported.</div><div class="photo-grid" id="photoGrid" aria-live="polite"></div>
-     <span class="up-hint">Maximum 1 GB per file · up to 30 photos per note · JPG, JPEG, PNG, GIF, WEBP for photos. Current PHP upload limit: <?=h($serverUploadLimitText)?>.</span>
+     <span class="up-hint">Maximum 1 GB per file · up to 30 photos per note · JPG, JPEG, PNG, GIF, WEBP for photos. Current PHP upload limit: <?=h($serverUploadLimitText)?>. A card preview/thumbnail is generated automatically; no separate thumbnail upload is needed.</span>
     </div></div>
   <div class="form-section <?=$activeType==='created'?'':'hidden'?>" id="createSection"><div class="section-heading"><h2>Write Your Note</h2><p>Enter your lesson, reviewer, summary, or other academic material below.</p></div><div class="field"><label class="field-label" for="content">Note Content <span class="required">*</span></label><textarea class="textarea note-editor" id="content" name="content" placeholder="Start writing your notes here..."><?=h($content)?></textarea><div class="storage-foot"><span>Plain-text notes</span><span id="characterCount">0 characters</span></div><span class="help-text">Your written note will be saved in NoteSphere and a text-file copy will be stored with your note.</span></div></div>
   <div class="form-section"><div class="field-grid"><div class="field full"><label class="field-label" for="title">Note Title <span class="required">*</span></label><input class="input" type="text" id="title" name="title" maxlength="255" placeholder="e.g. Introduction to Programming" value="<?=h($title)?>" required></div><div class="field"><label class="field-label" for="institute">Institute <span class="required">*</span></label><select class="select" id="institute" name="institute" required><option value="">Select Institute</option><option value="ICS" <?=$institute==='ICS'?'selected':''?>>ICS</option><option value="IBE" <?=$institute==='IBE'?'selected':''?>>IBE</option><option value="ITE" <?=$institute==='ITE'?'selected':''?>>ITE</option></select></div><div class="field"><label class="field-label" for="description">Short Description</label><input class="input" type="text" id="description" name="description" maxlength="10000" placeholder="Briefly describe your note" value="<?=h($description)?>"></div></div></div>
-  <div class="notice"><span>&#9432;</span><div><strong>AI-assisted review</strong><br>AI checks academic relevance, readable content, and institute classification to help the administrator. Every upload remains pending until an administrator approves or rejects it.</div></div>
+  <div class="notice"><span>&#9432;</span><div><strong>Admin review</strong><br>Your note is sent to the administrator for approval. AI assists the administrator in Manage Notes to review academic relevance before approval.</div></div>
   <div class="actions"><a class="btn btn-secondary" href="<?=h($backUrl)?>">Cancel</a><button class="btn btn-primary" type="submit" id="submitButton" <?=$storageLoaded?'':'disabled'?>>Submit Note for Approval</button></div>
  </form>
 </main>
@@ -524,7 +500,7 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
     const needsApproval = urlParams.get('pending') === '1';
     const successText = autoApproved
       ? 'AI verified your academic note and it is now published. Thank you for keeping NoteSphere school-focused.'
-      : 'Your note has been submitted. AI could not verify it automatically, so please wait for admin approval. You will get a notification once it is approved.';
+      : 'Your note has been submitted and is waiting for admin approval. You will get a notification once it is approved.';
    const showSuccess = () => {
      if (window.NSLoadingBar) window.NSLoadingBar.hide();
      const legacyBottomLoading = document.getElementById('ns-upload-busy');
@@ -544,7 +520,7 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
          title: 'Note Submitted Successfully!',
          text: successText,
          confirmButtonText: 'Okay',
-         confirmButtonColor: lightMode ? '#22a447' : '#39FF14',
+         confirmButtonColor: lightMode ? '#22a447' : '#a855f7',
          color: lightMode ? '#111827' : '#f8fafc',
          background: lightMode ? '#ffffff' : '#111713',
          allowOutsideClick: false,

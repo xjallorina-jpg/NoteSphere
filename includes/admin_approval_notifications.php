@@ -154,16 +154,8 @@ if (!function_exists('ns_admin_approval_counts')) {
             $latest = 0;
         }
 
-        // Registrations waiting for administrator approval, including AI-assisted review.
-        try {
-            $stmt = $pdo->query(
-                "SELECT COUNT(*) FROM `pending_registrations`
-                 WHERE `status` = 'pending'"
-            );
-            $registrations = (int) $stmt->fetchColumn();
-        } catch (Throwable $ignored) {
-            $registrations = 0;
-        }
+        // ID approvals were removed: sign-up now verifies IDs with AI directly.
+        $registrations = 0;
 
         return [
             'notes' => $notes,
@@ -172,7 +164,7 @@ if (!function_exists('ns_admin_approval_counts')) {
             'registrations' => $registrations,
             // Flagged-content notices are included so seeing them also clears
             // the badge once they are marked read.
-            'total' => $notes + $help + $registrations + $review,
+            'total' => $notes + $help + $review,
             'latest' => $latest,
         ];
     }

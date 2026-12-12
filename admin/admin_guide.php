@@ -12,12 +12,12 @@
 
     .ag-overlay {
         --ag-bg: #ffffff;
-        --ag-card: #f7f5ff;
-        --ag-text: #1b1533;
-        --ag-muted: #66617f;
+        --ag-card: #f5f7fb;
+        --ag-text: #1f2937;
+        --ag-muted: #6b7280;
         --ag-border: rgba(27, 21, 51, .12);
-        --ag-gradient: linear-gradient(105deg, #ff6eb4 0%, #a06bff 50%, #4cc9ff 100%);
-        --ag-glow: rgba(160, 107, 255, .35);
+        --ag-gradient: linear-gradient(120deg,#8b5cf6 0%,#ec4899 52%,#3b82f6 100%);
+        --ag-glow: rgba(168, 85, 247, .35);
         --ag-shadow: 0 24px 70px rgba(4, 2, 16, .35);
 
         position: fixed;
@@ -34,10 +34,10 @@
     }
 
     .ag-overlay.ag-dark {
-        --ag-bg: #14112a;
+        --ag-bg: #1f2937;
         --ag-card: rgba(255, 255, 255, .035);
-        --ag-text: #f8f6ff;
-        --ag-muted: #a7a2c3;
+        --ag-text: #f9fafb;
+        --ag-muted: #9ca3af;
         --ag-border: rgba(255, 255, 255, .10);
         --ag-shadow: 0 24px 70px rgba(0, 0, 0, .6);
     }
@@ -60,7 +60,7 @@
         padding: 24px 26px 20px;
         border-bottom: 1px solid var(--ag-border);
         background:
-            radial-gradient(circle at 8% 0%, rgba(255, 110, 180, .16), transparent 55%),
+            radial-gradient(circle at 8% 0%, rgba(168, 85, 247, .16), transparent 55%),
             radial-gradient(circle at 92% 100%, rgba(76, 201, 255, .14), transparent 55%),
             var(--ag-card);
     }
@@ -77,10 +77,10 @@
         display: inline-block;
         margin-bottom: 8px;
         padding: 4px 10px;
-        border: 1px solid rgba(160, 107, 255, .35);
+        border: 1px solid rgba(168, 85, 247, .35);
         border-radius: 999px;
-        background: rgba(160, 107, 255, .12);
-        color: #a06bff;
+        background: rgba(168, 85, 247, .12);
+        color: #a855f7;
         font-size: 9px;
         font-weight: 800;
         letter-spacing: .12em;
@@ -88,7 +88,7 @@
     }
 
     .ag-dark .ag-eyebrow {
-        color: #c4a5ff;
+        color: #a855f7;
     }
 
     .ag-head h2 {
@@ -125,8 +125,8 @@
     }
 
     .ag-close:hover {
-        border-color: #a06bff;
-        color: #a06bff;
+        border-color: #a855f7;
+        color: #a855f7;
         transform: rotate(90deg);
     }
 
@@ -163,7 +163,7 @@
         flex: 0 0 26px;
         border-radius: 8px;
         background: var(--ag-gradient);
-        color: #160a24;
+        color: #ffffff;
         font-size: 11px;
         font-weight: 800;
     }
@@ -192,16 +192,16 @@
         display: inline-block;
         margin: 2px 4px 2px 0;
         padding: 3px 8px;
-        border: 1px solid rgba(160, 107, 255, .28);
+        border: 1px solid rgba(168, 85, 247, .28);
         border-radius: 999px;
-        background: rgba(160, 107, 255, .10);
-        color: #a06bff;
+        background: rgba(168, 85, 247, .10);
+        color: #a855f7;
         font-size: 10px;
         font-weight: 800;
     }
 
     .ag-dark .ag-tag {
-        color: #c4a5ff;
+        color: #a855f7;
     }
 
     .ag-foot {
@@ -224,25 +224,25 @@
         place-items: center;
         border: 0;
         border-radius: 50%;
-        background: linear-gradient(105deg, #ff6eb4 0%, #a06bff 50%, #4cc9ff 100%);
-        color: #160a24;
+        background: #a855f7;
+        color: #ffffff;
         font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
         font-size: 26px;
         font-weight: 800;
         line-height: 1;
         cursor: pointer;
-        box-shadow: 0 14px 34px rgba(160, 107, 255, .45);
+        box-shadow: 0 14px 34px rgba(168, 85, 247, .45);
         transition: transform .2s ease, box-shadow .2s ease;
     }
 
     .ag-fab:hover {
         transform: translateY(-3px) scale(1.05);
-        box-shadow: 0 18px 42px rgba(160, 107, 255, .6);
+        box-shadow: 0 18px 42px rgba(168, 85, 247, .6);
     }
 
     .ag-fab:focus-visible,
     .ag-close:focus-visible {
-        outline: 3px solid rgba(160, 107, 255, .55);
+        outline: 3px solid rgba(168, 85, 247, .55);
         outline-offset: 3px;
     }
 
@@ -304,40 +304,28 @@
                 <h3><span class="ag-num">1</span> Dashboard overview</h3>
                 <ul>
                     <li><strong>Total Users</strong> — everyone registered in NoteSphere.</li>
-                    <li><strong>Announcements</strong> — posts shared by professors.</li>
                     <li><strong>Approved Notes</strong> — study materials available to users.</li>
                     <li><strong>Pending Notes</strong> — uploads waiting for your approval.</li>
                 </ul>
-                <p>
-                    The <strong>User Satisfaction Level</strong> card shows the average rating
-                    submitted when users log out, the 5-star breakdown, and recent comments.
-                </p>
             </section>
 
             <section class="ag-section">
                 <h3><span class="ag-num">2</span> System settings</h3>
                 <p>
-                    Open <strong>Manage System Settings</strong> from the dashboard to set the
-                    total system storage (TB), the storage limit per student and per professor
-                    (GB), and the maximum number of users.
+                    Set the total system storage (TB), the storage limit per student (GB),
+                    and the maximum number of users.
                 </p>
             </section>
 
             <section class="ag-section">
                 <h3><span class="ag-num">3</span> Manage users</h3>
                 <ul>
-                    <li>Add an account with a role:
+                    <li>Accounts use one of two roles:
                         <span class="ag-tag">Student</span>
-                        <span class="ag-tag">Professor</span>
                         <span class="ag-tag">Admin</span>
                     </li>
                     <li>Search or filter the list by role, then edit or delete an account.</li>
                     <li>You cannot delete your own administrator account.</li>
-                    <li>
-                        <strong>Add Professor</strong> creates a professor account with a
-                        temporary password. Share that password securely — no email is sent
-                        automatically.
-                    </li>
                 </ul>
             </section>
 
@@ -362,38 +350,7 @@
             </section>
 
             <section class="ag-section">
-                <h3><span class="ag-num">6</span> Announcements</h3>
-                <p>
-                    View all professor announcements and delete a single post or all posts at
-                    once. An attachment file is removed only when nothing else references it.
-                </p>
-            </section>
-
-            <section class="ag-section">
-                <h3><span class="ag-num">7</span> Academic settings</h3>
-                <p>
-                    Set the active <strong>school year</strong> (YYYY-YYYY) and
-                    <strong>semester</strong> (1st, 2nd, or Summer). You can also open or lock
-                    <strong>student enrollment update</strong> requests for the new term.
-                </p>
-            </section>
-
-            <section class="ag-section">
-                <h3><span class="ag-num">8</span> Security controls</h3>
-                <p>
-                    <strong>Security Warning Alerts</strong> list repeated sign-in attempts
-                    with unregistered emails. From there you can:
-                </p>
-                <ul>
-                    <li><strong>Lock Login Page</strong> — stops student and professor sign-in; admin sign-in stays available.</li>
-                    <li><strong>Block / Unblock IP</strong> — manage the IP addresses on the blocklist.</li>
-                    <li><strong>Delete Alert</strong> — remove an alert from the log.</li>
-                    <li><strong>Enable Device Notifications</strong> — get alerts while the dashboard is open.</li>
-                </ul>
-            </section>
-
-            <section class="ag-section">
-                <h3><span class="ag-num">9</span> Good practice</h3>
+                <h3><span class="ag-num">6</span> Good practice</h3>
                 <ul>
                     <li>Open a note or post before approving it.</li>
                     <li>Unlock the login page once the suspicious attempts stop.</li>

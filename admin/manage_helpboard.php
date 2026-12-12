@@ -808,21 +808,21 @@ try {
 <style>
 :root {
     /* Dashboard / website-matched palette */
-    --primary: #a06bff;
-    --primary-light: #ff6eb4;
-    --pink: #ff6eb4;
-    --violet: #a06bff;
-    --blue: #4cc9ff;
-    --gradient: linear-gradient(105deg,#ff6eb4 0%,#a06bff 50%,#4cc9ff 100%);
-    --glow: rgba(160,107,255,.35);
+    --primary: #7c3aed;
+    --primary-light: #c084fc;
+    --pink: #db2777;
+    --violet: #7c3aed;
+    --blue: #2563eb;
+    --gradient:linear-gradient(120deg,#7c3aed 0%,#db2777 52%,#2563eb 100%);
+    --glow: rgba(124,58,237,.18);
 
     /* Legacy aliases used by this page */
-    --navy: #a06bff;
-    --bg: #f7f5ff;
-    --card: rgba(255,255,255,.74);
+    --navy: #7c3aed;
+    --bg: #f8f5ff;
+    --card: rgba(255,255,255,.78);
     --text: #1b1533;
     --muted: #66617f;
-    --border: rgba(27,21,51,.11);
+    --border: rgba(124,58,237,.14);
     --sidebar: #ffffff;
 
     --green: #12804a;
@@ -832,7 +832,7 @@ try {
     --red: #c73535;
     --red-bg: rgba(199,53,53,.12);
 
-    --shadow: 0 20px 50px rgba(70,40,140,.12);
+    --shadow: 0 12px 32px rgba(76,29,149,.12);
 }
 
 * {
@@ -848,13 +848,13 @@ body {
 }
 
 body.dark {
-    --bg: #080713;
-    --card: rgba(255,255,255,.035);
-    --text: #f8f6ff;
-    --muted: #a7a2c3;
-    --border: rgba(255,255,255,.10);
-    --sidebar: rgba(20,17,42,.88);
-    --shadow: 0 24px 60px rgba(4,2,16,.45);
+    --bg: #0b0718;
+    --card: rgba(255,255,255,.045);
+    --text: #faf7ff;
+    --muted: #b9aed6;
+    --border: rgba(168,85,247,.22);
+    --sidebar: rgba(26,18,51,.94);
+    --shadow: 0 12px 32px rgba(5,2,16,.46);
     --green: #4ade80;
     --green-bg: rgba(18,128,74,.18);
     --amber: #fbbf24;
@@ -1302,7 +1302,7 @@ tbody tr:last-child td {
     font-size: 21px;
     font-weight: 800;
     letter-spacing: -.03em;
-    color: #a06bff;
+    color: #a855f7;
 }
 
 body.dark .logo-text {
@@ -1345,12 +1345,12 @@ body.dark .logo-text {
 }
 
 .sidebar-link:hover {
-    background: rgba(160, 107, 255, .10);
-    color: #a06bff;
+    background: rgba(168, 85, 247, .10);
+    color: #a855f7;
 }
 
 .sidebar-link.active {
-    background: linear-gradient(105deg, rgba(255, 110, 180, .18), rgba(160, 107, 255, .28));
+    background: linear-gradient(105deg, rgba(168, 85, 247, .18), rgba(168, 85, 247, .28));
     color: var(--text);
 }
 
@@ -1485,12 +1485,12 @@ html body a.back-x {
 .logo-section { border-bottom-color: var(--border); }
 
 .sidebar-link:hover {
-    background: rgba(160, 107, 255, .10);
+    background: rgba(168, 85, 247, .10);
     color: var(--violet);
 }
 
 .sidebar-link.active {
-    background: linear-gradient(105deg, rgba(255, 110, 180, .18), rgba(160, 107, 255, .28));
+    background: linear-gradient(105deg, rgba(168, 85, 247, .18), rgba(168, 85, 247, .28));
     color: var(--text);
 }
 
@@ -1507,7 +1507,7 @@ html body a.back-x {
 
 .stat-icon {
     border-radius: 13px;
-    background: linear-gradient(140deg, rgba(255, 110, 180, .16), rgba(76, 201, 255, .12));
+    background: linear-gradient(140deg, rgba(168, 85, 247, .16), rgba(76, 201, 255, .12));
     color: var(--pink);
 }
 
@@ -1531,18 +1531,18 @@ html body a.back-x {
 .filter.active {
     background: var(--gradient) !important;
     border-color: transparent !important;
-    color: #160a24 !important;
+    color: #ffffff !important;
 }
 
 .filter:not(.active):hover {
-    border-color: rgba(160, 107, 255, .45);
+    border-color: rgba(168, 85, 247, .45);
     color: var(--violet);
 }
 
 .btn-search,
 .btn-approve {
     background: var(--gradient) !important;
-    color: #160a24 !important;
+    color: #ffffff !important;
 }
 
 .btn-reject:hover,
@@ -1552,7 +1552,7 @@ html body a.back-x {
 
 .search-input:focus {
     border-color: var(--violet);
-    box-shadow: 0 0 0 3px rgba(160, 107, 255, .15);
+    box-shadow: 0 0 0 3px rgba(168, 85, 247, .15);
 }
 
 .row-actions .btn {
@@ -1560,7 +1560,7 @@ html body a.back-x {
 }
 
 tbody tr:hover {
-    background: rgba(160, 107, 255, .06);
+    background: rgba(168, 85, 247, .06);
 }
 
 .empty-icon {
@@ -1569,6 +1569,7 @@ tbody tr:hover {
 </style>
     <link rel="stylesheet" href="admin_dark_controls.css">
     <link rel="stylesheet" href="../assets/back-button.css">
+    <link rel="stylesheet" href="../assets/nav-theme.css">
     <script src="../assets/display-settings-head.js"></script>
 </head>
 
@@ -1694,48 +1695,24 @@ tbody tr:hover {
 
         </a>
 
-        <!-- ANNOUNCEMENTS -->
+        <!-- ADMIN ANNOUNCEMENT -->
 
         <a
-            href="manage_announcements.php"
+            href="announcement_control.php"
             class="sidebar-link"
         >
 
             <span class="sidebar-icon">
 
                 <svg viewBox="0 0 24 24">
-                    <path d="M4 11h4l9-5v12l-9-5H4z"></path>
-                    <path d="M8 13v5"></path>
-                    <path d="M20 9v6"></path>
+                    <path d="M3 10v4a1 1 0 0 0 1 1h2l4 4V5L6 9H4a1 1 0 0 0-1 1z"></path>
+                    <path d="M15 8a5 5 0 0 1 0 8"></path>
                 </svg>
 
             </span>
 
             <span>
-                Announcements
-            </span>
-
-        </a>
-
-        <!-- STORAGE -->
-
-        <a
-            href="manage_storage.php"
-            class="sidebar-link"
-        >
-
-            <span class="sidebar-icon">
-
-                <svg viewBox="0 0 24 24">
-                    <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
-                    <path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5"></path>
-                    <path d="M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"></path>
-                </svg>
-
-            </span>
-
-            <span>
-                Academic Settings
+                Admin Announcement
             </span>
 
         </a>
@@ -2103,7 +2080,7 @@ tbody tr:hover {
                                             : ($aiApprove === false ? 'AI suggests REJECT'
                                             : 'AI unsure — needs your review');
                                         ?>
-                                        <div class="ai-suggestion" style="width:100%;margin:4px 0 8px;padding:8px 10px;border:1px solid #7c3aed;border-radius:8px;font-size:.78rem;line-height:1.5;">
+                                        <div class="ai-suggestion" style="width:100%;margin:4px 0 8px;padding:8px 10px;border:1px solid #a855f7;border-radius:8px;font-size:.78rem;line-height:1.5;">
                                             🤖 <strong><?= hb_e($aiText) ?></strong><?= $aiReason !== '' ? ' — ' . hb_e($aiReason) : '' ?>
                                         </div>
                                     <?php endif; ?>
@@ -2291,7 +2268,7 @@ tbody tr:hover {
                     : (reject ? 'Yes, reject' : 'Yes, delete'),
                 cancelButtonText: 'Cancel',
                 confirmButtonColor: approve
-                    ? '#a06bff'
+                    ? '#a855f7'
                     : (reject ? '#f59e0b' : '#dc2626'),
                 reverseButtons: true
             }).then(function (result) {
@@ -2320,7 +2297,7 @@ tbody tr:hover {
                 showCancelButton: true,
                 confirmButtonText: enable ? 'Yes, turn on' : 'Yes, turn off',
                 cancelButtonText: 'Cancel',
-                confirmButtonColor: enable ? '#a06bff' : '#dc2626',
+                confirmButtonColor: enable ? '#a855f7' : '#dc2626',
                 reverseButtons: true
             }).then(function (result) {
                 if (result.isConfirmed) {
@@ -2339,7 +2316,7 @@ tbody tr:hover {
             ($flash['type'] ?? '') === 'success' ? 'Success' : 'Notice'
         ) ?>,
         text: <?= json_encode((string)$flash['message']) ?>,
-        confirmButtonColor: '#a06bff'
+        confirmButtonColor: '#a855f7'
     });
     <?php endif; ?>
 })();

@@ -20,7 +20,6 @@ $isMobileDevice = (bool)preg_match('/Android|webOS|iPhone|iPad|iPod|BlackBerry|I
 $requestedRole = strtolower(trim((string)($_GET['role'] ?? '')));
 $loginRoleLabels = [
     'student' => 'Student',
-    'professor' => 'Professor',
     'admin' => 'Administrator'
 ];
 $loginRoleLabel = $loginRoleLabels[$requestedRole] ?? '';
@@ -30,6 +29,13 @@ if (empty($_SESSION['login_csrf_token'])) {
 }
 $loginCsrfToken = (string)$_SESSION['login_csrf_token'];
 
+// Inline notice after a completed sign-up (no popup required).
+$accountCreatedNotice = '';
+if (!empty($_SESSION['account_created_notice'])) {
+    $accountCreatedNotice = (string) $_SESSION['account_created_notice'];
+    unset($_SESSION['account_created_notice']);
+}
+
 // Already signed in (persistent session): go straight to the dashboard.
 // Only the Logout button should send a user back to this page.
 if (isset($_SESSION['user_id'], $_SESSION['role'])) {
@@ -37,8 +43,6 @@ if (isset($_SESSION['user_id'], $_SESSION['role'])) {
 
     if ($sessionRole === 'admin') {
         header('Location: ../admin/admin_landing.php');
-    } elseif ($sessionRole === 'professor') {
-        header('Location: ../professor/professor_dashboard.php');
     } else {
         header('Location: ../dashboard/student_home.php');
     }
@@ -161,8 +165,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errorType = 'Password Required';
     } else {
         try {
-            $stmt = $conn->prepare("SELECT user_id, full_name, email, course, student_status,
-                year_level, section, enrolled_subjects, password, role, warning_count, account_status
+            $stmt = $conn->prepare("SELECT user_id, full_name, email, institute, password, role,
+                warning_count, account_status
                 FROM users WHERE email = ? LIMIT 1");
             $stmt->execute([$email]);
             $user = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -198,7 +202,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         curl_exec($ch);
                     }
                 }
-                $error = 'No account found for this email. Please sign up first.';
+                $error = 'No account found for this email. Please register first.';
                 $errorType = 'Account Not Found';
             } elseif (!password_verify($password, (string)$user['password'])) {
                 $error = 'Incorrect email or password.';
@@ -206,8 +210,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif (strtolower(trim((string)($user['account_status'] ?? 'active'))) === 'banned') {
                 $error = 'Your account has been banned. Please contact the administrator.';
                 $errorType = 'Account Banned';
-            } elseif (!in_array((string)$user['role'], ['student', 'professor', 'admin'], true)) {
-                $error = 'Your account role is not valid.';
+            } elseif (!in_array((string)$user['role'], ['student', 'admin'], true)) {
+                $error = 'This account type is no longer available. Please contact the administrator.';
                 $errorType = 'Invalid Account Role';
             } elseif ($user['role'] === 'admin' && $isMobileDevice) {
                 $error = 'Admin login is only available on a desktop or laptop. Please use a computer to access the Admin Dashboard.';
@@ -223,22 +227,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['role'] = (string)$user['role'];
                 $_SESSION['full_name'] = (string)$user['full_name'];
                 $_SESSION['email'] = (string)$user['email'];
-                $_SESSION['course'] = (string)($user['course'] ?? '');
-                $_SESSION['student_status'] = (string)($user['student_status'] ?? '');
-                $_SESSION['year_level'] = (string)($user['year_level'] ?? '');
-                $_SESSION['section'] = (string)($user['section'] ?? '');
-                $_SESSION['enrolled_subjects'] = (string)($user['enrolled_subjects'] ?? '');
+                $_SESSION['institute'] = (string)($user['institute'] ?? '');
                 $_SESSION['warning_count'] = (int)($user['warning_count'] ?? 0);
                 $_SESSION['account_status'] = (string)($user['account_status'] ?? 'active');
                 $_SESSION['login_device'] = $isMobileDevice ? 'mobile' : 'desktop';
                 unset($_SESSION['login_csrf_token']);
 
                 if ($user['role'] === 'student') {
+                    // Lets student-only theme settings follow this account.
+                    setcookie(
+                        'ns_theme_user',
+                        (string) $user['user_id'],
+                        [
+                            'expires'  => time() + 2592000,
+                            'path'     => '/',
+                            'secure'   => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+                            'httponly' => false,
+                            'samesite' => 'Lax'
+                        ]
+                    );
                     header('Location: ../dashboard/student_home.php');
-                    exit;
-                }
-                if ($user['role'] === 'professor') {
-                    header('Location: ../professor/professor_dashboard.php');
                     exit;
                 }
                 if ($user['role'] === 'admin') {
@@ -292,42 +300,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .login-security-banner span { display:block; color:#f3f4f6; font-size:11px; line-height:1.5; }
         .btn-back-fixed { position: fixed; top: calc(25px + env(safe-area-inset-top, 0px)); left: calc(25px + env(safe-area-inset-left, 0px)); display:flex; align-items:center; text-decoration:none; color:#888; z-index:100; }
         .back-circle { width:42px; height:42px; border:1px solid rgba(255,255,255,.15); border-radius:50%; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.4); backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px); transition:.3s; }
-        .btn-back-fixed:hover .back-circle { border-color:#39FF14; color:#39FF14; transform:translateX(-3px); }
-        .btn-back-fixed:focus-visible, button:focus-visible, input:focus-visible, a:focus-visible { outline:2px solid #39FF14; outline-offset:3px; }
+        .btn-back-fixed:hover .back-circle { border-color:#a855f7; color:#a855f7; transform:translateX(-3px); }
+        .btn-back-fixed:focus-visible, button:focus-visible, input:focus-visible, a:focus-visible { outline:2px solid #a855f7; outline-offset:3px; }
         .card { width:100%; max-width:440px; padding:40px 30px; border:1px solid #1a1a1a; border-radius:24px; background:#0a0a0a; box-shadow:0 20px 40px rgba(0,0,0,.8); }
         h2 { font-size:1.75rem; font-weight:800; margin-bottom:8px; text-align:center; }
         .desc { font-size:.85rem; color:#888; text-align:center; margin-bottom:30px; line-height:1.6; }
-        .login-role-badge { display:flex; align-items:center; justify-content:center; gap:7px; width:fit-content; margin:0 auto 13px; padding:6px 11px; border:1px solid rgba(57,255,20,.28); border-radius:999px; background:rgba(57,255,20,.08); color:#39FF14; font-size:.62rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase; }
-        .login-role-badge::before { content:""; width:6px; height:6px; border-radius:50%; background:#39FF14; box-shadow:0 0 8px rgba(57,255,20,.7); }
+        .login-role-badge { display:flex; align-items:center; justify-content:center; gap:7px; width:fit-content; margin:0 auto 13px; padding:6px 11px; border:1px solid rgba(57,255,20,.28); border-radius:999px; background:rgba(57,255,20,.08); color:#a855f7; font-size:.62rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase; }
+        .login-role-badge::before { content:""; width:6px; height:6px; border-radius:50%; background:#a855f7; box-shadow:0 0 8px rgba(57,255,20,.7); }
         .back-to-site { display:block; margin-top:20px; color:#888; font-size:.72rem; font-weight:600; text-align:center; text-decoration:none; transition:color .2s; }
-        .back-to-site:hover { color:#39FF14; }
+        .back-to-site:hover { color:#a855f7; }
         form { display:flex; flex-direction:column; width:100%; }
         .input-group { margin-bottom:15px; }
         input { width:100%; padding:14px 16px; border-radius:12px; border:1px solid #222; background:#111; color:#fff; font-family:inherit; font-size:1rem; outline:none; transition:.3s; -webkit-appearance:none; appearance:none; }
         input::placeholder { color:#777; }
-        input:focus { border-color:#39FF14; background:#141414; box-shadow:0 0 0 4px rgba(57,255,20,.08); }
+        input:focus { border-color:#a855f7; background:#141414; box-shadow:0 0 0 4px rgba(57,255,20,.08); }
         .password-box { position:relative; }
         .password-box input { padding-right:70px; }
         .show-password { position:absolute; right:12px; top:50%; transform:translateY(-50%); background:transparent; border:none; color:#888; cursor:pointer; font-family:inherit; font-size:.75rem; font-weight:700; transition:color .3s; }
-        .show-password:hover { color:#39FF14; }
+        .show-password:hover { color:#a855f7; }
         .forgot { text-align:right; margin-top:-5px; margin-bottom:20px; }
-        .forgot a { color:#39FF14; text-decoration:none; font-size:.8rem; }
+        .forgot a { color:#a855f7; text-decoration:none; font-size:.8rem; }
         .forgot a:hover { text-decoration:underline; }
-        button[type="submit"] { width:100%; padding:14px; border-radius:12px; border:none; background:#39FF14; color:#000; font-family:'Plus Jakarta Sans',sans-serif; font-weight:800; font-size:.95rem; cursor:pointer; transition:.3s; }
-        button[type="submit"]:hover { background:#32e010; transform:translateY(-2px); box-shadow:0 5px 20px rgba(57,255,20,.3); }
+        button[type="submit"] { width:100%; padding:14px; border-radius:12px; border:none; background:#a855f7; color:#000; font-family:'Plus Jakarta Sans',sans-serif; font-weight:800; font-size:.95rem; cursor:pointer; transition:.3s; }
+        button[type="submit"]:hover { background:#c084fc; transform:translateY(-2px); box-shadow:0 5px 20px rgba(57,255,20,.3); }
         button[type="submit"]:disabled { opacity:.65; cursor:wait; transform:none; box-shadow:none; }
         @media (max-width:480px) { body { padding: calc(75px + env(safe-area-inset-top, 0px)) calc(15px + env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) calc(15px + env(safe-area-inset-left, 0px)); background-attachment:scroll; } .btn-back-fixed { top:calc(15px + env(safe-area-inset-top, 0px)); left:calc(15px + env(safe-area-inset-left, 0px)); } .card { padding:30px 20px; border-radius:20px; } h2 { font-size:1.55rem; } }
         @media (max-height:520px) { body { align-items:flex-start; } }
         @supports (-webkit-touch-callout: none) { input, select, textarea { font-size:16px; } }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration:.01ms !important; } }
+        .login-notice { margin:0 0 16px; padding:11px 13px; border:1px solid rgba(34,197,94,.4); border-radius:10px; background:rgba(34,197,94,.1); color:#bbf7d0; font-size:.82rem; line-height:1.5; text-align:center; }
     </style>
     <link rel="stylesheet" href="../assets/auth-theme.css">
     <script>try{if(localStorage.getItem("notesphere-theme")==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}</script>
     <link rel="stylesheet" href="../assets/back-button.css">
     <script src="../assets/display-settings-head.js"></script>
+    <script>
+        try { localStorage.removeItem('notesphere_offline_ready'); } catch (e) {}
+        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+            navigator.serviceWorker.controller.postMessage({ type: 'clear-private' });
+        }
+    </script>
 </head>
 <body>
-    <a href="../portal.php" class="btn-back-fixed" aria-label="Back to portal" title="Back to portal">
+    <a href="../website/index.php" class="btn-back-fixed" aria-label="Back to website" title="Back to website">
         <div class="back-circle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg></div>
     </a>
     <main class="card">
@@ -336,6 +351,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php endif; ?>
         <h2>Welcome Back</h2>
         <p class="desc">Login to your NoteSphere account.</p>
+        <?php if ($accountCreatedNotice !== ''): ?>
+            <div class="login-notice" role="status"><?= htmlspecialchars($accountCreatedNotice, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></div>
+        <?php endif; ?>
         <?php if ($loginLocked || $clientIpBlocked): ?>
             <div class="login-security-banner" role="alert">
                 <strong><?= $loginLocked ? 'Login Temporarily Locked' : 'Access Temporarily Blocked' ?></strong>
@@ -352,9 +370,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <button type="button" class="show-password" id="showPassword" aria-label="Show password" aria-pressed="false">Show</button>
             </div>
             <div class="forgot"><a href="forgot_password.php">Forgot Password?</a></div>
-            <button type="submit" id="loginButton">Login</button>
+            <button type="submit" id="loginButton">Log in</button>
         </form>
-        <a class="back-to-site" href="../auth/register.php">Don't have an account? Sign up</a>
+        <a class="back-to-site" href="../auth/register.php">Don't have an account? Register</a>
     </main>
     <script>
         const form = document.getElementById('loginForm');
@@ -362,7 +380,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         const password = document.getElementById('password');
         const showPassword = document.getElementById('showPassword');
         const loginButton = document.getElementById('loginButton');
-        const alertTheme = { confirmButtonColor:'#39FF14', background:'#0a0a0a', color:'#fff' };
+        const alertTheme = { confirmButtonColor:'#a855f7', background:'#1a1233', color:'#fff' };
 
         showPassword.addEventListener('click', function () {
             const isHidden = password.type === 'password';
@@ -393,9 +411,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         });
     </script>
     <?php if ($securityAlert): ?>
-        <script>Swal.fire({icon:'warning',title:'Security Warning',text:'Multiple unsuccessful login attempts have been detected. This attempt has been recorded for security review.',confirmButtonText:'Understood',confirmButtonColor:'#39FF14',background:'#0a0a0a',color:'#fff',allowOutsideClick:false});</script>
+        <script>Swal.fire({icon:'warning',title:'Security Warning',text:'Multiple unsuccessful login attempts have been detected. This attempt has been recorded for security review.',confirmButtonText:'Understood',confirmButtonColor:'#a855f7',background:'#1a1233',color:'#fff',allowOutsideClick:false});</script>
     <?php elseif (($loginLocked || $clientIpBlocked) && $_SERVER['REQUEST_METHOD'] !== 'POST'): ?>
-        <script>Swal.fire({icon:'warning',title:<?= json_encode($clientIpBlocked ? 'Access Temporarily Blocked' : 'Login Temporarily Locked', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,text:<?= json_encode($clientIpBlocked ? 'Sign-in from this network has been blocked by the administrator after suspicious activity.' : $loginLockReason, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,confirmButtonText:'I Understand',confirmButtonColor:'#dc2626',background:'#0a0a0a',color:'#fff',allowOutsideClick:false});</script>
+        <script>Swal.fire({icon:'warning',title:<?= json_encode($clientIpBlocked ? 'Access Temporarily Blocked' : 'Login Temporarily Locked', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,text:<?= json_encode($clientIpBlocked ? 'Sign-in from this network has been blocked by the administrator after suspicious activity.' : $loginLockReason, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,confirmButtonText:'I Understand',confirmButtonColor:'#dc2626',background:'#1a1233',color:'#fff',allowOutsideClick:false});</script>
     <?php elseif ($errorType === 'Account Not Found'): ?>
         <script>
         Swal.fire({
@@ -403,11 +421,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             title: 'Account Not Found',
             text: <?= json_encode($error, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,
             showCancelButton: true,
-            confirmButtonText: 'Sign up',
+            confirmButtonText: 'Register',
             cancelButtonText: 'Try again',
-            confirmButtonColor: '#a06bff',
+            confirmButtonColor: '#a855f7',
             cancelButtonColor: '#4b5563',
-            background: '#0a0a0a',
+            background: '#1a1233',
             color: '#fff'
         }).then(function (result) {
             if (result.isConfirmed) {
@@ -416,7 +434,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         });
         </script>
     <?php elseif ($error !== ''): ?>
-        <script>Swal.fire({icon:'error',title:<?= json_encode($errorType, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,text:<?= json_encode($error, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,confirmButtonColor:'#39FF14',background:'#0a0a0a',color:'#fff'});</script>
+        <script>Swal.fire({icon:'error',title:<?= json_encode($errorType, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,text:<?= json_encode($error, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,confirmButtonColor:'#a855f7',background:'#1a1233',color:'#fff'});</script>
     <?php endif; ?>
     <script src="../assets/auth-theme.js" defer></script>
 </body>

@@ -22,6 +22,51 @@ function e(string $value): string
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
 
+/** Best-effort extension for both local and remote note files. */
+function noteFileExt(string $path): string
+{
+    $parsed = parse_url($path, PHP_URL_PATH);
+    $target = is_string($parsed) && $parsed !== '' ? $parsed : $path;
+    return strtolower(pathinfo($target, PATHINFO_EXTENSION));
+}
+
+/**
+ * Card cover image. Real images render directly; documents get a generated
+ * cover badge/title rendered by HTML/CSS. No thumbnail upload is required.
+ */
+function noteThumbnailUrl(array $note): string
+{
+    $explicit = trim((string)($note['thumbnail'] ?? ''));
+
+    if ($explicit !== '' && function_exists('ns_media_url')) {
+        return ns_media_url($explicit, '../');
+    }
+
+    $filePath = trim((string)($note['file_path'] ?? ''));
+    $ext = noteFileExt($filePath);
+
+    if (
+        in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true) &&
+        $filePath !== '' &&
+        function_exists('ns_media_url')
+    ) {
+        return ns_media_url($filePath, '../');
+    }
+
+    return '';
+}
+
+function noteCoverExt(array $note): string
+{
+    $ext = noteFileExt((string)($note['file_path'] ?? ''));
+
+    if ($ext === '') {
+        return 'TXT';
+    }
+
+    return strtoupper(substr($ext, 0, 5));
+}
+
 function notesphere_status_class(string $status): string
 {
     $status = strtolower(trim((string)$status));
@@ -278,12 +323,12 @@ if ($selectedInstitute !== '') {
 }
 ?>
 <!DOCTYPE html>
-<html lang="en" class="dark-mode">
+<html lang="en">
 <head>
     <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#0b0b0b" id="themeColor">
+<meta name="theme-color" content="#0b0718" id="themeColor">
 
 <title><?= $selectedInstitute ? e($selectedInstitute . ' Notes') : 'Choose Institute' ?> | NoteSphere</title>
 
@@ -291,24 +336,25 @@ if ($selectedInstitute !== '') {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
+<script src="../assets/display-settings-head.js"></script>
 <script>
 (function () {
     try {
-        const light = localStorage.getItem('notesphere_theme') === 'light';
+        var theme = document.documentElement.getAttribute('data-theme') || 'light';
+        var light = theme === 'light';
         document.documentElement.classList.toggle('light-mode', light);
         document.documentElement.classList.toggle('dark-mode', !light);
-    } catch (error) {
-        document.documentElement.classList.add('dark-mode');
-    }
+        var meta = document.getElementById('themeColor');
+        if (meta) meta.setAttribute('content', light ? '#f8f5ff' : '#0b0718');
+    } catch (error) {}
 })();
 </script>
 
 <style>
 :root {
     color-scheme: dark;
-    --accent: #39FF14;
-    --accent-soft: rgba(57,255,20,.11);
+    --accent: #a855f7;
+    --accent-soft: rgba(168,85,247,.11);
     --text: #eff3f8;
     --muted: #a8b2c1;
     --border: rgba(148,163,184,.18);
@@ -317,15 +363,16 @@ if ($selectedInstitute !== '') {
     --field: rgba(7,9,9,.72);
     --shadow: 0 18px 48px rgba(0,0,0,.20);
     --close-bg: rgba(12,14,14,.90);
-    --surface-hover: rgba(57,255,20,.07);
+    --surface-hover: rgba(168,85,247,.07);
     --overlay-start: rgba(7,10,9,.82);
     --overlay-end: rgba(7,10,9,.91);
 }
 
-html.light-mode {
+html.light-mode,
+html[data-theme="light"] {
     color-scheme: light;
-    --accent: #087f3e;
-    --accent-soft: rgba(8,127,62,.09);
+    --accent: #233961;
+    --accent-soft: rgba(35,57,97,.09);
     --text: #000000;
     --muted: #000000;
     --border: rgba(15,23,42,.12);
@@ -334,7 +381,7 @@ html.light-mode {
     --field: rgba(255,255,255,.94);
     --shadow: 0 18px 45px rgba(15,23,42,.075);
     --close-bg: rgba(255,255,255,.95);
-    --surface-hover: rgba(8,127,62,.055);
+    --surface-hover: rgba(35,57,97,.055);
     
     --overlay-end: rgba(255,255,255,.88);
 }
@@ -347,7 +394,8 @@ html {
     scroll-behavior: smooth;
 }
 
-html.light-mode { background: #fff; }
+html.light-mode,
+html[data-theme="light"] { background: #fff; }
 
 body {
     min-height: 100vh;
@@ -724,23 +772,23 @@ h1 span { color: var(--accent); }
     transition: filter .2s, transform .2s;
 }
 
-html.light-mode .primary-button { color: #fff; }
+html.light-mode .primary-button, html[data-theme="light"] .primary-button { color: #fff; }
 .primary-button:hover { filter: brightness(.94); }
 .primary-button:active { transform: scale(.98); }
 
 .notes-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 13px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
 }
 
 .note-card {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    padding: 16px;
+    padding: 12px;
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: 12px;
     background: var(--card);
     transition: border-color .2s, transform .2s, background .2s;
 }
@@ -762,8 +810,8 @@ html.light-mode .primary-button { color: #fff; }
     min-width: 0;
     margin: 0;
     overflow-wrap: anywhere;
-    font-size: 13px;
-    line-height: 1.6;
+    font-size: 12px;
+    line-height: 1.45;
     font-weight: 800;
 }
 
@@ -777,6 +825,63 @@ html.light-mode .primary-button { color: #fff; }
     font-size: 9px;
     font-weight: 800;
     text-transform: uppercase;
+}
+
+/* =========================================================
+   NOTE COVER / THUMBNAIL
+========================================================= */
+
+.note-thumbnail-wrap {
+    display: block;
+    margin: -4px -4px 12px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    overflow: hidden;
+    background: var(--card);
+    aspect-ratio: 16 / 9;
+    text-decoration: none;
+}
+
+.note-thumbnail-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.note-cover {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 8px;
+    width: 100%;
+    height: 100%;
+    padding: 16px;
+    background:
+        linear-gradient(135deg, var(--accent-soft), rgba(139, 92, 246, .06)),
+        var(--card);
+    color: var(--text);
+}
+
+.note-cover-badge {
+    align-self: flex-start;
+    padding: 4px 8px;
+    border-radius: 7px;
+    background: var(--gradient);
+    color: #ffffff;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .04em;
+}
+
+.note-cover-title {
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
 }
 
 /* =========================================================
@@ -874,12 +979,16 @@ html.light-mode .primary-button { color: #fff; }
 }
 
 .note-description {
-    margin: 0 0 12px;
+    margin: 0 0 9px;
     color: var(--muted);
-    font-size: 11px;
-    line-height: 1.8;
+    font-size: 10px;
+    line-height: 1.55;
     overflow-wrap: anywhere;
     white-space: pre-line;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 
 .note-meta {
@@ -1068,7 +1177,7 @@ html.light-mode .primary-button { color: #fff; }
     text-transform: capitalize;
 }
 
-.status-approved { background: rgba(16,185,129,.13); color: #10b981; }
+.status-approved { background: rgba(16,185,129,.13); color: #a855f7; }
 .status-pending { background: rgba(245,158,11,.14); color: #d99b13; }
 .status-rejected { background: rgba(239,68,68,.13); color: #ef4444; }
 
@@ -1103,6 +1212,15 @@ html.light-mode .primary-button { color: #fff; }
 
 .swal2-title { font-family: 'Plus Jakarta Sans', sans-serif !important; }
 .swal2-confirm { box-shadow: none !important; }
+
+@media (max-width: 940px) {
+    .notes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 560px) {
+    .tabs { width: 100%; }
+    .tab { flex: 1 1 auto; padding-left: 8px; padding-right: 8px; }
+}
 
 @media (max-width: 760px) {
     .page {
@@ -1185,71 +1303,72 @@ html.light-mode .primary-button { color: #fff; }
 
     <style>
         /* Aligned with the NoteSphere dashboard / landing page */
-        :root,html.light-mode,html.dark-mode{
-            --accent:#a06bff;
-            --accent-soft:rgba(160,107,255,.14);
-            --surface-hover:rgba(160,107,255,.08);
+        :root,html.light-mode,html.dark-mode,html[data-theme="light"],html[data-theme="dark"]{
+            --accent:#a855f7;
+            --accent-soft:rgba(168,85,247,.14);
+            --surface-hover:rgba(168,85,247,.08);
         }
-        html.light-mode{--accent:#7c3aed;--accent-soft:rgba(124,58,237,.1);--surface-hover:rgba(124,58,237,.06)}
+        html.light-mode, html[data-theme="light"]{--accent:#a855f7;--accent-soft:rgba(168,85,247,.1);--surface-hover:rgba(168,85,247,.06)}
 
         .ns-ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
         .ns-ambient::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,var(--border) 0 1px,transparent 1px 36px),repeating-linear-gradient(90deg,var(--border) 0 1px,transparent 1px 36px);opacity:.4;mask-image:linear-gradient(to bottom,#000,transparent 85%)}
         .ns-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;animation:nsFloat 10s ease-in-out infinite}
         .ns-ambient .b1{width:420px;height:420px;background:#e33d92;top:-140px;left:8%}
         .ns-ambient .b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.26}
-        .ns-ambient .b3{width:300px;height:300px;background:#8b5cf6;top:45%;left:52%;animation-delay:5s;opacity:.2}
+        .ns-ambient .b3{width:300px;height:300px;background:#a855f7;top:45%;left:52%;animation-delay:5s;opacity:.2}
         @keyframes nsFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
 
         .page{position:relative;z-index:1}
-        .close-button{background:var(--panel-solid)!important;border-color:rgba(160,107,255,.35)!important}
-        .close-button:hover{background:rgba(160,107,255,.14)!important;border-color:var(--accent)!important;transform:scale(1.05)}
+        .close-button{background:var(--panel-solid)!important;border-color:rgba(168,85,247,.35)!important}
+        .close-button:hover{background:rgba(168,85,247,.14)!important;border-color:var(--accent)!important;transform:scale(1.05)}
 
         .hero h1{font-size:clamp(2.1rem,5vw,3.4rem)!important;letter-spacing:-.05em;line-height:1.05;font-weight:800!important}
         .hero h1 span{background:var(--gradient)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
         .hero p{color:var(--muted)!important;line-height:1.75}
-        .eyebrow-dot{background:var(--pink)!important;box-shadow:0 0 0 4px rgba(255,110,180,.14)!important}
+        .eyebrow-dot{background:var(--pink)!important;box-shadow:0 0 0 4px rgba(168,85,247,.14)!important}
 
         .content-panel{
-            background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.1),transparent 55%),var(--panel)!important;
+            background:radial-gradient(circle at 50% 0%,rgba(168,85,247,.1),transparent 55%),var(--panel)!important;
             border:1px solid var(--line)!important;border-radius:24px!important;
-            box-shadow:0 24px 60px rgba(4,2,16,.45)!important;backdrop-filter:blur(16px);
+            box-shadow:0 24px 60px rgba(17,24,39,.45)!important;backdrop-filter:blur(16px);
         }
         .toolbar,.section-heading h2{color:var(--text)!important}
         .primary-button{
-            background:var(--gradient)!important;color:#160a24!important;border:0!important;
+            background:var(--gradient)!important;color:#ffffff!important;border:0!important;
             border-radius:11px!important;font-weight:800!important;box-shadow:0 12px 30px var(--glow);
         }
         .primary-button:hover{filter:brightness(1.08);transform:translateY(-2px)}
 
         .tabs{background:rgba(255,255,255,.04)!important;border:1px solid var(--line)!important;border-radius:12px!important;padding:4px!important}
         .tab{border-radius:9px!important;font-weight:700!important}
-        .tab.active{background:var(--gradient)!important;color:#160a24!important;box-shadow:0 8px 22px var(--glow)}
+        .tab.active{background:var(--gradient)!important;color:#ffffff!important;box-shadow:0 8px 22px var(--glow)}
 
         .search-input{background:rgba(255,255,255,.05)!important;border:1px solid var(--line-strong)!important;color:var(--text)!important;border-radius:11px!important}
-        html.light-mode .search-input{background:rgba(255,255,255,.9)!important}
+        html.light-mode .search-input, html[data-theme="light"] .search-input{background:rgba(255,255,255,.9)!important}
         input::placeholder{color:var(--muted)!important}
 
-        .notes-grid{gap:18px!important}
+        .notes-grid{gap:10px!important}
         .note-card{
             background:rgba(255,255,255,.04)!important;border:1px solid var(--line)!important;
-            border-radius:18px!important;backdrop-filter:blur(14px);
+            border-radius:12px!important;backdrop-filter:blur(14px);
             transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease!important;
         }
         .note-card:hover{
-            transform:translateY(-4px)!important;border-color:rgba(160,107,255,.5)!important;
-            box-shadow:0 18px 44px rgba(160,107,255,.16)!important;
+            transform:translateY(-4px)!important;border-color:rgba(168,85,247,.5)!important;
+            box-shadow:0 18px 44px rgba(168,85,247,.16)!important;
         }
         .note-title{color:var(--text)!important;font-weight:800!important}
         .note-description,.note-meta{color:var(--muted)!important}
         .status{border-radius:999px!important;font-weight:700!important}
-        .status-approved{background:rgba(76,201,255,.13)!important;color:#4cc9ff!important}
-        .status-pending{background:rgba(255,110,180,.14)!important;color:#ff6eb4!important}
-        .bottom-note{background:rgba(160,107,255,.08)!important;border:1px solid rgba(160,107,255,.25)!important;border-radius:14px!important;color:var(--muted-strong)!important}
+        .status-approved{background:rgba(76,201,255,.13)!important;color:#a855f7!important}
+        .status-pending{background:rgba(168,85,247,.14)!important;color:#a855f7!important}
+        .bottom-note{background:rgba(168,85,247,.08)!important;border:1px solid rgba(168,85,247,.25)!important;border-radius:14px!important;color:var(--muted-strong)!important}
 
         @media (prefers-reduced-motion:reduce){.ns-ambient .blob{animation:none}}
     </style>
     <link rel="stylesheet" href="../assets/back-button.css">
     <script src="../assets/display-settings-head.js"></script>
+    <script src="../assets/offline-notes.js"></script>
 </head>
 
 <body>
@@ -1389,6 +1508,10 @@ html.light-mode .primary-button { color: #fff; }
                href="?institute=<?= e($selectedInstitute) ?>&amp;tab=history">
                 My Upload History
             </a>
+
+            <a class="tab" href="saved_offline.html">
+                Saved Offline
+            </a>
         </nav>
 
         <?php if ($tab === 'browse'): ?>
@@ -1448,9 +1571,40 @@ html.light-mode .primary-button { color: #fff; }
                     $previewUrl = 'note_view.php?note_id=' . (int)$note['id'];
                     $isOwnNote = (int)$note['user_id'] === $studentId;
                     $myRating = isset($note['my_rating']) ? (int)$note['my_rating'] : 0;
+
+                    $noteFilePath = (string)($note['file_path'] ?? '');
+                    $offlineFileUrl = $noteFilePath !== '' && function_exists('ns_media_url')
+                        ? ns_media_url($noteFilePath, '../')
+                        : '';
+                    $offlineFileName = $noteFilePath !== ''
+                        ? basename(str_replace('\\', '/', $noteFilePath))
+                        : 'note';
                     ?>
 
                     <article class="note-card">
+
+                        <a class="note-thumbnail-wrap" href="<?= e($previewUrl) ?>" aria-label="Open <?= e($note['title']) ?>">
+                            <?php $thumbnailUrl = noteThumbnailUrl($note); ?>
+                            <?php if ($thumbnailUrl !== ''): ?>
+                                <span class="note-cover note-cover-fallback" hidden>
+                                    <span class="note-cover-badge"><?= e(noteCoverExt($note)) ?></span>
+                                    <span class="note-cover-title"><?= e($note['title']) ?></span>
+                                </span>
+                                <img
+                                    src="<?= e($thumbnailUrl) ?>"
+                                    alt="Preview of <?= e($note['title']) ?>"
+                                    loading="lazy"
+                                    decoding="async"
+                                    onerror="this.hidden = true; var f = this.parentNode.querySelector('.note-cover-fallback'); if (f) f.hidden = false;"
+                                >
+                            <?php else: ?>
+                                <span class="note-cover">
+                                    <span class="note-cover-badge"><?= e(noteCoverExt($note)) ?></span>
+                                    <span class="note-cover-title"><?= e($note['title']) ?></span>
+                                </span>
+                            <?php endif; ?>
+                        </a>
+
                         <div class="note-top">
                             <h3 class="note-title"><?= e($note['title']) ?></h3>
 
@@ -1482,8 +1636,23 @@ html.light-mode .primary-button { color: #fff; }
                                             Copy Note Link
                                         </button>
 
-
-                                      
+                                        <button
+                                            type="button"
+                                            class="note-menu-item"
+                                            role="menuitem"
+                                            data-note-action="save-offline"
+                                            data-note-id="<?= (int)$note['id'] ?>"
+                                            data-note-title="<?= e($note['title']) ?>"
+                                            data-note-description="<?= e((string)($note['description'] ?? '')) ?>"
+                                            data-note-institute="<?= e((string)($note['institute'] ?? '')) ?>"
+                                            data-note-uploader="<?= e((string)($note['uploader_name'] ?? 'Student')) ?>"
+                                            data-note-url="<?= e($previewUrl) ?>"
+                                            data-file-url="<?= e($offlineFileUrl) ?>"
+                                            data-file-name="<?= e($offlineFileName) ?>"
+                                            data-note-ext="<?= e(strtolower($extension)) ?>">
+                                            <span class="note-menu-icon">↓</span>
+                                            Save to Offline
+                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -1495,10 +1664,10 @@ html.light-mode .primary-button { color: #fff; }
                                     ? mb_strimwidth(
                                         (string)($note['description'] ?? ''),
                                         0,
-                                        210,
+                                        120,
                                         '...'
                                     )
-                                    : substr((string)($note['description'] ?? ''), 0, 210)
+                                    : substr((string)($note['description'] ?? ''), 0, 120)
                             ) ?>
                         </p>
 
@@ -1658,7 +1827,7 @@ html.light-mode .primary-button { color: #fff; }
 // Keep the page colors consistent with the saved theme.
 (function () {
     try {
-        const light = localStorage.getItem('notesphere_theme') === 'light';
+        const theme = document.documentElement.getAttribute('data-theme') || localStorage.getItem('notesphere-theme') || localStorage.getItem('notesphere_theme') || 'light'; const light = theme === 'light';
         const meta = document.getElementById('themeColor');
 
         document.body.classList.toggle('light-mode', light);
@@ -1676,7 +1845,7 @@ function getAlertTheme() {
     return {
         background: light ? '#ffffff' : '#151817',
         color: light ? '#111827' : '#eff3f8',
-        confirmButtonColor: light ? '#087f3e' : '#39FF14',
+        confirmButtonColor: light ? '#233961' : '#a855f7',
         cancelButtonColor: light ? '#64748b' : '#475569'
     };
 }

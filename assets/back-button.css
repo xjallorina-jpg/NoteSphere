@@ -1,29 +1,36 @@
-/* NoteSphere — one circular back/close button design for the entire system */
+/* NoteSphere — one circular back/close button design for the entire system.
+   Navigation controls point back (left chevron); true dismiss controls stay ×. */
+
+/* ---------------------------------------------------------------
+   1. Shared shell for every back / close control
+   --------------------------------------------------------------- */
 html body :is(
+    /* Back / navigation */
     .close-button,
     .back-btn,
     .back-circle-btn,
     .btn-back,
     .close-btn-card,
-    .mobile-back,
     .close-dashboard,
     .close-dashboard-btn,
     .close-nav-btn,
     .ns-auth-close,
-    .mobile-close,
     .back-circle,
     .back-link,
     .ns-back-btn,
     .back-x,
     .pv-close,
+    .as-back-link,
+    .back-hub-btn,
+    .mobile-back,
+    /* Dismiss */
+    .mobile-close,
     .ag-close,
     .sg-close,
     .pg-close,
     .modal-close,
     .close-modal-btn,
-    .subject-popup-close,
-    .as-back-link,
-    .back-hub-btn
+    .subject-popup-close
 ) {
     width:40px!important;
     height:40px!important;
@@ -41,8 +48,8 @@ html body :is(
     -webkit-appearance:none!important;
     border:1px solid var(--border, var(--line, rgba(255,255,255,.12)))!important;
     border-radius:50%!important;
-    background:var(--card, var(--panel-solid, #14112a))!important;
-    color:var(--text, #f8f6ff)!important;
+    background:var(--card, var(--panel-solid, #1f2937))!important;
+    color:var(--text, #f9fafb)!important;
     font-size:0!important;
     line-height:1!important;
     text-decoration:none!important;
@@ -51,64 +58,84 @@ html body :is(
     -webkit-tap-highlight-color:transparent;
     user-select:none!important;
     -webkit-user-select:none!important;
-    box-shadow:0 10px 30px rgba(4,2,16,.3)!important;
+    box-shadow:0 10px 30px rgba(17,24,39,.3)!important;
     backdrop-filter:blur(12px);
     -webkit-backdrop-filter:blur(12px);
     transition:border-color .2s ease,background .2s ease,color .2s ease,transform .2s ease!important;
 }
+
+/* The shell draws its own icon, so the original markup is hidden. */
 html body :is(
     .close-button,
     .back-btn,
     .back-circle-btn,
     .btn-back,
     .close-btn-card,
-    .mobile-back,
     .close-dashboard,
     .close-dashboard-btn,
     .close-nav-btn,
     .ns-auth-close,
-    .mobile-close,
     .back-circle,
     .back-link,
     .ns-back-btn,
     .back-x,
     .pv-close,
+    .as-back-link,
+    .back-hub-btn,
+    .mobile-back,
+    .mobile-close,
     .ag-close,
     .sg-close,
     .pg-close,
     .modal-close,
     .close-modal-btn,
-    .subject-popup-close,
-    .as-back-link,
-    .back-hub-btn
+    .subject-popup-close
 ) > * {
     display:none!important;
 }
+
+/* ---------------------------------------------------------------
+   2. Back / navigation — drawn left chevron (masked, follows text color)
+   --------------------------------------------------------------- */
 html body :is(
     .close-button,
     .back-btn,
     .back-circle-btn,
     .btn-back,
     .close-btn-card,
-    .mobile-back,
     .close-dashboard,
     .close-dashboard-btn,
     .close-nav-btn,
     .ns-auth-close,
-    .mobile-close,
     .back-circle,
     .back-link,
     .ns-back-btn,
     .back-x,
     .pv-close,
+    .as-back-link,
+    .back-hub-btn,
+    .mobile-back
+)::before {
+    content:''!important;
+    width:18px!important;
+    height:18px!important;
+    flex:0 0 auto!important;
+    background-color:currentColor!important;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='2.4'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M19%2012H5'/%3E%3Cpath%20d='m12%2019-7-7%207-7'/%3E%3C/svg%3E") center / contain no-repeat!important;
+    mask:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='2.4'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M19%2012H5'/%3E%3Cpath%20d='m12%2019-7-7%207-7'/%3E%3C/svg%3E") center / contain no-repeat!important;
+}
+
+/* ---------------------------------------------------------------
+   3. Close / dismiss — the × stays for controls that truly close
+   --------------------------------------------------------------- */
+html body :is(
+    .mobile-close,
     .ag-close,
     .sg-close,
     .pg-close,
     .modal-close,
     .close-modal-btn,
-    .subject-popup-close,
-    .as-back-link,
-    .back-hub-btn
+    .subject-popup-close
 )::before {
     content:'×';
     text-decoration:none!important;
@@ -133,35 +160,36 @@ html body .btn-back-fixed {
         left:calc(15px + env(safe-area-inset-left, 0px))!important;
     }
 }
+
 html body :is(
     .close-button,
     .back-btn,
     .back-circle-btn,
     .btn-back,
     .close-btn-card,
-    .mobile-back,
     .close-dashboard,
     .close-dashboard-btn,
     .close-nav-btn,
     .ns-auth-close,
-    .mobile-close,
     .back-circle,
     .back-link,
     .ns-back-btn,
     .back-x,
     .pv-close,
+    .as-back-link,
+    .back-hub-btn,
+    .mobile-back,
+    .mobile-close,
     .ag-close,
     .sg-close,
     .pg-close,
     .modal-close,
     .close-modal-btn,
-    .subject-popup-close,
-    .as-back-link,
-    .back-hub-btn
+    .subject-popup-close
 ):hover {
-    border-color:#a06bff!important;
-    background:rgba(160,107,255,.12)!important;
-    color:var(--text, #f8f6ff)!important;
+    border-color:#a855f7!important;
+    background:rgba(168,85,247,.14)!important;
+    color:var(--accent, #a855f7)!important;
     transform:scale(1.05)!important;
 }
 html[data-theme="light"] :is(
@@ -170,28 +198,28 @@ html[data-theme="light"] :is(
     .back-circle-btn,
     .btn-back,
     .close-btn-card,
-    .mobile-back,
     .close-dashboard,
     .close-dashboard-btn,
     .close-nav-btn,
     .ns-auth-close,
-    .mobile-close,
     .back-circle,
     .back-link,
     .ns-back-btn,
     .back-x,
     .pv-close,
+    .as-back-link,
+    .back-hub-btn,
+    .mobile-back,
+    .mobile-close,
     .ag-close,
     .sg-close,
     .pg-close,
     .modal-close,
     .close-modal-btn,
-    .subject-popup-close,
-    .as-back-link,
-    .back-hub-btn
+    .subject-popup-close
 ) {
     background:#ffffff!important;
-    box-shadow:0 10px 30px rgba(70,40,140,.12)!important;
+    box-shadow:0 10px 30px rgba(124,58,237,.14)!important;
 }
 
 /* Chat header buttons — mobile only */
@@ -206,28 +234,28 @@ html body :is(
     .back-circle-btn,
     .btn-back,
     .close-btn-card,
-    .mobile-back,
     .close-dashboard,
     .close-dashboard-btn,
     .close-nav-btn,
     .ns-auth-close,
-    .mobile-close,
     .back-circle,
     .back-link,
     .ns-back-btn,
     .back-x,
     .pv-close,
+    .as-back-link,
+    .back-hub-btn,
+    .mobile-back,
+    .mobile-close,
     .ag-close,
     .sg-close,
     .pg-close,
     .modal-close,
     .close-modal-btn,
-    .subject-popup-close,
-    .as-back-link,
-    .back-hub-btn
+    .subject-popup-close
 ):active {
     transform:scale(.95)!important;
-    border-color:#a06bff!important;
+    border-color:#7c3aed!important;
 }
 html body :is(
     .close-button,
@@ -235,55 +263,38 @@ html body :is(
     .back-circle-btn,
     .btn-back,
     .close-btn-card,
-    .mobile-back,
     .close-dashboard,
     .close-dashboard-btn,
     .close-nav-btn,
     .ns-auth-close,
-    .mobile-close,
     .back-circle,
     .back-link,
     .ns-back-btn,
     .back-x,
     .pv-close,
+    .as-back-link,
+    .back-hub-btn,
+    .mobile-back,
+    .mobile-close,
     .ag-close,
     .sg-close,
     .pg-close,
     .modal-close,
     .close-modal-btn,
-    .subject-popup-close,
-    .as-back-link,
-    .back-hub-btn
+    .subject-popup-close
 ):focus-visible {
-    outline:2px solid rgba(160,107,255,.85)!important;
+    outline:2px solid rgba(168,85,247,.85)!important;
     outline-offset:3px;
 }
 @media (max-width:640px){
     html body :is(
-        .close-button,
-        .back-btn,
-        .back-circle-btn,
-        .btn-back,
-        .close-btn-card,
-        .mobile-back,
-        .close-dashboard,
-        .close-dashboard-btn,
-        .close-nav-btn,
-        .ns-auth-close,
         .mobile-close,
-        .back-circle,
-        .back-link,
-        .ns-back-btn,
-        .back-x,
-        .pv-close,
         .ag-close,
         .sg-close,
         .pg-close,
         .modal-close,
         .close-modal-btn,
-        .subject-popup-close,
-        .as-back-link,
-        .back-hub-btn
+        .subject-popup-close
     )::before {
         font-size:24px!important;
     }

@@ -1009,7 +1009,7 @@ $back_url =
 
             --primary: #233961;
 
-            --primary-light: #3D8BFF;
+            --primary-light: #a855f7;
 
             --background: #f5f7fb;
 
@@ -1226,7 +1226,7 @@ $back_url =
         .theme-button:hover {
 
             background:
-                rgba(61, 139, 255, .08);
+                rgba(168, 85, 247, .08);
         }
 
         .close-button {
@@ -1342,7 +1342,7 @@ $back_url =
             border-radius: 9px;
 
             background:
-                rgba(61, 139, 255, .1);
+                rgba(168, 85, 247, .1);
 
             color:
                 var(--primary-light);
@@ -1565,7 +1565,7 @@ $back_url =
                 9px 13px;
 
             background:
-                rgba(61, 139, 255, .08);
+                rgba(168, 85, 247, .08);
 
             color:
                 var(--primary-light);

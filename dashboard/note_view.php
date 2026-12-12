@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 session_name('NOTESPHERESESSID');
 if (session_status() === PHP_SESSION_NONE) session_start();
 require_once __DIR__ . '/../includes/db_config.php';
@@ -32,7 +32,7 @@ body{font-family:sans-serif;padding:20px;background:#111;color:#fff;}
 .prev{left:10px;} .next{right:10px;}
 .thumbs{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
 .thumbs img{width:60px;height:60px;object-fit:cover;border-radius:6px;cursor:pointer;border:2px solid transparent;}
-.thumbs img.active{border-color:#39FF14;}
+.thumbs img.active{border-color:#a855f7;}
 </style>
     <link rel="stylesheet" href="../assets/dashboard-theme.css">
     <script src="../assets/dashboard-theme-head.js"></script>
@@ -49,7 +49,7 @@ body{font-family:sans-serif;padding:20px;background:#111;color:#fff;}
 $ext = strtolower(pathinfo($note['file_path'] ?? '', PATHINFO_EXTENSION));
 $isImageFile = in_array($ext, ['jpg','jpeg','png','gif','webp']);
 if (!empty($note['file_path']) && !$isImageFile): ?>
-<p><a href="<?=htmlspecialchars(ns_media_url($note['file_path']))?>" target="_blank" style="color:#39FF14;">Open File</a></p>
+<p><a href="<?=htmlspecialchars(ns_media_url($note['file_path']))?>" target="_blank" style="color:#a855f7;">Open File</a></p>
 <?php endif; ?>
 
 <?php if (count($images) > 0): ?>

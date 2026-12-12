@@ -1,0 +1,92 @@
+/* NoteSphere - professional top loading indicator (desktop + mobile) */
+
+/* 1. Initial page load: a one-shot bar driven purely by CSS. */
+html::before {
+    content: '';
+    position: fixed;
+    top: env(safe-area-inset-top, 0px);
+    left: 0;
+    right: 0;
+    height: 3px;
+    z-index: 10001;
+    pointer-events: none;
+    background: linear-gradient(120deg, #8b5cf6 0%, #ec4899 52%, #3b82f6 100%);
+    box-shadow: 0 0 14px rgba(139, 92, 246, .5);
+    transform-origin: left center;
+    animation: ns-initial-load .35s ease-out forwards;
+}
+
+@keyframes ns-initial-load {
+    0%   { transform: scaleX(0);   opacity: 1; }
+    75%  { transform: scaleX(.92); opacity: 1; }
+    100% { transform: scaleX(1);   opacity: 0; }
+}
+
+/* 2. Action-driven bar (forms, links, fetch/XHR). */
+.ns-progress {
+    position: fixed;
+    top: env(safe-area-inset-top, 0px);
+    left: 0;
+    right: 0;
+    height: 3px;
+    z-index: 10000;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .12s ease;
+}
+
+.ns-progress.is-active { opacity: 1; }
+
+.ns-progress-bar {
+    height: 100%;
+    width: 35%;
+    border-radius: 0 99px 99px 0;
+    background: linear-gradient(120deg, #8b5cf6 0%, #ec4899 52%, #3b82f6 100%);
+    box-shadow: 0 0 14px rgba(139, 92, 246, .55);
+    animation: ns-progress-slide .6s ease-in-out infinite;
+}
+
+@keyframes ns-progress-slide {
+    0%   { transform: translateX(-110%); }
+    100% { transform: translateX(290%); }
+}
+
+.ns-progress-label {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 5px 12px;
+    border: 1px solid rgba(236, 72, 153, .38);
+    border-radius: 999px;
+    background: #1a1233;
+    color: #faf7ff;
+    font: 700 11px/1.2 'Plus Jakarta Sans', system-ui, sans-serif;
+    letter-spacing: .01em;
+    white-space: nowrap;
+    box-shadow: 0 8px 25px rgba(5, 2, 16, .42);
+    opacity: 0;
+    transition: opacity .12s ease;
+}
+
+.ns-progress.is-slow .ns-progress-label { opacity: 1; }
+
+@media (max-width: 560px) {
+    .ns-progress, html::before { height: 3px; }
+    .ns-progress-label {
+        font-size: 10px;
+        padding: 4px 10px;
+        top: calc(env(safe-area-inset-top, 0px) + 9px);
+    }
+}
+
+[data-theme="light"] .ns-progress-label {
+    background: #ffffff;
+    color: #1b1533;
+    border-color: rgba(124, 58, 237, .28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html::before { animation-duration: .01ms !important; }
+    .ns-progress-bar { animation-duration: 1.6s !important; }
+}

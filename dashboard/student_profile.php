@@ -496,10 +496,10 @@ if (!empty($user['full_name'])) {
 
         :root {
 
-            --neon: #39FF14;
+            --neon: #a855f7;
 
             --neon-glow:
-                rgba(57, 255, 20, 0.15);
+                rgba(168, 85, 247, 0.15);
 
             --bg-overlay:
                 linear-gradient(
@@ -536,7 +536,7 @@ if (!empty($user['full_name'])) {
 
         html[data-theme="light"] {
 
-            --neon: #10b981;
+            --neon: #a855f7;
 
             --neon-glow:
                 rgba(16, 185, 129, 0.15);
@@ -1139,14 +1139,14 @@ if (!empty($user['full_name'])) {
         .pf-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;animation:pfFloat 10s ease-in-out infinite}
         .pf-ambient .b1{width:420px;height:420px;background:#e33d92;top:-140px;left:8%}
         .pf-ambient .b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.26}
-        .pf-ambient .b3{width:300px;height:300px;background:#8b5cf6;top:45%;left:52%;animation-delay:5s;opacity:.2}
+        .pf-ambient .b3{width:300px;height:300px;background:#a855f7;top:45%;left:52%;animation-delay:5s;opacity:.2}
         @keyframes pfFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
 
         body > .container{position:relative;z-index:1}
         .card{
-            background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.12),transparent 58%),var(--card)!important;
-            border:1px solid rgba(160,107,255,.3)!important;border-radius:24px!important;
-            box-shadow:0 24px 60px rgba(4,2,16,.45)!important;backdrop-filter:blur(16px);
+            background:radial-gradient(circle at 50% 0%,rgba(168,85,247,.12),transparent 58%),var(--card)!important;
+            border:1px solid rgba(168,85,247,.3)!important;border-radius:24px!important;
+            box-shadow:0 24px 60px rgba(17,24,39,.45)!important;backdrop-filter:blur(16px);
         }
         .header h2{background:var(--gradient)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;font-weight:800!important;letter-spacing:-.03em}
         .header{border-bottom-color:var(--line)!important}
@@ -1155,18 +1155,18 @@ if (!empty($user['full_name'])) {
         .form-control,.form-group input,.form-group select{background:rgba(255,255,255,.05)!important;border:1px solid var(--line-strong)!important;border-radius:11px!important;color:var(--text)!important}
         [data-theme="light"] .form-control,[data-theme="light"] .form-group input{background:rgba(255,255,255,.9)!important}
         input::placeholder{color:var(--muted)!important}
-        input:focus{border-color:var(--violet)!important;box-shadow:0 0 0 3px rgba(160,107,255,.14)!important}
-        .btn-save{background:var(--gradient)!important;color:#160a24!important;border:0!important;border-radius:11px!important;font-weight:800!important;box-shadow:0 12px 30px var(--glow)}
+        input:focus{border-color:var(--violet)!important;box-shadow:0 0 0 3px rgba(168,85,247,.14)!important}
+        .btn-save{background:var(--gradient)!important;color:#ffffff!important;border:0!important;border-radius:11px!important;font-weight:800!important;box-shadow:0 12px 30px var(--glow)}
         .btn-save:hover{filter:brightness(1.08);transform:translateY(-2px)}
         .alert-success,.alert-error{border-radius:11px!important}
 
         .profile-photo-section{display:flex;align-items:center;gap:18px;margin-bottom:22px;padding:18px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.03)}
-        .profile-photo-preview{width:84px;height:84px;flex-shrink:0;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--gradient)!important;color:#160a24!important;font-size:2rem;font-weight:800;border:2px solid rgba(160,107,255,.45);box-shadow:0 10px 28px var(--glow)}
+        .profile-photo-preview{width:84px;height:84px;flex-shrink:0;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--gradient)!important;color:#ffffff!important;font-size:2rem;font-weight:800;border:2px solid rgba(168,85,247,.45);box-shadow:0 10px 28px var(--glow)}
         .profile-photo-preview img{width:100%;height:100%;object-fit:cover}
         .profile-photo-actions{display:flex;flex-direction:column;gap:8px}
         .photo-btn{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:7px 13px;border:1px solid var(--line-strong);border-radius:10px;background:rgba(255,255,255,.04);color:var(--text)!important;font-size:.76rem;font-weight:700;cursor:pointer}
-        .photo-btn:hover{border-color:var(--violet);background:rgba(160,107,255,.12)}
-        .photo-take{border-color:rgba(255,110,180,.4)}
+        .photo-btn:hover{border-color:var(--violet);background:rgba(168,85,247,.12)}
+        .photo-take{border-color:rgba(168,85,247,.4)}
         .hint{color:var(--muted)!important;font-size:.74rem;line-height:1.6}
         @media (prefers-reduced-motion:reduce){.pf-ambient .blob{animation:none}}
     </style>

@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://note-sphere-git-main-sharing2.vercel.app/sitemap.xml
+# Static fallback for local/XAMPP. On Vercel, robots.txt is served by robots.php.
+Sitemap: https://note-sphere-cyan.vercel.app/sitemap.xml

@@ -31,22 +31,22 @@ $anbCounts = ns_admin_approval_counts($conn);
         border: 1px solid var(--border, rgba(255,255,255,.12));
         border-radius: 50%;
         background: var(--card, #ffffff);
-        color: var(--text, #1b1533);
+        color: var(--text, #1f2937);
         cursor: pointer;
-        box-shadow: 0 14px 34px rgba(160, 107, 255, .28);
+        box-shadow: 0 14px 34px rgba(168, 85, 247, .28);
         transition: transform .2s ease, box-shadow .2s ease;
     }
 
     .anb-bell:hover {
         transform: translateY(-3px);
-        box-shadow: 0 18px 40px rgba(160, 107, 255, .42);
+        box-shadow: 0 18px 40px rgba(168, 85, 247, .42);
     }
 
     .anb-bell svg {
         width: 22px;
         height: 22px;
         fill: none;
-        stroke: #a06bff;
+        stroke: #a855f7;
         stroke-width: 2;
         stroke-linecap: round;
         stroke-linejoin: round;
@@ -60,13 +60,13 @@ $anbCounts = ns_admin_approval_counts($conn);
         height: 20px;
         padding: 0 5px;
         border-radius: 999px;
-        background: linear-gradient(105deg, #ff6eb4, #a06bff);
-        color: #160a24;
+        background: linear-gradient(105deg, #a855f7, #a855f7);
+        color: #ffffff;
         font-size: 11px;
         font-weight: 800;
         display: grid;
         place-items: center;
-        box-shadow: 0 4px 12px rgba(160, 107, 255, .45);
+        box-shadow: 0 4px 12px rgba(168, 85, 247, .45);
     }
 
     .anb-panel {
@@ -91,7 +91,7 @@ $anbCounts = ns_admin_approval_counts($conn);
         gap: 10px;
         padding: 13px 16px;
         border-bottom: 1px solid var(--border, rgba(255,255,255,.12));
-        color: var(--text, #1b1533);
+        color: var(--text, #1f2937);
         font-size: 13px;
         font-weight: 800;
     }
@@ -101,8 +101,8 @@ $anbCounts = ns_admin_approval_counts($conn);
         height: 22px;
         padding: 0 6px;
         border-radius: 999px;
-        background: rgba(160, 107, 255, .14);
-        color: #a06bff;
+        background: rgba(168, 85, 247, .14);
+        color: #a855f7;
         font-size: 11px;
         display: inline-grid;
         place-items: center;
@@ -115,19 +115,19 @@ $anbCounts = ns_admin_approval_counts($conn);
         padding: 12px 16px;
         border-bottom: 1px solid var(--border, rgba(255,255,255,.12));
         text-decoration: none;
-        color: var(--text, #1b1533);
+        color: var(--text, #1f2937);
         transition: background .2s ease;
     }
 
-    .anb-item:hover { background: rgba(160, 107, 255, .08); }
+    .anb-item:hover { background: rgba(168, 85, 247, .08); }
 
     .anb-item strong { display: block; font-size: 12px; }
-    .anb-item small { display: block; margin-top: 2px; color: var(--muted, #66617f); font-size: 10px; }
-    .anb-count { margin-left: auto; color: #a06bff; font-size: 13px; font-weight: 800; }
+    .anb-item small { display: block; margin-top: 2px; color: var(--muted, #6b7280); font-size: 10px; }
+    .anb-count { margin-left: auto; color: #a855f7; font-size: 13px; font-weight: 800; }
 
     .anb-foot {
         padding: 10px 16px;
-        color: var(--muted, #66617f);
+        color: var(--muted, #6b7280);
         font-size: 10px;
     }
 
@@ -174,12 +174,6 @@ $anbCounts = ns_admin_approval_counts($conn);
             <span class="anb-count" id="anbHelp"><?php echo (int) $anbCounts['help']; ?></span>
         </a>
 
-        <a class="anb-item" href="pending_registrations.php?filter=pending">
-            <strong>ID approvals</strong>
-            <small>Signups waiting for review</small>
-            <span class="anb-count" id="anbRegistrations"><?php echo (int) $anbCounts['registrations']; ?></span>
-        </a>
-
         <div class="anb-foot">
             <span id="anbReview"><?php echo (int) $anbCounts['review']; ?></span>
             flagged content notice(s)
@@ -202,7 +196,6 @@ $anbCounts = ns_admin_approval_counts($conn);
     var notesEl = document.getElementById('anbNotes');
     var helpEl = document.getElementById('anbHelp');
     var reviewEl = document.getElementById('anbReview');
-    var registrationsEl = document.getElementById('anbRegistrations');
 
     var lastTotal = parseInt(badge.textContent, 10) || 0;
     var lastLatest = <?php echo (int) $anbCounts['latest']; ?>;
@@ -252,7 +245,6 @@ $anbCounts = ns_admin_approval_counts($conn);
         if (notesEl) notesEl.textContent = String(parseInt(counts.notes, 10) || 0);
         if (helpEl) helpEl.textContent = String(parseInt(counts.help, 10) || 0);
         if (reviewEl) reviewEl.textContent = String(parseInt(counts.review, 10) || 0);
-        if (registrationsEl) registrationsEl.textContent = String(parseInt(counts.registrations, 10) || 0);
     }
 
     function toast(counts) {

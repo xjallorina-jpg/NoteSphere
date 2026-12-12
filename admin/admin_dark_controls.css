@@ -6,7 +6,7 @@
    ============================================================= */
 
 ::selection {
-    background: rgba(160, 107, 255, .38);
+    background: rgba(236, 72, 153, .38);
     color: #ffffff;
 }
 
@@ -37,16 +37,16 @@ body.dark-mode select option,
 body.dark-mode select optgroup,
 body.dark select option,
 body.dark select optgroup {
-    background-color: #14112a !important;
-    color: #f8f6ff !important;
+    background-color: #1a1233 !important;
+    color: #faf7ff !important;
 }
 
 /* Disabled / placeholder options still need contrast */
 html.dark-mode select option:disabled,
 body.dark-mode select option:disabled,
 body.dark select option:disabled {
-    background-color: #14112a !important;
-    color: #a7a2c3 !important;
+    background-color: #1a1233 !important;
+    color: #b9aed6 !important;
 }
 
 /* Date/time pickers and scrollbars inside dark admin pages */

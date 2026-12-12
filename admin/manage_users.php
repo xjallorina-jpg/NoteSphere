@@ -48,7 +48,6 @@ function formatRole($role): string
 {
     return [
         'admin' => 'Administrator',
-        'professor' => 'Professor',
         'student' => 'Student'
     ][$role] ?? ucfirst((string)$role);
 }
@@ -57,7 +56,6 @@ function getRoleClass($role): string
 {
     return [
         'admin' => 'role-admin',
-        'professor' => 'role-professor',
         'student' => 'role-student'
     ][$role] ?? 'role-default';
 }
@@ -109,12 +107,6 @@ function getUserDetails(array $user): string
         return $details
             ? implode(' • ', $details)
             : 'Student Account';
-    }
-
-    if ($role === 'professor') {
-        return !empty($user['course'])
-            ? 'Professor • ' . $user['course']
-            : 'Professor Account';
     }
 
     return $role === 'admin'
@@ -174,7 +166,7 @@ try {
 
 // =========================================================
 // CREATE ACCOUNT
-// Supports student, professor, and administrator.
+// Supports student and administrator accounts.
 //
 // Optional academic fields are inserted only if their
 // columns exist in the current users table.
@@ -202,7 +194,7 @@ if (
     $role = $_POST['account_role'] ?? '';
     $password = $_POST['temporary_password'] ?? '';
 
-    $allowed_roles = ['student', 'professor', 'admin'];
+    $allowed_roles = ['student', 'admin'];
 
     if ($name === '' || mb_strlen($name) > 150) {
         redirectWithMessage(
@@ -539,7 +531,6 @@ $role_filter = $_GET['role'] ?? 'all';
 $allowed_filters = [
     'all',
     'student',
-    'professor',
     'admin'
 ];
 
@@ -703,7 +694,7 @@ unset($_SESSION['swal']);
 <style>
 :root {
     --primary:#233961;
-    --primary-light:#3D8BFF;
+    --primary-light:#a855f7;
     --bg:#f5f7fb;
     --card:#fff;
     --text:#000000;
@@ -716,7 +707,7 @@ unset($_SESSION['swal']);
 }
 
 body.dark {
-    --bg:#0f172a;
+    --bg:#0b0718;
     --card:#1e293b;
     --text:#f1f5f9;
     --muted:#94a3b8;
@@ -803,7 +794,7 @@ a { color:inherit; text-decoration:none; }
 
 .add-professor-btn {
     border:none;
-    background:linear-gradient(135deg,#233961,#3D8BFF);
+    background:#233961;
     color:#fff;
     padding:12px 18px;
     border-radius:11px;
@@ -853,7 +844,7 @@ a { color:inherit; text-decoration:none; }
     width:48px;
     height:48px;
     border-radius:13px;
-    background:rgba(61,139,255,.12);
+    background:rgba(168,85,247,.12);
     color:var(--primary-light);
     display:flex;
     align-items:center;
@@ -907,7 +898,7 @@ a { color:inherit; text-decoration:none; }
 .search-box input:focus,
 .form-input:focus {
     border-color:var(--primary-light);
-    box-shadow:0 0 0 3px rgba(61,139,255,.1);
+    box-shadow:0 0 0 3px rgba(168,85,247,.1);
 }
 
 .search-icon {
@@ -975,7 +966,7 @@ td {
     font-size:13px;
 }
 
-tbody tr:hover { background:rgba(61,139,255,.035); }
+tbody tr:hover { background:rgba(168,85,247,.035); }
 tbody tr:last-child td { border-bottom:none; }
 
 .user-cell { display:flex; align-items:center; gap:12px; min-width:230px; }
@@ -984,7 +975,7 @@ tbody tr:last-child td { border-bottom:none; }
     width:43px;
     height:43px;
     border-radius:50%;
-    background:linear-gradient(135deg,#233961,#3D8BFF);
+    background:#233961;
     color:#fff;
     display:flex;
     align-items:center;
@@ -1011,7 +1002,7 @@ tbody tr:last-child td { border-bottom:none; }
     white-space:nowrap;
 }
 
-.role-admin { color:#7c3aed; background:rgba(124,58,237,.1); }
+.role-admin { color:#a855f7; background:rgba(168,85,247,.1); }
 .role-professor { color:#0369a1; background:rgba(3,105,161,.1); }
 .role-student { color:#15803d; background:rgba(21,128,61,.1); }
 .role-default { color:var(--muted); background:rgba(100,116,139,.1); }
@@ -1046,7 +1037,7 @@ tbody tr:last-child td { border-bottom:none; }
 .action-btn svg { width:16px; height:16px; }
 .edit-btn { color:var(--primary-light); }
 .delete-btn { color:var(--danger); }
-.edit-btn:hover { background:rgba(61,139,255,.1); }
+.edit-btn:hover { background:rgba(168,85,247,.1); }
 .delete-btn:hover { background:rgba(220,38,38,.08); }
 
 .empty { padding:65px 20px; text-align:center; }
@@ -1056,7 +1047,7 @@ tbody tr:last-child td { border-bottom:none; }
     height:64px;
     margin:0 auto 14px;
     border-radius:18px;
-    background:rgba(61,139,255,.1);
+    background:rgba(168,85,247,.1);
     color:var(--primary-light);
     display:flex;
     align-items:center;
@@ -1118,7 +1109,7 @@ tbody tr:last-child td { border-bottom:none; }
     width:45px;
     height:45px;
     border-radius:13px;
-    background:rgba(61,139,255,.12);
+    background:rgba(168,85,247,.12);
     color:var(--primary-light);
     display:flex;
     align-items:center;
@@ -1257,21 +1248,24 @@ select.form-input option { background:var(--card); color:var(--text); }
    WEBSITE-MATCHED ADMIN UI + SIDEBAR
 ====================================================== */
 :root {
-    --primary:#a06bff;
-    --primary-light:#ff6eb4;
-    --pink:#ff6eb4; --violet:#a06bff; --blue:#4cc9ff;
-    --gradient:linear-gradient(105deg,#ff6eb4 0%,#a06bff 50%,#4cc9ff 100%);
-    --glow:rgba(160,107,255,.35);
-    --bg:#f7f5ff; --card:rgba(255,255,255,.74);
+    --primary:#7c3aed;
+    --primary-light:#c084fc;
+    --pink:#db2777; --violet:#7c3aed; --blue:#2563eb;
+    --gradient:linear-gradient(120deg,#7c3aed 0%,#db2777 52%,#2563eb 100%);
+    --glow:rgba(124,58,237,.18);
+    --bg:#f8f5ff; --card:#ffffff;
     --text:#1b1533; --muted:#66617f;
-    --border:rgba(27,21,51,.11);
-    --shadow:0 20px 50px rgba(70,40,140,.12);
+    --border:rgba(124,58,237,.14);
+    --shadow:0 10px 28px rgba(76,29,149,.10);
 }
 body.dark {
-    --bg:#080713; --card:rgba(255,255,255,.035);
-    --text:#f8f6ff; --muted:#a7a2c3;
-    --border:rgba(255,255,255,.10);
-    --shadow:0 24px 60px rgba(4,2,16,.45);
+    --pink:#ec4899; --violet:#8b5cf6; --blue:#3b82f6; --primary-light:#c084fc;
+    --gradient:linear-gradient(120deg,#8b5cf6 0%,#ec4899 52%,#3b82f6 100%);
+    --glow:rgba(139,92,246,.28);
+    --bg:#0b0718; --card:#1a1233;
+    --text:#faf7ff; --muted:#b9aed6;
+    --border:rgba(168,85,247,.22);
+    --shadow:0 12px 32px rgba(5,2,16,.42);
 }
 
 body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
@@ -1303,10 +1297,10 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; -webkit-font-smooth
     transition:.2s ease;
 }
 .sidebar-link svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
-.sidebar-link:hover { background:rgba(160,107,255,.1); color:var(--violet); }
-.sidebar-link.active { background:linear-gradient(105deg,rgba(255,110,180,.18),rgba(160,107,255,.28)); color:var(--text); }
+.sidebar-link:hover { background:rgba(168,85,247,.12); color:var(--violet); }
+.sidebar-link.active { background:var(--gradient); color:#ffffff; }
 .sidebar-link.logout { margin-top:auto; }
-.sidebar-link.logout:hover { background:rgba(255,110,180,.12); color:var(--pink); }
+.sidebar-link.logout:hover { background:rgba(168,85,247,.12); color:var(--pink); }
 
 /* Icon-only back button - does not cover the page title */
 .ns-back-btn {
@@ -1319,17 +1313,17 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; -webkit-font-smooth
     font-family:inherit; cursor:pointer; transition:all .2s ease; box-shadow:var(--shadow);
 }
 .ns-back-btn svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-.ns-back-btn:hover { border-color:var(--violet); background:rgba(160,107,255,.12); color:var(--violet); }
+.ns-back-btn:hover { border-color:var(--violet); background:rgba(168,85,247,.12); color:var(--violet); }
 
 .topbar { background:var(--card); border-bottom:1px solid var(--border); backdrop-filter:blur(18px); padding-left:78px; }
 .page-heading h1 { font-size:1.4rem; font-weight:800; letter-spacing:-.04em; }
 .content-title h2 { font-size:1.5rem; letter-spacing:-.04em; }
 .stat-card,.users-card { background:var(--card); border:1px solid var(--border); border-radius:20px; box-shadow:var(--shadow); backdrop-filter:blur(14px); }
-.stat-icon { background:linear-gradient(140deg,rgba(255,110,180,.16),rgba(76,201,255,.12)); color:var(--pink); }
-.add-professor-btn,.search-btn { border:0!important; background:var(--gradient)!important; color:#160a24!important; box-shadow:0 14px 38px var(--glow); }
+.stat-icon { background:linear-gradient(140deg,rgba(124,58,237,.16),rgba(168,85,247,.12)); color:var(--violet); }
+.add-professor-btn,.search-btn { border:0!important; background:var(--gradient)!important; color:#ffffff!important; box-shadow:0 14px 38px var(--glow); }
 .role-tab { border:1px solid var(--border); color:var(--muted); }
-.role-tab.active { background:var(--gradient)!important; border-color:transparent!important; color:#160a24!important; }
-tbody tr:hover { background:rgba(160,107,255,.06); }
+.role-tab.active { background:var(--gradient)!important; border-color:transparent!important; color:#ffffff!important; }
+tbody tr:hover { background:rgba(168,85,247,.06); }
 .form-input,select.form-input { border-color:var(--border); background:rgba(255,255,255,.05); color:var(--text); border-radius:10px; }
 .modal { background:var(--card); border:1px solid var(--border); border-radius:22px; color:var(--text); }
 
@@ -1342,6 +1336,7 @@ tbody tr:hover { background:rgba(160,107,255,.06); }
 </style>
     <link rel="stylesheet" href="admin_dark_controls.css">
     <link rel="stylesheet" href="../assets/back-button.css">
+    <link rel="stylesheet" href="../assets/nav-theme.css">
     <script src="../assets/display-settings-head.js"></script>
 </head>
 
@@ -1388,18 +1383,11 @@ tbody tr:hover { background:rgba(160,107,255,.06); }
             <span>Helpboard</span>
         </a>
 
-        <a href="manage_announcements.php" class="sidebar-link">
+        <a href="announcement_control.php" class="sidebar-link">
             <span class="sidebar-icon">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h4l9-5v12l-9-5H4z"></path><path d="M8 13v5"></path><path d="M20 9v6"></path></svg>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4a1 1 0 0 0 1 1h2l4 4V5L6 9H4a1 1 0 0 0-1 1z"></path><path d="M15 8a5 5 0 0 1 0 8"></path></svg>
             </span>
-            <span>Announcements</span>
-        </a>
-
-        <a href="manage_storage.php" class="sidebar-link">
-            <span class="sidebar-icon">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"></ellipse><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5"></path><path d="M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"></path></svg>
-            </span>
-            <span>Academic Settings</span>
+            <span>Admin Announcement</span>
         </a>
 
         <a href="../auth/logout.php" class="sidebar-link logout">
@@ -1428,7 +1416,7 @@ tbody tr:hover { background:rgba(160,107,255,.06); }
 <header class="topbar">
     <div class="page-heading">
         <h1>Manage Users</h1>
-        <p>Manage student, professor, and administrator accounts.</p>
+        <p>Manage student and administrator accounts.</p>
     </div>
 </header>
 
@@ -1440,18 +1428,6 @@ tbody tr:hover { background:rgba(160,107,255,.06); }
             <p>Create, view, search, edit, and remove user accounts.</p>
         </div>
 
-        <button type="button" class="add-professor-btn"
-                onclick="window.location.href='add_professor.php'">
-            <span class="plus-icon">
-                <svg viewBox="0 0 24 24" fill="none"
-                     stroke="currentColor" stroke-width="2.5"
-                     stroke-linecap="round">
-                    <path d="M12 5v14"></path>
-                    <path d="M5 12h14"></path>
-                </svg>
-            </span>
-            Create Account
-        </button>
     </div>
 
     <div class="stats">
@@ -1486,21 +1462,6 @@ tbody tr:hover { background:rgba(160,107,255,.06); }
             <div>
                 <div class="stat-number"><?= number_format($total_students); ?></div>
                 <div class="stat-label">Students</div>
-            </div>
-        </div>
-
-        <div class="stat-card">
-            <div class="stat-icon">
-                <svg viewBox="0 0 24 24" fill="none"
-                     stroke-width="2" stroke-linecap="round"
-                     stroke-linejoin="round">
-                    <circle cx="12" cy="7" r="4"></circle>
-                    <path d="M4 21a8 8 0 0 1 16 0"></path>
-                </svg>
-            </div>
-            <div>
-                <div class="stat-number"><?= number_format($total_professors); ?></div>
-                <div class="stat-label">Professors</div>
             </div>
         </div>
 
@@ -1561,7 +1522,6 @@ tbody tr:hover { background:rgba(160,107,255,.06); }
                 $roles = [
                     'all' => 'All',
                     'student' => 'Students',
-                    'professor' => 'Professors',
                     'admin' => 'Admins'
                 ];
 
@@ -1792,201 +1752,6 @@ tbody tr:hover { background:rgba(160,107,255,.06); }
 </section>
 </main>
 
-<!-- CREATE ACCOUNT MODAL -->
-
-<div class="modal-overlay" id="professorModal">
-
-    <div class="professor-modal" onclick="event.stopPropagation()">
-
-        <div class="modal-header">
-
-            <div class="modal-header-left">
-                <div class="modal-icon">
-                    <svg viewBox="0 0 24 24" fill="none"
-                         stroke="currentColor" stroke-width="2"
-                         stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="9" cy="7" r="4"></circle>
-                        <path d="M3 21a6 6 0 0 1 12 0"></path>
-                        <path d="M19 8v6"></path>
-                        <path d="M16 11h6"></path>
-                    </svg>
-                </div>
-
-                <div>
-                    <div class="modal-title">Create Account</div>
-                    <div class="modal-subtitle">
-                        Add a new NoteSphere user.
-                    </div>
-                </div>
-            </div>
-
-            <button type="button" class="modal-close"
-                    onclick="closeProfessorModal()"
-                    title="Close" aria-label="Close">
-                <svg viewBox="0 0 24 24" fill="none"
-                     stroke="currentColor" stroke-width="2"
-                     stroke-linecap="round">
-                    <path d="M6 6l12 12"></path>
-                    <path d="M18 6L6 18"></path>
-                </svg>
-            </button>
-
-        </div>
-
-        <form method="POST" action="manage_users.php"
-              id="addProfessorForm" autocomplete="off">
-
-            <input type="hidden" name="csrf_token"
-                   value="<?= e($csrf_token); ?>">
-
-            <input type="hidden" name="create_account" value="1">
-
-            <div class="modal-body">
-
-                <div class="form-group">
-                    <label for="account_name" class="form-label">
-                        Full Name
-                    </label>
-
-                    <input type="text" id="account_name"
-                           name="account_name" class="form-input"
-                           placeholder="Enter full name"
-                           maxlength="150" required autocomplete="off">
-                </div>
-
-                <div class="form-group">
-                    <label for="account_email" class="form-label">
-                        Email Address
-                    </label>
-
-                    <input type="email" id="account_email"
-                           name="account_email" class="form-input"
-                           placeholder="Enter email address"
-                           maxlength="255" required autocomplete="off">
-                </div>
-
-                <div class="form-group">
-                    <label for="account_role" class="form-label">
-                        Account Role
-                    </label>
-
-                    <select id="account_role" name="account_role"
-                            class="form-input" required
-                            onchange="updateAcademicFields()">
-                        <option value="student">Student</option>
-                        <option value="professor">Professor</option>
-                        <option value="admin">Administrator</option>
-                    </select>
-
-                    <div class="form-help">
-                        Assign administrator access only to trusted personnel.
-                    </div>
-                </div>
-
-                <div id="academicFields">
-
-                    <div class="form-group">
-                        <label for="course" class="form-label">
-                            Course / Program
-                        </label>
-
-                        <input type="text" id="course" name="course"
-                               class="form-input"
-                               placeholder="Enter course or program"
-                               maxlength="150">
-                    </div>
-
-                    <div class="form-group">
-                        <label for="year_level" class="form-label">
-                            Year Level
-                        </label>
-
-                        <select id="year_level" name="year_level"
-                                class="form-input">
-                            <option value="">Select year level</option>
-                            <option value="1">1st Year</option>
-                            <option value="2">2nd Year</option>
-                            <option value="3">3rd Year</option>
-                            <option value="4">4th Year</option>
-                            <option value="5">5th Year</option>
-                        </select>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="section" class="form-label">
-                            Section
-                        </label>
-
-                        <input type="text" id="section" name="section"
-                               class="form-input"
-                               placeholder="Enter section"
-                               maxlength="100">
-                    </div>
-
-                </div>
-
-                <div class="form-group">
-                    <label for="temporary_password" class="form-label">
-                        Temporary Password
-                    </label>
-
-                    <div class="form-input-wrap">
-                        <input type="password"
-                               id="temporary_password"
-                               name="temporary_password"
-                               class="form-input password-input"
-                               placeholder="Enter temporary password"
-                               minlength="8" maxlength="72"
-                               required autocomplete="new-password">
-
-                        <button type="button" class="password-toggle"
-                                id="passwordToggle"
-                                onclick="toggleProfessorPassword()"
-                                title="Show password">
-
-                            <svg id="passwordEyeIcon"
-                                 viewBox="0 0 24 24" fill="none"
-                                 stroke="currentColor" stroke-width="2"
-                                 stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path>
-                                <circle cx="12" cy="12" r="3"></circle>
-                            </svg>
-
-                        </button>
-                    </div>
-
-                    <div class="form-help">
-                        Share the temporary password securely with the account owner.
-                        This form does not send an email automatically.
-                    </div>
-                </div>
-
-            </div>
-
-            <div class="modal-footer">
-
-                <button type="button"
-                        class="modal-btn cancel-modal-btn"
-                        onclick="closeProfessorModal()">
-                    Cancel
-                </button>
-
-                <button type="submit"
-                        class="modal-btn save-professor-btn">
-                    <svg viewBox="0 0 24 24" fill="none"
-                         stroke="currentColor" stroke-width="2.5"
-                         stroke-linecap="round">
-                        <path d="M12 5v14"></path>
-                        <path d="M5 12h14"></path>
-                    </svg>
-                    Create Account
-                </button>
-
-            </div>
-
-        </form>
-    </div>
-</div>
 
 <!-- DELETE FORM -->
 
@@ -2020,91 +1785,6 @@ function goBack() {
     window.location.href = 'admin_dashboard.php';
 }
 
-// Create account modal
-const professorModal = document.getElementById('professorModal');
-
-function openProfessorModal() {
-    professorModal.classList.add('show');
-    document.body.style.overflow = 'hidden';
-
-    updateAcademicFields();
-
-    setTimeout(function() {
-        document.getElementById('account_name').focus();
-    }, 100);
-}
-
-function closeProfessorModal() {
-    professorModal.classList.remove('show');
-    document.body.style.overflow = '';
-
-    document.getElementById('addProfessorForm').reset();
-
-    const passwordInput = document.getElementById('temporary_password');
-    passwordInput.type = 'password';
-
-    document.getElementById('passwordEyeIcon').innerHTML =
-        '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path>' +
-        '<circle cx="12" cy="12" r="3"></circle>';
-
-    document.getElementById('passwordToggle').title = 'Show password';
-
-    updateAcademicFields();
-}
-
-professorModal.addEventListener('click', function(event) {
-    if (event.target === professorModal) {
-        closeProfessorModal();
-    }
-});
-
-document.addEventListener('keydown', function(event) {
-    if (
-        event.key === 'Escape' &&
-        professorModal.classList.contains('show')
-    ) {
-        closeProfessorModal();
-    }
-});
-
-// Show academic fields only for students.
-function updateAcademicFields() {
-    const role = document.getElementById('account_role').value;
-    const academicFields = document.getElementById('academicFields');
-
-    academicFields.style.display = role === 'student' ? 'block' : 'none';
-
-    document.getElementById('course').disabled = role !== 'student';
-    document.getElementById('year_level').disabled = role !== 'student';
-    document.getElementById('section').disabled = role !== 'student';
-}
-
-// Show / hide password
-function toggleProfessorPassword() {
-    const input = document.getElementById('temporary_password');
-    const icon = document.getElementById('passwordEyeIcon');
-    const toggle = document.getElementById('passwordToggle');
-
-    if (input.type === 'password') {
-        input.type = 'text';
-
-        icon.innerHTML =
-            '<path d="M3 3l18 18"></path>' +
-            '<path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"></path>' +
-            '<path d="M9.9 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17.4 17.4 0 0 1-3.1 3.9"></path>' +
-            '<path d="M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7c1.7 0 3.2-.4 4.5-1"></path>';
-
-        toggle.title = 'Hide password';
-    } else {
-        input.type = 'password';
-
-        icon.innerHTML =
-            '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path>' +
-            '<circle cx="12" cy="12" r="3"></circle>';
-
-        toggle.title = 'Show password';
-    }
-}
 
 // Edit confirmation
 function confirmEdit(userId, userName) {
@@ -2167,8 +1847,6 @@ function escapeHtml(text) {
     return div.innerHTML;
 }
 
-// Initial state
-updateAcademicFields();
 </script>
 
 <?php if ($swal): ?>

@@ -85,14 +85,15 @@ try {
 
     $stmt = $conn->prepare("
         SELECT
-            id,
-            title,
-            details,
-            is_anonymous,
-            created_at
-        FROM help_questions
-        WHERE student_id = ?
-        ORDER BY created_at DESC
+            q.id,
+            q.title,
+            q.details,
+            q.is_anonymous,
+            q.created_at,
+            (SELECT COUNT(*) FROM help_comments c WHERE c.question_id = q.id) AS comment_count
+        FROM help_questions q
+        WHERE q.student_id = ?
+        ORDER BY q.created_at DESC
     ");
 
     $stmt->execute([$user_id]);
@@ -366,7 +367,7 @@ if (!empty($student_name)) {
                 rgba(255, 255, 255, 0.08);
 
             --border-strong:
-                rgba(57, 255, 20, 0.22);
+                rgba(168, 85, 247, 0.22);
 
             --text:
                 #ffffff;
@@ -378,13 +379,13 @@ if (!empty($student_name)) {
                 #858585;
 
             --green:
-                #39ff14;
+                #a855f7;
 
             --green-soft:
-                rgba(57, 255, 20, 0.10);
+                rgba(168, 85, 247, 0.10);
 
             --green-border:
-                rgba(57, 255, 20, 0.25);
+                rgba(168, 85, 247, 0.25);
 
             --warning:
                 #ffb020;
@@ -516,7 +517,7 @@ if (!empty($student_name)) {
                     rgba(5, 5, 5, 0.78),
                     rgba(5, 5, 5, 0.93)
                 ),
-                linear-gradient(135deg,rgba(5,7,13,.55),rgba(5,7,13,.25)),repeating-linear-gradient(0deg,rgba(57,255,20,.04) 0 1px,transparent 1px 34px),repeating-linear-gradient(90deg,rgba(57,255,20,.025) 0 1px,transparent 1px 34px);
+                linear-gradient(135deg,rgba(5,7,13,.55),rgba(5,7,13,.25)),repeating-linear-gradient(0deg,rgba(168,85,247,.04) 0 1px,transparent 1px 34px),repeating-linear-gradient(90deg,rgba(168,85,247,.025) 0 1px,transparent 1px 34px);
 
             background-position:
                 center center;
@@ -547,7 +548,7 @@ if (!empty($student_name)) {
 
             background-image:
                
-                linear-gradient(135deg,rgba(5,7,13,.55),rgba(5,7,13,.25)),repeating-linear-gradient(0deg,rgba(57,255,20,.04) 0 1px,transparent 1px 34px),repeating-linear-gradient(90deg,rgba(57,255,20,.025) 0 1px,transparent 1px 34px);
+                linear-gradient(135deg,rgba(5,7,13,.55),rgba(5,7,13,.25)),repeating-linear-gradient(0deg,rgba(168,85,247,.04) 0 1px,transparent 1px 34px),repeating-linear-gradient(90deg,rgba(168,85,247,.025) 0 1px,transparent 1px 34px);
 
             background-position:
                 center center;
@@ -875,7 +876,7 @@ if (!empty($student_name)) {
                 var(--green);
 
             box-shadow:
-                0 0 8px rgba(57, 255, 20, 0.45);
+                0 0 8px rgba(168, 85, 247, 0.45);
         }
 
 
@@ -973,7 +974,7 @@ if (!empty($student_name)) {
                 800;
 
             box-shadow:
-                0 0 12px rgba(57, 255, 20, 0.16);
+                0 0 12px rgba(168, 85, 247, 0.16);
         }
 
 
@@ -1409,7 +1410,11 @@ if (!empty($student_name)) {
            BADGES
         ================================================= */
 
-        .badge {
+                .history-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+        .history-comments{display:inline-flex;align-items:center;gap:6px;color:var(--sub-text);font-size:12px;font-weight:700}
+        .history-comments svg{flex-shrink:0}
+
+.badge {
 
             display:
                 inline-flex;
@@ -2174,15 +2179,14 @@ if (!empty($student_name)) {
         .sh-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;animation:shFloat 10s ease-in-out infinite}
         .sh-ambient .b1{width:420px;height:420px;background:#e33d92;top:-140px;left:8%}
         .sh-ambient .b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.26}
-        .sh-ambient .b3{width:300px;height:300px;background:#8b5cf6;top:45%;left:52%;animation-delay:5s;opacity:.2}
+        .sh-ambient .b3{width:300px;height:300px;background:#a855f7;top:45%;left:52%;animation-delay:5s;opacity:.2}
         @keyframes shFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
 
         body > .topbar,body > main{position:relative;z-index:1}
-        .topbar{background:rgba(20,17,42,.86)!important;border-bottom:1px solid rgba(160,107,255,.25)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 12px 34px rgba(4,2,16,.3)}
-        [data-theme="light"] .topbar{background:rgba(255,255,255,.9)!important}
-        .top-left .brand,.brand strong{background:var(--gradient)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;font-weight:800!important;letter-spacing:-.02em}
-        .nav-item.active{background:rgba(160,107,255,.16)!important;border-color:var(--violet)!important;color:var(--text)!important}
-        .profile-circle{background:var(--gradient)!important;color:#160a24!important;font-weight:800!important}
+        .topbar{background:var(--panel-solid)!important;border-bottom:1px solid var(--line)!important;box-shadow:var(--shadow)}
+        [data-theme="light"] .topbar{background:var(--panel-solid)!important}
+        .top-left .brand,.brand strong{color:var(--accent)!important;background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;font-weight:800!important;letter-spacing:-.02em}
+        .profile-circle{background:var(--gradient)!important;color:#ffffff!important;font-weight:800!important}
         .profile-name{color:var(--text)!important;font-weight:700!important}
 
         .heading::before{
@@ -2194,21 +2198,22 @@ if (!empty($student_name)) {
         .heading p{color:var(--muted)!important;line-height:1.7}
 
         .summary-card,.history-card{
-            background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.1),transparent 58%),var(--card)!important;
+            background:radial-gradient(circle at 50% 0%,rgba(168,85,247,.10),transparent 58%),var(--card)!important;
             border:1px solid var(--line)!important;border-radius:18px!important;
-            backdrop-filter:blur(14px);box-shadow:0 18px 44px rgba(4,2,16,.3);
+            backdrop-filter:blur(14px);box-shadow:var(--shadow);
         }
         .summary-card{transition:border-color .25s ease,transform .25s ease!important}
-        .summary-card:hover{border-color:rgba(160,107,255,.45)!important;transform:translateY(-3px)!important}
-        .summary-number{background:var(--gradient)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;font-weight:800!important;letter-spacing:-.04em}
+        .summary-card:hover{border-color:rgba(168,85,247,.45)!important;transform:translateY(-3px)!important}
+        .summary-number{color:var(--accent)!important;background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;font-weight:800!important;letter-spacing:-.04em}
         .summary-label{color:var(--muted)!important}
         .history-card{transition:border-color .25s ease,box-shadow .25s ease!important}
-        .history-card:hover{border-color:rgba(160,107,255,.45)!important;box-shadow:0 18px 44px rgba(160,107,255,.16)!important}
+        .history-card:hover{border-color:rgba(168,85,247,.45)!important;box-shadow:0 18px 44px rgba(124,58,237,.18)!important}
         .history-title{color:var(--text)!important;font-weight:800!important}
         .history-date,.history-text{color:var(--muted)!important;line-height:1.65}
-        .warning-history{border-color:rgba(255,110,180,.35)!important;background:rgba(255,110,180,.08)!important}
+        .warning-history{border-color:rgba(168,85,247,.35)!important;background:rgba(168,85,247,.08)!important}
         @media (prefers-reduced-motion:reduce){.sh-ambient .blob{animation:none}}
     </style>
+    <link rel="stylesheet" href="../assets/nav-theme.css">
     <script src="../assets/display-settings-head.js"></script>
 </head>
 
@@ -2460,121 +2465,6 @@ if (!empty($student_name)) {
 
 
     <!-- =================================================
-         SUMMARY
-    ================================================== -->
-
-    <div class="summary">
-
-
-        <!-- QUESTIONS -->
-
-        <div class="summary-card">
-
-            <div class="summary-number">
-
-                <?php
-
-                echo $total_questions;
-
-                ?>
-
-            </div>
-
-            <div class="summary-label">
-                My Questions
-            </div>
-
-        </div>
-
-
-        <!-- MY COMMENTS -->
-
-        <div class="summary-card">
-
-            <div class="summary-number">
-
-                <?php
-
-                echo $total_comments;
-
-                ?>
-
-            </div>
-
-            <div class="summary-label">
-                My Comments
-            </div>
-
-        </div>
-
-
-        <!-- COMMENTS RECEIVED -->
-
-        <div class="summary-card">
-
-            <div class="summary-number">
-
-                <?php
-
-                echo $total_comments_on_my_posts;
-
-                ?>
-
-            </div>
-
-            <div class="summary-label">
-                Comments Received
-            </div>
-
-        </div>
-
-
-        <!-- HIDDEN -->
-
-        <div class="summary-card">
-
-            <div class="summary-number">
-
-                <?php
-
-                echo $total_hidden;
-
-                ?>
-
-            </div>
-
-            <div class="summary-label">
-                Hidden Posts
-            </div>
-
-        </div>
-
-
-        <!-- WARNINGS -->
-
-        <div class="summary-card">
-
-            <div class="summary-number">
-
-                <?php
-
-                echo $total_warnings;
-
-                ?>
-
-            </div>
-
-            <div class="summary-label">
-                Admin Warnings
-            </div>
-
-        </div>
-
-
-    </div>
-
-
-    <!-- =================================================
          MY QUESTIONS
     ================================================== -->
 
@@ -2645,19 +2535,30 @@ if (!empty($student_name)) {
                 </div>
 
 
-                <span class="badge">
+                <div class="history-meta">
 
-                    <?php
+                    <span class="badge">
 
-                    echo !empty(
-                        $question['is_anonymous']
-                    )
-                        ? 'Anonymous Post'
-                        : 'Posted by Me';
+                        <?php
 
-                    ?>
+                        echo !empty(
+                            $question['is_anonymous']
+                        )
+                            ? 'Anonymous Post'
+                            : 'Posted by Me';
 
-                </span>
+                        ?>
+
+                    </span>
+
+                    <span class="history-comments" title="Comments">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                        </svg>
+                        <?php echo (int) ($question['comment_count'] ?? 0); ?>
+                    </span>
+
+                </div>
 
 
             </div>
@@ -2916,205 +2817,6 @@ if (!empty($student_name)) {
 
         <div class="empty">
             No one has commented on your posts yet.
-        </div>
-
-
-    <?php endif; ?>
-
-
-    <!-- =================================================
-         HIDDEN POSTS
-    ================================================== -->
-
-    <div class="section-title">
-        👁️ Hidden Posts
-    </div>
-
-
-    <?php if (!empty($hidden_posts)): ?>
-
-
-        <?php foreach ($hidden_posts as $hidden): ?>
-
-            <div class="history-card">
-
-
-                <div class="history-top">
-
-
-                    <div class="history-title">
-
-                        <?php
-
-                        echo h(
-                            $hidden['title']
-                                ?: 'Deleted Question'
-                        );
-
-                        ?>
-
-                    </div>
-
-
-                    <div class="history-date">
-
-                        Hidden:
-
-                        <?php
-
-                        $hidden_date =
-                            !empty($hidden['hidden_at'])
-                                ? strtotime(
-                                    $hidden['hidden_at']
-                                )
-                                : false;
-
-                        echo $hidden_date
-                            ? date(
-                                'M d, Y · h:i A',
-                                $hidden_date
-                            )
-                            : 'Date unavailable';
-
-                        ?>
-
-                    </div>
-
-                </div>
-
-
-                <div class="history-text">
-
-                    <?php
-
-                    echo h(
-                        $hidden['details']
-                            ?: 'This post is no longer available.'
-                    );
-
-                    ?>
-
-                </div>
-
-
-                <span class="badge hidden">
-                    Hidden from my feed
-                </span>
-
-
-            </div>
-
-        <?php endforeach; ?>
-
-
-    <?php else: ?>
-
-
-        <div class="empty">
-            You have no hidden posts.
-        </div>
-
-
-    <?php endif; ?>
-
-
-    <!-- =================================================
-         ADMIN WARNINGS
-    ================================================== -->
-
-    <div class="section-title">
-        ⚠️ Admin Warnings
-    </div>
-
-
-    <?php if (!empty($warnings)): ?>
-
-
-        <?php foreach ($warnings as $warning): ?>
-
-            <div class="history-card warning-history">
-
-
-                <div class="history-top">
-
-
-                    <div class="history-title">
-
-                        <?php
-
-                        echo h(
-                            $warning['title']
-                                ?: 'Admin Warning'
-                        );
-
-                        ?>
-
-                    </div>
-
-
-                    <div class="history-date">
-
-                        <?php
-
-                        $warning_date =
-                            !empty($warning['created_at'])
-                                ? strtotime(
-                                    $warning['created_at']
-                                )
-                                : false;
-
-                        echo $warning_date
-                            ? date(
-                                'M d, Y · h:i A',
-                                $warning_date
-                            )
-                            : 'Date unavailable';
-
-                        ?>
-
-                    </div>
-
-                </div>
-
-
-                <div class="warning-message">
-
-                    <?php
-
-                    echo h(
-                        $warning['message']
-                    );
-
-                    ?>
-
-                </div>
-
-
-                <span class="badge warning">
-
-                    <?php
-
-                    echo !empty(
-                        $warning['dismissed']
-                    )
-                        ? 'Dismissed'
-                        : 'Active';
-
-                    ?>
-
-                </span>
-
-
-            </div>
-
-        <?php endforeach; ?>
-
-
-    <?php else: ?>
-
-
-        <div class="empty">
-            You have no admin warnings.
         </div>
 
 

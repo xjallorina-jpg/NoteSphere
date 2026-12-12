@@ -118,3 +118,19 @@ or push connection on preview URLs.
 ```powershell
 Get-ChildItem -Recurse -Filter *.php | ForEach-Object { & C:\xampp\php\php.exe -l $_.FullName }
 ```
+
+## 7. Short public link + Google indexing
+
+The public link should be the **Production** domain, not a `*-git-main-*.vercel.app`
+preview URL. In Vercel: **Project → Settings → Domains**, add a short custom
+domain (e.g. `notesphere.ph`) and point DNS to Vercel. The current live URL is
+`https://note-sphere-cyan.vercel.app/`; a shorter custom domain can replace it
+without any code change.
+
+No code change is needed after adding a domain: `includes/site_url.php` builds
+the canonical URL, `sitemap.php` and `robots.php` from the host that served the
+request. `vercel.json` maps `/sitemap.xml` and `/robots.txt` to those PHP files.
+
+For Google: submit `https://note-sphere-cyan.vercel.app/sitemap.xml` in Google Search Console
+(URL Inspection → Request indexing). The landing page already ships canonical,
+Open Graph, Twitter cards and WebSite structured data.

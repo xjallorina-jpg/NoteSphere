@@ -93,8 +93,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         icon: "success",
                         title: "Password Updated",
                         text: "Your password has been updated. You can now login.",
-                        confirmButtonColor: "#39FF14",
-                        background: "#0a0a0a",
+                        confirmButtonColor: "#a855f7",
+                        background: "#1a1233",
                         color: "#fff"
                     }).then(function() {
                         window.location.href = "login.php";
@@ -282,7 +282,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         input:focus {
 
-            border-color: #39FF14;
+            border-color: #a855f7;
 
             background: #141414;
 
@@ -319,7 +319,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             margin-right: 8px;
 
-            accent-color: #39FF14;
+            accent-color: #a855f7;
 
             cursor: pointer;
         }
@@ -334,7 +334,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             border: none;
 
-            background: #39FF14;
+            background: #a855f7;
 
             color: #000;
 
@@ -349,7 +349,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         button[type="submit"]:hover {
 
-            background: #32e010;
+            background: #c084fc;
 
             transform: translateY(-2px);
 
@@ -518,9 +518,9 @@ form.addEventListener('submit', function (event) {
 
             text: 'Please enter the OTP.',
 
-            confirmButtonColor: '#39FF14',
+            confirmButtonColor: '#a855f7',
 
-            background: '#0a0a0a',
+            background: '#1a1233',
 
             color: '#fff'
 
@@ -541,9 +541,9 @@ form.addEventListener('submit', function (event) {
 
             text: 'OTP must be 6 digits.',
 
-            confirmButtonColor: '#39FF14',
+            confirmButtonColor: '#a855f7',
 
-            background: '#0a0a0a',
+            background: '#1a1233',
 
             color: '#fff'
 
@@ -564,9 +564,9 @@ form.addEventListener('submit', function (event) {
 
             text: 'Please create a new password.',
 
-            confirmButtonColor: '#39FF14',
+            confirmButtonColor: '#a855f7',
 
-            background: '#0a0a0a',
+            background: '#1a1233',
 
             color: '#fff'
 
@@ -587,9 +587,9 @@ form.addEventListener('submit', function (event) {
 
             text: 'Password must be at least 8 characters.',
 
-            confirmButtonColor: '#39FF14',
+            confirmButtonColor: '#a855f7',
 
-            background: '#0a0a0a',
+            background: '#1a1233',
 
             color: '#fff'
 
@@ -610,9 +610,9 @@ form.addEventListener('submit', function (event) {
 
             text: 'Please confirm your password.',
 
-            confirmButtonColor: '#39FF14',
+            confirmButtonColor: '#a855f7',
 
-            background: '#0a0a0a',
+            background: '#1a1233',
 
             color: '#fff'
 
@@ -633,9 +633,9 @@ form.addEventListener('submit', function (event) {
 
             text: 'Passwords do not match.',
 
-            confirmButtonColor: '#39FF14',
+            confirmButtonColor: '#a855f7',
 
-            background: '#0a0a0a',
+            background: '#1a1233',
 
             color: '#fff'
 
@@ -664,9 +664,9 @@ Swal.fire({
 
     text: <?= json_encode($error) ?>,
 
-    confirmButtonColor: '#39FF14',
+    confirmButtonColor: '#a855f7',
 
-    background: '#0a0a0a',
+    background: '#1a1233',
 
     color: '#fff'
 

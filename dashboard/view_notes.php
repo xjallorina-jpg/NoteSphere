@@ -8,6 +8,12 @@ session_name('NOTESPHERESESSID');
 session_start();
 require_once __DIR__ . '/../includes/db_config.php';
 
+$pointsNotice = '';
+if (!empty($_SESSION['points_notice'])) {
+    $pointsNotice = (string) $_SESSION['points_notice'];
+    unset($_SESSION['points_notice']);
+}
+
 // =========================================================
 // SECURITY CHECK
 // =========================================================
@@ -59,6 +65,38 @@ $institutes = [
 ];
 
 // =========================================================
+// TOP RATED MATERIALS (top 6)
+// =========================================================
+
+$topNotes = [];
+
+try {
+
+    $topStmt = $conn->query("
+        SELECT
+            n.id,
+            n.title,
+            n.institute,
+            COALESCE(AVG(r.rating), 0) AS average_rating,
+            COUNT(r.rating) AS rating_count
+        FROM notes n
+        LEFT JOIN note_ratings r
+            ON r.note_id = n.id
+        WHERE n.status = 'approved'
+        GROUP BY n.id
+        HAVING COUNT(r.rating) > 0
+        ORDER BY average_rating DESC, rating_count DESC, n.id DESC
+        LIMIT 6
+    ");
+
+    $topNotes = $topStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+} catch (Throwable $error) {
+    error_log('NoteSphere top-rated notes: ' . $error->getMessage());
+    $topNotes = [];
+}
+
+// =========================================================
 // INSTITUTE PARAMETER VALIDATION
 // =========================================================
 
@@ -108,19 +146,21 @@ if (
     ====================================================== */
 
     :root {
-        --neon: #39FF14;
-        --neon-glow: rgba(57, 255, 20, 0.12);
+        --neon: var(--accent, #a855f7);
+        --neon-glow: var(--accent-soft, rgba(168, 85, 247, 0.12));
 
         --text: #f8fafc;
         --sub-text: #94a3b8;
 
         --border: rgba(148, 163, 184, 0.18);
         --card-bg: rgba(12, 12, 12, 0.88);
+        --card-bg: color-mix(in srgb, var(--bg, #0b0718) 92%, var(--accent, #a855f7));
+        --section-bg: rgba(15, 15, 15, 0.45);
+        --section-bg: color-mix(in srgb, var(--bg, #0b0718) 82%, var(--accent, #a855f7));
 
         --close-bg: rgba(12, 12, 12, 0.88);
         --close-text: #f8fafc;
 
-        --section-bg: rgba(15, 15, 15, 0.45);
         --card-shadow: 0 15px 40px rgba(0, 0, 0, 0.20);
     }
 
@@ -152,32 +192,34 @@ if (
     body.dark-mode {
         color-scheme: dark;
 
-        --neon: #39FF14;
-        --neon-glow: rgba(57, 255, 20, 0.12);
+        --neon: var(--accent, #a855f7);
+        --neon-glow: var(--accent-soft, rgba(168, 85, 247, 0.12));
 
         --text: #eff3f8;
         --sub-text: #b8c2d0;
 
         --border: rgba(148, 163, 184, 0.18);
         --card-bg: rgba(12, 12, 12, 0.88);
+        --card-bg: color-mix(in srgb, var(--bg, #0b0718) 92%, var(--accent, #a855f7));
+        --section-bg: rgba(15, 15, 15, 0.45);
+        --section-bg: color-mix(in srgb, var(--bg, #0b0718) 82%, var(--accent, #a855f7));
 
         --close-bg: rgba(12, 12, 12, 0.88);
         --close-text: #f8fafc;
 
-        --section-bg: rgba(15, 15, 15, 0.45);
         --card-shadow: 0 15px 40px rgba(0, 0, 0, 0.20);
     }
 
     html.dark-mode {
-        background-color: #0b0b0b;
+        background-color: var(--bg, #0b0718);
     }
 
     html.dark-mode body::before,
     body.dark-mode::before {
         background:
             linear-gradient(
-                rgba(11, 11, 11, 0.84),
-                rgba(11, 11, 11, 0.91)
+                var(--bg-soft, #130d28),
+                var(--bg, #0b0718)
             ),
             none no-repeat center center;
         background-size: cover;
@@ -191,24 +233,26 @@ if (
     body.light-mode {
         color-scheme: light;
 
-        --neon: #087f3e;
-        --neon-glow: rgb(0, 0, 0);
+        --neon: var(--accent, #7c3aed);
+        --neon-glow: var(--accent-soft, rgba(124, 58, 237, 0.12));
 
         --text: #000000;
         --sub-text: #000000;
 
         --border: rgba(15, 23, 42, 0.13);
         --card-bg: rgba(255, 255, 255, 0.93);
+        --card-bg: color-mix(in srgb, var(--bg, #f8f5ff) 94%, var(--accent, #7c3aed));
+        --section-bg: rgba(255, 255, 255, 0.72);
+        --section-bg: color-mix(in srgb, var(--bg, #f8f5ff) 88%, var(--accent, #7c3aed));
 
         --close-bg: rgba(255, 255, 255, 0.94);
         --close-text: #000000;
 
-        --section-bg: rgba(255, 255, 255, 0.72);
         --card-shadow: 0 15px 40px rgb(0, 0, 0);
     }
 
     html.light-mode {
-        background-color: #ffffff;
+        background-color: var(--bg, #f8f5ff);
     }
 
     html.light-mode body::before,
@@ -384,6 +428,117 @@ if (
         color: var(--sub-text);
         font-size: 13px;
         line-height: 1.7;
+    }
+
+    /* =====================================================
+       TOP RATED MATERIALS
+    ====================================================== */
+
+    .top-rated-section {
+        width: 100%;
+        margin-top: 40px;
+    }
+
+    .top-rated-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+    }
+
+    .top-note-card {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 18px;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        background: var(--card-bg);
+        box-shadow: var(--card-shadow);
+        text-decoration: none;
+        color: var(--text);
+        transition: transform .2s ease, border-color .2s ease;
+    }
+
+    .top-note-card:hover {
+        transform: translateY(-3px);
+        border-color: var(--neon);
+    }
+
+    .top-note-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+    }
+
+    .top-note-rank {
+        padding: 4px 9px;
+        border-radius: 999px;
+        background: var(--neon-glow);
+        color: var(--neon);
+        font-size: .68rem;
+        font-weight: 800;
+    }
+
+    .top-note-institute {
+        color: var(--sub-text);
+        font-size: .68rem;
+        font-weight: 700;
+        letter-spacing: .06em;
+    }
+
+    .top-note-title {
+        font-size: .92rem;
+        font-weight: 800;
+        line-height: 1.4;
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+    }
+
+    .top-note-rating {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--text);
+        font-size: .82rem;
+        font-weight: 800;
+    }
+
+    .top-note-rating svg {
+        width: 16px;
+        height: 16px;
+        fill: #f5c542;
+    }
+
+    .top-note-rating span {
+        color: var(--sub-text);
+        font-size: .72rem;
+        font-weight: 600;
+    }
+
+    .top-note-open {
+        color: var(--neon);
+        font-size: .72rem;
+        font-weight: 800;
+    }
+
+    .top-rated-empty {
+        padding: 26px;
+        border: 1px dashed var(--border);
+        border-radius: 16px;
+        color: var(--sub-text);
+        font-size: .85rem;
+        text-align: center;
+    }
+
+    @media (max-width: 900px) {
+        .top-rated-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 640px) {
+        .top-rated-grid { grid-template-columns: 1fr; }
     }
 
     /* =====================================================
@@ -679,12 +834,12 @@ if (
         height: 82px;
         margin: 0 auto 25px;
 
-        color: #39FF14;
-        background: rgba(57, 255, 20, 0.09);
-        border: 1px solid rgba(57, 255, 20, 0.45);
+        color: #a855f7;
+        background: rgba(168, 85, 247, 0.09);
+        border: 1px solid rgba(168, 85, 247, 0.45);
         border-radius: 24px;
 
-        box-shadow: 0 0 40px rgba(57, 255, 20, 0.12);
+        box-shadow: 0 0 40px rgba(168, 85, 247, 0.12);
         animation: transitionPulse 1.6s ease-in-out infinite;
     }
 
@@ -734,10 +889,10 @@ if (
         display: block;
         width: 38%;
         height: 100%;
-        background: #39FF14;
+        background: #a855f7;
         border-radius: inherit;
-        box-shadow: 0 0 14px rgba(57, 255, 20, 0.6);
-        animation: transitionLoading 1.1s ease-in-out infinite;
+        box-shadow: 0 0 14px rgba(168, 85, 247, 0.6);
+        animation: transitionLoading .6s ease-in-out infinite;
     }
 
     .transition-status {
@@ -751,11 +906,11 @@ if (
     @keyframes transitionPulse {
         0%, 100% {
             transform: scale(1);
-            box-shadow: 0 0 25px rgba(57, 255, 20, 0.10);
+            box-shadow: 0 0 25px rgba(168, 85, 247, 0.10);
         }
         50% {
             transform: scale(1.05);
-            box-shadow: 0 0 40px rgba(57, 255, 20, 0.22);
+            box-shadow: 0 0 40px rgba(168, 85, 247, 0.22);
         }
     }
 
@@ -913,79 +1068,78 @@ if (
         .notes-ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
         .notes-ambient::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,var(--line) 0 1px,transparent 1px 36px),repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 36px);opacity:.35;mask-image:linear-gradient(to bottom,#000,transparent 85%)}
         .notes-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;animation:nsFloat 10s ease-in-out infinite}
-        .notes-ambient .b1{width:420px;height:420px;background:#e33d92;top:-140px;left:8%}
-        .notes-ambient .b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.26}
-        .notes-ambient .b3{width:300px;height:300px;background:#8b5cf6;top:45%;left:52%;animation-delay:5s;opacity:.2}
+        .notes-ambient .b1{width:420px;height:420px;background:var(--pink,#e33d92);top:-140px;left:8%}
+        .notes-ambient .b2{width:380px;height:380px;background:var(--blue,#3b82f6);bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.26}
+        .notes-ambient .b3{width:300px;height:300px;background:var(--violet,#a855f7);top:45%;left:52%;animation-delay:5s;opacity:.2}
         @keyframes nsFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
 
-        html.dark-mode,html.light-mode{--neon:var(--violet)!important;--neon-glow:rgba(160,107,255,.14)!important}
-        html.light-mode{--neon:#7c3aed!important;--neon-glow:rgba(124,58,237,.12)!important}
+        html.dark-mode,html.light-mode{--neon:var(--accent,#a855f7)!important;--neon-glow:var(--accent-soft,rgba(168,85,247,.14))!important}
 
         body > main{position:relative;z-index:1}
 
-        .eyebrow{border-color:rgba(160,107,255,.32)!important;background:rgba(160,107,255,.1)!important;color:var(--muted-strong)!important}
+        .eyebrow{border-color:rgba(168,85,247,.32)!important;background:rgba(168,85,247,.1)!important;color:var(--muted-strong)!important}
 
         .close-button{
             background:var(--panel-solid)!important;border:1px solid var(--line)!important;
             color:var(--text)!important;border-radius:50%!important;
-            box-shadow:0 10px 30px rgba(4,2,16,.3);
+            box-shadow:0 10px 30px rgba(17,24,39,.3);
         }
-        .close-button:hover{border-color:var(--violet)!important;background:rgba(160,107,255,.12)!important}
+        .close-button:hover{border-color:var(--violet)!important;background:rgba(168,85,247,.12)!important}
 
         .hero h1{font-size:clamp(2.2rem,5vw,3.6rem)!important;letter-spacing:-.05em;line-height:1.05}
         .hero h1 span,.hero h1 strong{background:var(--gradient)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
         .hero p{color:var(--muted)!important;line-height:1.75}
-        .eyebrow-dot{background:var(--pink)!important;box-shadow:0 0 0 4px rgba(255,110,180,.14)!important}
+        .eyebrow-dot{background:var(--pink)!important;box-shadow:0 0 0 4px rgba(168,85,247,.14)!important}
 
         .section-heading h2{font-size:clamp(1.5rem,3vw,2.1rem)!important;font-weight:800!important;letter-spacing:-.035em}
         .section-heading p{color:var(--muted)!important}
 
         .institute-grid{gap:18px!important}
         .institute-card{
-            background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.1),transparent 58%),var(--card)!important;
+            background:radial-gradient(circle at 50% 0%,rgba(168,85,247,.1),transparent 58%),var(--card)!important;
             border:1px solid var(--line)!important;border-radius:20px!important;
             padding:26px!important;backdrop-filter:blur(14px);
             transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease!important;
         }
         .institute-card:hover{
             transform:translateY(-4px)!important;
-            border-color:rgba(160,107,255,.5)!important;
-            box-shadow:0 18px 44px rgba(160,107,255,.18)!important;
+            border-color:rgba(168,85,247,.5)!important;
+            box-shadow:0 18px 44px rgba(168,85,247,.18)!important;
         }
-        .institute-icon{background:linear-gradient(140deg,rgba(255,110,180,.14),rgba(76,201,255,.1))!important;border-color:rgba(255,110,180,.28)!important}
+        .institute-icon{background:linear-gradient(140deg,rgba(168,85,247,.14),rgba(76,201,255,.1))!important;border-color:rgba(168,85,247,.28)!important}
         .institute-icon svg{stroke:var(--pink)!important}
         .institute-code{background:var(--gradient)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;font-weight:800!important}
         .institute-description{color:var(--muted)!important;line-height:1.7}
         .card-footer{border-top-color:var(--line)!important}
         .explore-label,.arrow{color:var(--violet)!important}
-        .arrow{background:rgba(160,107,255,.12)!important;border-color:var(--violet)!important}
-        [data-theme="light"] .explore-label,[data-theme="light"] .arrow{color:#7c3aed!important}
+        .arrow{background:rgba(168,85,247,.12)!important;border-color:var(--violet)!important}
+        [data-theme="light"] .explore-label,[data-theme="light"] .arrow{color:#a855f7!important}
 
         /* Institute-card loading screen — same look as the rest */
         .transition-screen{background:rgba(8,7,19,.94)!important;backdrop-filter:blur(20px)!important;-webkit-backdrop-filter:blur(20px)!important}
         .transition-content{
             width:min(100%,420px)!important;padding:38px 32px!important;
-            background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.14),transparent 58%),var(--panel-solid)!important;
-            border:1px solid rgba(160,107,255,.35)!important;border-radius:24px!important;
-            box-shadow:0 24px 60px rgba(4,2,16,.5)!important;
+            background:radial-gradient(circle at 50% 0%,rgba(168,85,247,.14),transparent 58%),var(--panel-solid)!important;
+            border:1px solid rgba(168,85,247,.35)!important;border-radius:24px!important;
+            box-shadow:0 24px 60px rgba(17,24,39,.5)!important;
         }
         html.light-mode .transition-screen{background:rgba(247,245,255,.94)!important}
-        html.light-mode .transition-content{background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.1),transparent 58%),#ffffff!important}
+        html.light-mode .transition-content{background:radial-gradient(circle at 50% 0%,rgba(168,85,247,.1),transparent 58%),#ffffff!important}
         .transition-logo{
             color:var(--pink)!important;
-            background:linear-gradient(140deg,rgba(255,110,180,.16),rgba(76,201,255,.12))!important;
-            border-color:rgba(255,110,180,.35)!important;
+            background:linear-gradient(140deg,rgba(168,85,247,.16),rgba(76,201,255,.12))!important;
+            border-color:rgba(168,85,247,.35)!important;
             box-shadow:0 10px 32px var(--glow)!important;
         }
         .transition-brand{background:var(--gradient)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
         .transition-title{color:var(--text)!important}
         .transition-description,.transition-status{color:var(--muted)!important}
         .transition-loader{background:rgba(255,255,255,.12)!important}
-        html.light-mode .transition-loader{background:rgba(27,21,51,.1)!important}
+        html.light-mode .transition-loader{background:rgba(31,41,55,.1)!important}
         .transition-loader span{background:var(--gradient)!important;box-shadow:0 0 16px var(--glow)!important}
         @keyframes transitionPulse{
-            0%,100%{transform:scale(1);box-shadow:0 10px 32px rgba(160,107,255,.2)}
-            50%{transform:scale(1.05);box-shadow:0 14px 44px rgba(160,107,255,.34)}
+            0%,100%{transform:scale(1);box-shadow:0 10px 32px rgba(168,85,247,.2)}
+            50%{transform:scale(1.05);box-shadow:0 14px 44px rgba(168,85,247,.34)}
         }
 
         @media (prefers-reduced-motion:reduce){.notes-ambient .blob{animation:none}}
@@ -1168,6 +1322,44 @@ if (
             </div>
         </section>
 
+        <section class="top-rated-section" aria-labelledby="topRatedHeading">
+
+            <div class="section-heading">
+                <div>
+                    <h2 id="topRatedHeading">Top-Rated Materials</h2>
+                    <p>The six study materials rated highest by students.</p>
+                </div>
+            </div>
+
+            <?php if (!empty($topNotes)): ?>
+                <div class="top-rated-grid">
+                    <?php foreach ($topNotes as $index => $topNote): ?>
+                        <a class="top-note-card" href="note_view.php?note_id=<?= (int) $topNote['id']; ?>">
+                            <div class="top-note-head">
+                                <span class="top-note-rank">#<?= (int) ($index + 1); ?></span>
+                                <span class="top-note-institute"><?= e($topNote['institute'] ?: 'General'); ?></span>
+                            </div>
+
+                            <div class="top-note-title"><?= e($topNote['title']); ?></div>
+
+                            <div class="top-note-rating">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"></path></svg>
+                                <?= number_format((float) $topNote['average_rating'], 1); ?> / 5
+                                <span>(<?= (int) $topNote['rating_count']; ?> ratings)</span>
+                            </div>
+
+                            <span class="top-note-open">Open material →</span>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            <?php else: ?>
+                <div class="top-rated-empty">
+                    No rated materials yet. Be the first to rate a note after browsing your institute.
+                </div>
+            <?php endif; ?>
+
+        </section>
+
         <div class="bottom-note">
             <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"></path>
@@ -1335,6 +1527,25 @@ if (
 </script>
 
     <script src="../assets/dashboard-theme-body.js" defer></script>
+    <?php if ($pointsNotice !== ''): ?>
+    <script>
+        window.addEventListener('load', function () {
+            if (window.Swal) {
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    icon: 'success',
+                    title: <?= json_encode($pointsNotice, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,
+                    showConfirmButton: false,
+                    timer: 3500,
+                    timerProgressBar: true,
+                    background: '#1a1233',
+                    color: '#faf7ff'
+                });
+            }
+        });
+    </script>
+    <?php endif; ?>
 
 <?php include __DIR__ . '/student_guide.php'; ?>
 </body>

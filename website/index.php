@@ -4,19 +4,49 @@
 $scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
 $base = ($scriptDir === '/' || $scriptDir === '.') ? '' : rtrim(dirname($scriptDir), '/');
 $year = date('Y');
+require_once __DIR__ . '/../includes/site_url.php';
+
+$canonical = ns_public_url('');
+$ogImage = ns_public_url('assets/icon-512-maskable.png');
+$ogDescription = 'NoteSphere — one academic workspace for shared class notes, messaging, and student support at Colegio de Montalban.';
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#080713">
-    <meta name="description" content="NoteSphere — one academic workspace for class notes, announcements, messaging, and student support at Colegio de Montalban.">
+    <meta name="theme-color" content="#0b0718">
+    <meta name="description" content="NoteSphere — one academic workspace for shared class notes, messaging, and student support at Colegio de Montalban.">
     <meta name="application-name" content="NoteSphere">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="NoteSphere">
     <title>NoteSphere | Colegio de Montalban</title>
+    <link rel="canonical" href="<?= htmlspecialchars($canonical, ENT_QUOTES, 'UTF-8') ?>">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="NoteSphere">
+    <meta property="og:title" content="NoteSphere | Colegio de Montalban">
+    <meta property="og:description" content="<?= htmlspecialchars($ogDescription, ENT_QUOTES, 'UTF-8') ?>">
+    <meta property="og:url" content="<?= htmlspecialchars($canonical, ENT_QUOTES, 'UTF-8') ?>">
+    <meta property="og:image" content="<?= htmlspecialchars($ogImage, ENT_QUOTES, 'UTF-8') ?>">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="NoteSphere | Colegio de Montalban">
+    <meta name="twitter:description" content="<?= htmlspecialchars($ogDescription, ENT_QUOTES, 'UTF-8') ?>">
+    <meta name="twitter:image" content="<?= htmlspecialchars($ogImage, ENT_QUOTES, 'UTF-8') ?>">
+    <script type="application/ld+json">
+        <?= json_encode([
+            '@context' => 'https://schema.org',
+            '@type' => 'WebSite',
+            'name' => 'NoteSphere',
+            'url' => $canonical,
+            'description' => $ogDescription,
+            'publisher' => [
+                '@type' => 'EducationalOrganization',
+                'name' => 'Colegio de Montalban'
+            ]
+        ], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>
+    </script>
     <link rel="manifest" href="<?= $base ?>/manifest.json">
     <link rel="icon" type="image/png" href="<?= $base ?>/assets/icon-512-maskable.png?v=8">
     <link rel="apple-touch-icon" href="<?= $base ?>/assets/icon-512-maskable.png?v=8">
@@ -26,48 +56,62 @@ $year = date('Y');
     <script>document.documentElement.classList.add('js');</script>
     <style>
         :root {
-            --bg:#080713; --bg-soft:#0c0a1c; --panel:rgba(255,255,255,.035);
-            --panel-solid:#14112a; --text:#f8f6ff; --muted:#a7a2c3; --muted-strong:#d8d3ec;
-            --line:rgba(255,255,255,.10); --line-strong:rgba(255,255,255,.18);
-            --grid:rgba(255,255,255,.035);
-            --pink:#ff6eb4; --violet:#a06bff; --blue:#4cc9ff;
-            --gradient:linear-gradient(105deg,#ff6eb4 0%,#a06bff 50%,#4cc9ff 100%);
-            --glow:rgba(160,107,255,.35);
-            --radius:22px; --radius-sm:14px; --container:1180px;
+            --bg:#0b0718; --bg-soft:#130d28; --panel:rgba(255,255,255,.045);
+            --panel-solid:#1a1233; --text:#faf7ff; --muted:#b9aed6; --muted-strong:#e4d9f7;
+            --line:rgba(168,85,247,.22); --line-strong:rgba(236,72,153,.34);
+            --grid:rgba(183,148,244,.055);
+            --pink:#ec4899; --violet:#8b5cf6; --blue:#3b82f6;
+            --primary:#8b5cf6; --accent:#a855f7;
+            --gradient:linear-gradient(120deg,#8b5cf6 0%,#ec4899 52%,#3b82f6 100%);
+            --glow:rgba(139,92,246,.28);
+            --radius:18px; --radius-sm:12px; --container:1180px;
             --font:'Plus Jakarta Sans',system-ui,sans-serif;
-            --shadow:0 24px 60px rgba(4,2,16,.45);
+            --shadow:0 12px 32px rgba(5,2,16,.42);
         }
         [data-theme="light"] {
-            --bg:#f7f5ff; --bg-soft:#f0edfb; --panel:rgba(255,255,255,.74);
+            --bg:#f8f5ff; --bg-soft:#f1ebfb; --panel:#ffffff;
             --panel-solid:#ffffff; --text:#1b1533; --muted:#66617f; --muted-strong:#453e63;
-            --line:rgba(27,21,51,.11); --line-strong:rgba(27,21,51,.2);
-            --grid:rgba(70,40,120,.055); --glow:rgba(160,107,255,.18);
-            --shadow:0 20px 50px rgba(70,40,140,.12);
+            --line:rgba(124,58,237,.14); --line-strong:rgba(124,58,237,.24);
+            --grid:rgba(124,58,237,.05); --glow:rgba(124,58,237,.16);
+            --pink:#db2777; --violet:#7c3aed; --blue:#2563eb;
+            --primary:#7c3aed; --accent:#7c3aed;
+            --gradient:linear-gradient(120deg,#7c3aed 0%,#db2777 52%,#2563eb 100%);
+            --shadow:0 10px 28px rgba(76,29,149,.10);
+        }
+        [data-theme="dark"] {
+            --bg:#0b0718; --bg-soft:#130d28; --panel:rgba(255,255,255,.045);
+            --panel-solid:#1a1233; --text:#faf7ff; --muted:#b9aed6; --muted-strong:#e4d9f7;
+            --line:rgba(168,85,247,.22); --line-strong:rgba(236,72,153,.34);
+            --grid:rgba(183,148,244,.055);
+            --pink:#ec4899; --violet:#8b5cf6; --blue:#3b82f6;
+            --primary:#8b5cf6; --accent:#a855f7;
+            --gradient:linear-gradient(120deg,#8b5cf6 0%,#ec4899 52%,#3b82f6 100%);
+            --glow:rgba(139,92,246,.28);
+            --shadow:0 12px 32px rgba(5,2,16,.42);
         }
         *{box-sizing:border-box;margin:0;padding:0}
         html{scroll-behavior:smooth}
         body{min-height:100vh;background:var(--bg);color:var(--text);font-family:var(--font);line-height:1.6;overflow-x:hidden;position:relative;transition:background .3s ease,color .3s ease}
+        ::selection{background:rgba(236,72,153,.38);color:#ffffff}
         a{color:inherit}
         :focus-visible{outline:2px solid var(--violet);outline-offset:3px;border-radius:6px}
+        ::-webkit-scrollbar{width:11px;height:11px}
+        ::-webkit-scrollbar-track{background:var(--bg-soft)}
+        ::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:99px;border:3px solid var(--bg-soft)}
+        ::-webkit-scrollbar-thumb:hover{background:var(--violet)}
         .skip-link{position:fixed;top:-60px;left:16px;z-index:100;padding:10px 16px;border-radius:10px;background:var(--panel-solid);color:var(--text);font-size:.85rem;font-weight:700;text-decoration:none;transition:top .2s ease}
         .skip-link:focus{top:12px}
         .ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
-        .ambient::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,var(--grid) 0 1px,transparent 1px 36px),repeating-linear-gradient(90deg,var(--grid) 0 1px,transparent 1px 36px);mask-image:linear-gradient(to bottom,black,transparent 85%)}
-        .ambient::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% -5%,rgba(160,107,255,.14),transparent 55%)}
-        .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.38;animation:float 10s ease-in-out infinite}
-        .blob.b1{width:420px;height:420px;background:#e33d92;top:-140px;left:-110px}
-        .blob.b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.32}
-        .blob.b3{width:300px;height:300px;background:#8b5cf6;top:44%;left:58%;animation-delay:5s;opacity:.26}
-        [data-theme="light"] .blob{opacity:.2}
-        @keyframes float{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
+        .ambient::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,var(--grid) 0 1px,transparent 1px 36px),repeating-linear-gradient(90deg,var(--grid) 0 1px,transparent 1px 36px);mask-image:linear-gradient(to bottom,#000,transparent 85%)}
+        .ambient::after{content:'';position:absolute;top:-22%;left:50%;width:min(1100px,120vw);height:640px;transform:translateX(-50%);background:radial-gradient(circle at 28% 38%,rgba(139,92,246,.24),transparent 60%),radial-gradient(circle at 68% 28%,rgba(236,72,153,.18),transparent 58%),radial-gradient(circle at 52% 72%,rgba(59,130,246,.14),transparent 62%);filter:blur(6px)}
         .container{width:calc(100% - 48px);max-width:var(--container);margin-inline:auto}
         main{position:relative;z-index:2}
         section[id]{scroll-margin-top:84px}
 
-        /* Header + navigation */
+        /* Header */
         .site-header{position:sticky;top:0;z-index:50;border-bottom:1px solid transparent;transition:background .25s ease,border-color .25s ease,box-shadow .25s ease}
-        .site-header.is-scrolled{background:rgba(8,7,19,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom-color:var(--line);box-shadow:0 12px 34px rgba(0,0,0,.2)}
-        [data-theme="light"] .site-header.is-scrolled{background:rgba(247,245,255,.85)}
+        .site-header.is-scrolled{background:rgba(11,7,24,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom-color:var(--line);box-shadow:0 8px 25px rgba(0,0,0,.22)}
+        [data-theme="light"] .site-header.is-scrolled{background:rgba(248,245,255,.95)}
         .header-inner{display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:74px}
         .brand{display:inline-flex;align-items:center;gap:11px;text-decoration:none;color:var(--text);flex-shrink:0}
         .brand img{width:38px;height:38px;filter:drop-shadow(0 5px 12px var(--glow))}
@@ -76,77 +120,78 @@ $year = date('Y');
         .nav{display:flex;align-items:center;gap:4px}
         .nav a{padding:9px 13px;border-radius:10px;color:var(--muted-strong);font-size:.84rem;font-weight:600;text-decoration:none;transition:color .2s ease,background .2s ease}
         .nav a:hover{color:var(--text);background:var(--panel)}
-        .nav-actions{display:flex;align-items:center;gap:9px}
-        .icon-btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--muted-strong);font-family:inherit;font-size:.78rem;font-weight:700;cursor:pointer;transition:color .2s ease,border-color .2s ease,background .2s ease}
-        .icon-btn:hover{color:var(--text);border-color:var(--line-strong);background:rgba(160,107,255,.1)}
+        .nav-actions{display:flex;align-items:center;gap:8px}
+        .nav-auth{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 15px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:.8rem;font-weight:800;text-decoration:none;white-space:nowrap;transition:color .2s ease,border-color .2s ease,background .2s ease}
+        .nav-auth-login{background:transparent;color:var(--text)}
+        .nav-auth-login:hover{border-color:var(--accent);color:var(--accent)}
+        .nav-auth-register{background:var(--gradient);border-color:transparent;color:#ffffff}
+        .nav-auth-register:hover{filter:brightness(1.1)}
+        .nav-mobile-auth{display:none}
+        .icon-btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--muted-strong);font-family:inherit;font-size:.78rem;font-weight:700;cursor:pointer;transition:color .2s ease,border-color .2s ease,background .2s ease}
+        .icon-btn:hover{color:var(--accent);border-color:var(--accent);background:transparent}
         .icon-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
         .nav-toggle{display:none}
 
-        /* Shared UI */
-        .eyebrow{display:inline-flex;align-items:center;gap:9px;padding:7px 13px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--muted-strong);font-size:.66rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
-        .eyebrow-dot{width:7px;height:7px;border-radius:50%;background:var(--pink);box-shadow:0 0 0 4px rgba(255,110,180,.14)}
-        .gradient-text{background:var(--gradient);-webkit-background-clip:text;background-clip:text;color:transparent}
-        .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:14px 24px;border:1px solid transparent;border-radius:13px;font-family:inherit;font-size:.88rem;font-weight:800;cursor:pointer;text-decoration:none;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease,background .2s ease,filter .2s ease}
-        .btn:hover{transform:translateY(-2px)}
+        /* Shared */
+        .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:12px 22px;border:1px solid transparent;border-radius:10px;font-family:inherit;font-size:.85rem;font-weight:800;cursor:pointer;text-decoration:none;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease,background .2s ease,filter .2s ease}
+        .btn:hover{transform:translateY(-1px)}
         .btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-        .btn-primary{background:var(--gradient);color:#160a24;box-shadow:0 14px 38px var(--glow)}
-        .btn-primary:hover{filter:brightness(1.08);box-shadow:0 18px 46px rgba(160,107,255,.45)}
+        .btn-primary{background:var(--gradient);color:#ffffff;box-shadow:0 8px 25px var(--glow)}
+        .btn-primary:hover{filter:brightness(1.1)}
         .section{padding:100px 0}
         .section-alt{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg-soft)}
         .section-head{max-width:700px;margin:0 auto 46px;text-align:center}
-        .section-head h2{margin:18px 0 14px;font-size:clamp(1.9rem,3.6vw,3.05rem);font-weight:800;letter-spacing:-.045em;line-height:1.1}
+        .section-head h2{margin:0 0 14px;font-size:clamp(1.9rem,3.6vw,3.05rem);font-weight:800;letter-spacing:-.045em;line-height:1.1}
         .section-head p{max-width:620px;margin:0 auto;color:var(--muted);font-size:.94rem;line-height:1.75}
         .reveal{opacity:1;transform:none}
-        .js .reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease,transform .65s ease}
-        .js .reveal.is-visible{opacity:1;transform:none}
+        .js .reveal{opacity:1;transform:none}
 
         /* Hero */
-        .hero{padding:96px 0 40px;text-align:center}
-        .hero h1{margin:24px auto 22px;max-width:880px;font-size:clamp(2.7rem,5.6vw,4.8rem);font-weight:800;letter-spacing:-.055em;line-height:1.02}
-        .hero-lead{max-width:600px;margin:0 auto 32px;color:var(--muted-strong);font-size:1.02rem;line-height:1.75}
-        .hero-actions{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap}
-        .hero-note{margin-top:16px;color:var(--muted);font-size:.8rem}
-        .trust-row{display:flex;justify-content:center;gap:38px;flex-wrap:wrap;margin:52px auto 0}
-        .trust-row div{min-width:100px}
-        .trust-row strong{display:block;font-size:1.6rem;font-weight:800;letter-spacing:-.04em;line-height:1.2}
-        .trust-row span{color:var(--muted);font-size:.74rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+        .hero{padding:104px 0 48px;text-align:center}
+        .hero h1{margin:0 auto 22px;max-width:900px;font-size:clamp(2.7rem,5.6vw,4.8rem);font-weight:800;letter-spacing:-.055em;line-height:1.02}
+        .hero-lead{max-width:620px;margin:0 auto;color:var(--muted-strong);font-size:1.02rem;line-height:1.75}
+        .hero-note{margin-top:26px;color:var(--muted);font-size:.8rem;font-weight:600}
+        .hero-note span{display:inline-block;width:7px;height:7px;margin-right:9px;border-radius:50%;background:var(--pink);vertical-align:middle}
 
-        /* Features */
-        .feature-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
-        .feature-card{position:relative;overflow:hidden;padding:26px 24px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);transition:transform .25s ease,border-color .25s ease,background .25s ease,box-shadow .25s ease}
-        .feature-card:hover,.feature-card[open]{border-color:rgba(160,107,255,.42);background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.1),transparent 62%),var(--panel);transform:translateY(-4px);box-shadow:var(--shadow)}
-        .feature-card summary{display:flex;flex-direction:column;align-items:center;gap:14px;list-style:none;cursor:pointer;text-align:center}
-        .feature-card summary::-webkit-details-marker{display:none}
-        .feature-icon{display:grid;place-items:center;width:52px;height:52px;border:1px solid rgba(255,110,180,.28);border-radius:15px;background:linear-gradient(140deg,rgba(255,110,180,.14),rgba(76,201,255,.1));color:var(--pink)}
-        .feature-icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-        .feature-title{font-size:1.02rem;font-weight:800;letter-spacing:-.025em;line-height:1.3}
-        .feature-card p{margin-top:16px;color:var(--muted);font-size:.84rem;line-height:1.7}
-        .feature-card ol{margin-top:12px;padding-left:20px;color:var(--muted-strong);font-size:.8rem;line-height:1.75;text-align:left}
-        .feature-card ol li::marker{color:var(--pink);font-weight:800}
-        .chevron{width:16px;height:16px;color:var(--violet);transition:transform .25s ease}
-        .feature-card[open] .chevron{transform:rotate(180deg)}
-        .hint{display:block;margin-top:4px;color:var(--muted);font-size:.68rem;font-weight:600}
-        .feature-card[open] .hint{display:none}
+        /* Features: intro + stacked rows */
+        .feature-layout{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:56px;align-items:start}
+        .feature-intro{position:sticky;top:120px}
+        .feature-intro h2{font-size:clamp(1.9rem,3.4vw,2.8rem);font-weight:800;letter-spacing:-.045em;line-height:1.1;margin-bottom:18px}
+        .feature-intro p{max-width:42ch;color:var(--muted);font-size:.95rem;line-height:1.75}
+        .feature-intro .feature-count{display:block;margin-top:26px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted-strong);font-size:.8rem;font-weight:700}
+        .feature-list{display:grid;gap:12px}
+        .feature-row{overflow:hidden;padding:0 22px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease}
+        .feature-row:hover,.feature-row[open]{border-color:var(--accent);box-shadow:var(--shadow);transform:translateY(-2px)}
+        .feature-row summary{display:flex;align-items:center;gap:16px;min-height:84px;list-style:none;cursor:pointer}
+        .feature-row summary::-webkit-details-marker{display:none}
+        .feature-icon{display:grid;place-items:center;width:44px;height:44px;flex-shrink:0;border:1px solid var(--line-strong);border-radius:12px;background:rgba(139,92,246,.12);color:var(--accent)}
+        .feature-icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+        .feature-title{flex:1;font-size:1.02rem;font-weight:800;letter-spacing:-.025em;line-height:1.3}
+        .chevron{width:16px;height:16px;flex-shrink:0;color:var(--violet);transition:transform .25s ease}
+        .feature-row[open] .chevron{transform:rotate(180deg)}
+        .feature-body{padding:0 0 22px 60px}
+        .feature-body p{color:var(--muted);font-size:.86rem;line-height:1.7}
+        .feature-body ol{margin-top:12px;padding-left:20px;color:var(--muted-strong);font-size:.8rem;line-height:1.8}
+        .feature-body ol li::marker{color:var(--pink);font-weight:800}
 
         /* Roles */
-        .role-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
+        .role-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
         .role-card{display:flex;flex-direction:column;padding:28px 26px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);transition:transform .25s ease,border-color .25s ease}
-        .role-card:hover{transform:translateY(-4px);border-color:rgba(76,201,255,.4)}
-        .role-card-featured{border-color:rgba(160,107,255,.42);background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.14),transparent 58%),var(--panel);box-shadow:var(--shadow)}
+        .role-card:hover{transform:translateY(-2px);border-color:var(--accent)}
         .role-card-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
-        .role-avatar{display:grid;place-items:center;width:48px;height:48px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(140deg,rgba(255,110,180,.12),rgba(76,201,255,.1))}
-        .role-avatar svg{width:23px;height:23px;fill:none;stroke:var(--violet);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+        .role-avatar{display:grid;place-items:center;width:48px;height:48px;border:1px solid var(--line-strong);border-radius:12px;background:rgba(139,92,246,.12)}
+        .role-avatar svg{width:23px;height:23px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
         .role-badge{padding:5px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted-strong);font-size:.58rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
-        .role-badge-lock{border-color:rgba(255,110,180,.32);background:rgba(255,110,180,.09);color:var(--pink)}
+        .role-badge-lock{border-color:var(--line);background:transparent;color:var(--muted-strong)}
         .role-card h3{margin-bottom:11px;font-size:1.35rem;font-weight:800;letter-spacing:-.035em}
         .role-description{min-height:78px;margin-bottom:19px;color:var(--muted);font-size:.84rem;line-height:1.7}
         .role-list{display:grid;gap:10px;margin-bottom:4px;list-style:none}
         .role-list li{position:relative;padding-left:23px;color:var(--muted-strong);font-size:.78rem;line-height:1.55}
-        .role-list li::before{content:"\2713";position:absolute;top:0;left:0;background:var(--gradient);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:.76rem;font-weight:800}
+        .role-list li::before{content:"\2713";position:absolute;top:0;left:0;color:var(--accent);font-size:.76rem;font-weight:800}
 
         /* Install */
-        .install-card{max-width:640px;margin-inline:auto;text-align:center;padding:38px;border:1px solid rgba(160,107,255,.3);border-radius:28px;background:radial-gradient(circle at 15% 10%,rgba(255,110,180,.12),transparent 45%),radial-gradient(circle at 85% 90%,rgba(76,201,255,.12),transparent 45%),var(--panel);box-shadow:var(--shadow)}
-        .install-card h2{margin:16px 0 12px;font-size:clamp(1.6rem,3vw,2.3rem);font-weight:800;letter-spacing:-.04em;line-height:1.15}
+        .install-card{max-width:640px;margin-inline:auto;text-align:center;padding:38px;border:1px solid var(--line);border-radius:18px;background:var(--panel);box-shadow:var(--shadow)}
+        .install-card h2{margin:0 0 12px;font-size:clamp(1.6rem,3vw,2.3rem);font-weight:800;letter-spacing:-.04em;line-height:1.15}
         .install-card p{color:var(--muted);font-size:.9rem;line-height:1.75}
         .platform-list{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:24px 0 4px}
         .platform{display:inline-flex;align-items:center;gap:8px;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--text);font-size:.76rem;font-weight:700;white-space:nowrap}
@@ -170,6 +215,9 @@ $year = date('Y');
             .nav{position:absolute;top:100%;left:16px;right:16px;display:none;flex-direction:column;align-items:stretch;gap:2px;padding:12px;border:1px solid var(--line);border-radius:18px;background:var(--panel-solid);box-shadow:var(--shadow)}
             .nav.is-open{display:flex}
             .nav a{padding:12px 14px;font-size:.9rem}
+            .feature-layout{grid-template-columns:1fr;gap:30px}
+            .feature-intro{position:static}
+            .feature-intro p{max-width:65ch}
             .role-grid{grid-template-columns:1fr}
             .role-description{min-height:0}
             .install-card{padding:28px}
@@ -178,10 +226,16 @@ $year = date('Y');
             .container{width:calc(100% - 36px)}
             .hero{padding-top:70px}
             .section{padding:76px 0}
-            .trust-row{gap:22px}
             .theme-toggle-label{display:none}
             .icon-btn{padding:0 11px}
-            .hero-actions .btn{width:100%;max-width:340px}
+            .nav-auth{min-height:38px;padding:0 12px;font-size:.75rem}
+            .feature-row{padding:0 16px}
+            .feature-body{padding-left:0}
+            .install-card{padding:24px 18px}
+        }
+        @media (max-width:560px){
+            .nav-actions .nav-auth-login{display:none}
+            .nav .nav-mobile-auth{display:none}
         }
         @media (prefers-reduced-motion:reduce){
             html{scroll-behavior:auto}
@@ -194,7 +248,7 @@ $year = date('Y');
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
-    <div class="ambient" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
+    <div class="ambient" aria-hidden="true"></div>
 
     <header class="site-header" id="siteHeader">
         <div class="container header-inner">
@@ -206,8 +260,12 @@ $year = date('Y');
                 <a href="#features">Features</a>
                 <a href="#roles">For everyone</a>
                 <a href="#install">Install</a>
+                <a class="nav-auth nav-auth-login nav-mobile-auth" href="../auth/login.php">Log in</a>
+                <a class="nav-auth nav-auth-register nav-mobile-auth" href="../auth/register.php">Register</a>
             </nav>
             <div class="nav-actions">
+                <a class="nav-auth nav-auth-login" href="../auth/login.php">Log in</a>
+                <a class="nav-auth nav-auth-register" href="../auth/register.php">Register</a>
                 <button class="icon-btn" id="themeToggle" type="button" aria-label="Switch to light mode" title="Switch to light mode">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
                     <span class="theme-toggle-label">Light mode</span>
@@ -222,52 +280,83 @@ $year = date('Y');
     <main id="main">
         <section class="hero">
             <div class="container">
-                <span class="eyebrow"><span class="eyebrow-dot"></span>Academic Workspace</span>
-                <h1>Your academic workspace, <span class="gradient-text">all in one sphere.</span></h1>
-                <p class="hero-lead">NoteSphere brings class notes, professor announcements, messaging, and student support together for the Colegio de Montalban community.</p>
-                <div class="hero-actions">
-                    <a class="btn btn-primary" href="<?= $base ?>/portal.php">
-                        Open System
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
-                    </a>
-                </div>
-                <p class="hero-note">📱 Installable as a PWA — access your notes anytime, on any device.</p>
-                <div class="trust-row" aria-label="At a glance">
-                    <div><strong class="gradient-text">5</strong><span>core features</span></div>
-                    <div><strong class="gradient-text">3</strong><span>user roles</span></div>
-                    <div><strong class="gradient-text">1</strong><span>shared space</span></div>
-                </div>
+                <h1>Your academic workspace, all in one sphere.</h1>
+                <p class="hero-lead">NoteSphere brings shared class notes, messaging, and student support together for the Colegio de Montalban community.</p>
+                <p class="hero-note"><span aria-hidden="true"></span>Installable as a PWA — access your notes anytime, on any device.</p>
             </div>
         </section>
 
         <section class="section" id="features">
             <div class="container">
-                <div class="section-head reveal">
-                    <span class="eyebrow"><span class="eyebrow-dot"></span>Core features</span>
-                    <h2>Everything you need, <span class="gradient-text">in one place.</span></h2>
-                    <p>Choose a feature to see what it does and how to use it, step by step.</p>
-                </div>
-                <div class="feature-grid">
-                    <?php
-                    $features = [
-                        ['title'=>'Notes worth sharing','desc'=>'Upload, review, preview, download, and rate approved notes.','icon'=>'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"></path><polyline points="14 3 14 7 18 7"></polyline>','steps'=>['Go to View Notes and choose your Institute.','Choose Upload, then fill in the title and description.','Submit your note for admin review.','Once approved, browse, preview, download and rate it.']],
-                        ['title'=>'Announcements','desc'=>'Professors post important updates by course and section.','icon'=>'<path d="M3 11l18-5v12L3 13v-2z"></path><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"></path>','steps'=>['Your professor creates an announcement.','They select the institute, course, and section.','You get notified as soon as it is posted.','View it and dismiss it once you have read it.']],
-                        ['title'=>'Messaging','desc'=>'Direct and group conversations with attachments.','icon'=>'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>','steps'=>['Open Messages from the portal.','Start a direct chat or join a group conversation.','Send text messages and share attachments.']],
-                        ['title'=>'Help board','desc'=>'Ask questions and get notified when someone replies.','icon'=>'<circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line>','steps'=>['Post your question on the Help Board.','Professors and peers can reply with answers.','Mark your question resolved when done.']],
-                        ['title'=>'Feedback','desc'=>'Ratings and satisfaction feedback for admins.','icon'=>'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>','steps'=>['Rate a note after reading it.','Submit the satisfaction survey.','Admins review the aggregated results.']],
-                    ];
-                    foreach ($features as $f): ?>
-                    <details class="feature-card reveal">
-                        <summary>
-                            <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $f['icon'] ?></svg></span>
-                            <span class="feature-title"><?= htmlspecialchars($f['title']) ?></span>
-                            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-                            <span class="hint">Tap to see how it works</span>
-                        </summary>
-                        <p><?= htmlspecialchars($f['desc']) ?></p>
-                        <ol><?php foreach ($f['steps'] as $s): ?><li><?= htmlspecialchars($s) ?></li><?php endforeach; ?></ol>
-                    </details>
-                    <?php endforeach; ?>
+                <div class="feature-layout">
+                    <div class="feature-intro reveal">
+                        <h2>Everything you need, in one place.</h2>
+                        <p>From finding a reviewer to asking a question, each part of NoteSphere is built around how students actually study together.</p>
+                        <span class="feature-count">Four ways to learn together</span>
+                    </div>
+                    <div class="feature-list">
+                        <details class="feature-row reveal">
+                            <summary>
+                                <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"></path><polyline points="14 3 14 7 18 7"></polyline></svg></span>
+                                <span class="feature-title">Notes worth sharing</span>
+                                <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                            </summary>
+                            <div class="feature-body">
+                                <p>Upload, review, preview, download, and rate approved study notes.</p>
+                                <ol>
+                                    <li>Go to View Notes and choose your institute — ICS, ITE, or IBE.</li>
+                                    <li>Share a note with a title, description, and file.</li>
+                                    <li>An admin reviews it before it becomes visible to everyone.</li>
+                                    <li>Browse, preview, download, and rate notes that are approved.</li>
+                                </ol>
+                            </div>
+                        </details>
+                        <details class="feature-row reveal">
+                            <summary>
+                                <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></span>
+                                <span class="feature-title">Messaging</span>
+                                <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                            </summary>
+                            <div class="feature-body">
+                                <p>Direct and group conversations, with file attachments when you need them.</p>
+                                <ol>
+                                    <li>Open Messages from your dashboard.</li>
+                                    <li>Start a direct chat or join a group conversation.</li>
+                                    <li>Send text and share attachments.</li>
+                                </ol>
+                            </div>
+                        </details>
+                        <details class="feature-row reveal">
+                            <summary>
+                                <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg></span>
+                                <span class="feature-title">Help board</span>
+                                <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                            </summary>
+                            <div class="feature-body">
+                                <p>Ask a question and get notified when someone replies.</p>
+                                <ol>
+                                    <li>Post your question on the Help Board.</li>
+                                    <li>Other students can reply with answers.</li>
+                                    <li>Mark your question resolved when you're done.</li>
+                                </ol>
+                            </div>
+                        </details>
+                        <details class="feature-row reveal">
+                            <summary>
+                                <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg></span>
+                                <span class="feature-title">Your academic profile</span>
+                                <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                            </summary>
+                            <div class="feature-body">
+                                <p>Your institute and account details follow you across every part of the system.</p>
+                                <ol>
+                                    <li>Register with your name, institute, email, and CDM ID.</li>
+                                    <li>Verify your email with a one-time code.</li>
+                                    <li>Update your display and notification settings any time.</li>
+                                </ol>
+                            </div>
+                        </details>
+                    </div>
                 </div>
             </div>
         </section>
@@ -275,9 +364,8 @@ $year = date('Y');
         <section class="section section-alt" id="roles">
             <div class="container">
                 <div class="section-head reveal">
-                    <span class="eyebrow"><span class="eyebrow-dot"></span>Role-based access</span>
-                    <h2>Built for <span class="gradient-text">every role.</span></h2>
-                    <p>Students can access notes on any device, professors on PC or mobile, and admins on desktop.</p>
+                    <h2>Built for every role.</h2>
+                    <p>Students use NoteSphere on any device. Administrators manage the system on desktop.</p>
                 </div>
                 <div class="role-grid">
                     <article class="role-card reveal">
@@ -286,17 +374,8 @@ $year = date('Y');
                             <span class="role-badge">Any device</span>
                         </div>
                         <h3>Student</h3>
-                        <p class="role-description">Access notes, announcements, and messaging on the go or on desktop.</p>
-                        <ul class="role-list"><li>View announcements</li><li>Browse and rate notes</li><li>Message professors</li></ul>
-                    </article>
-                    <article class="role-card role-card-featured reveal">
-                        <div class="role-card-top">
-                            <span class="role-avatar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span>
-                            <span class="role-badge">PC or mobile</span>
-                        </div>
-                        <h3>Professor</h3>
-                        <p class="role-description">Publish and manage academic content for your classes.</p>
-                        <ul class="role-list"><li>Publish announcements</li><li>Review submitted notes</li><li>Set deadlines</li></ul>
+                        <p class="role-description">Access notes, messaging, and the Help Board on the go or on desktop.</p>
+                        <ul class="role-list"><li>Browse and rate notes</li><li>Message other users</li><li>Ask on the Help Board</li></ul>
                     </article>
                     <article class="role-card reveal">
                         <div class="role-card-top">
@@ -314,24 +393,21 @@ $year = date('Y');
         <section class="section" id="install">
             <div class="container">
                 <div class="install-card reveal">
-                    <div>
-                        <span class="eyebrow"><span class="eyebrow-dot"></span>Take it with you</span>
-                        <h2>Use NoteSphere like an <span class="gradient-text">app.</span></h2>
-                        <p>Install it on your phone or computer for quick access — no app store needed. Your notes stay a tap away.</p>
-                        <div class="platform-list" aria-label="Supported platforms">
-                            <span class="platform"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"></rect><path d="M11 18h2"></path></svg>Android <small>Chrome</small></span>
-                            <span class="platform"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"></rect><path d="M11 18h2"></path></svg>iPhone / iPad <small>Safari</small></span>
-                            <span class="platform"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg>Windows <small>Chrome / Edge</small></span>
-                            <span class="platform"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 12a4 4 0 0 0 4-4 4 4 0 0 0-4-4 4 4 0 0 0-3.5 2M9 20a5 5 0 0 1-5-5 5 5 0 0 1 5-5h1a4 4 0 0 1 4 4 4 4 0 0 1-4 4H9z"></path></svg>macOS <small>Chrome / Edge</small></span>
-                        </div>
-                        <div class="install-actions">
-                            <button class="btn btn-primary" id="installAppBtn" type="button">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"></path></svg>
-                                <span id="installBtnLabel">Install app</span>
-                            </button>
-                        </div>
-                        <p class="install-status" id="installStatus" role="status" aria-live="polite">One tap and you're all set.</p>
+                    <h2>Use NoteSphere like an app.</h2>
+                    <p>Install it on your phone or computer for quick access — no app store needed. Your notes stay a tap away.</p>
+                    <div class="platform-list" aria-label="Supported platforms">
+                        <span class="platform"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"></rect><path d="M11 18h2"></path></svg>Android <small>Chrome</small></span>
+                        <span class="platform"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"></rect><path d="M11 18h2"></path></svg>iPhone / iPad <small>Safari</small></span>
+                        <span class="platform"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg>Windows <small>Chrome / Edge</small></span>
+                        <span class="platform"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 12a4 4 0 0 0 4-4 4 4 0 0 0-4-4 4 4 0 0 0-3.5 2M9 20a5 5 0 0 1-5-5 5 5 0 0 1 5-5h1a4 4 0 0 1 4 4 4 4 0 0 1-4 4H9z"></path></svg>macOS <small>Chrome / Edge</small></span>
                     </div>
+                    <div class="install-actions">
+                        <button class="btn btn-primary" id="installAppBtn" type="button">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"></path></svg>
+                            <span id="installBtnLabel">Install app</span>
+                        </button>
+                    </div>
+                    <p class="install-status" id="installStatus" role="status" aria-live="polite">One tap and you're all set.</p>
                 </div>
             </div>
         </section>

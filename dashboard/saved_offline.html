@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#0b0718">
+    <title>Saved Offline | NoteSphere</title>
+    <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('notesphere-theme') || localStorage.getItem('notesphere_theme') || 'light';
+                document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
+            } catch (e) {
+                document.documentElement.setAttribute('data-theme', 'light');
+            }
+        })();
+    </script>
+    <style>
+        :root{color-scheme:dark light;--bg:#0b0718;--text:#faf7ff;--muted:#b9aed6;--card:#1a1233;--line:rgba(168,85,247,.22);--accent:#a855f7;--accent-soft:rgba(139,92,246,.18)}
+        html[data-theme="light"]{--bg:#f8f5ff;--text:#1b1533;--muted:#66617f;--card:#ffffff;--line:rgba(124,58,237,.16);--accent:#7c3aed;--accent-soft:rgba(124,58,237,.1);color-scheme:light}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{min-height:100vh;padding:26px 18px 46px;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.55}
+        .wrap{max-width:760px;margin:0 auto}
+        .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px;flex-wrap:wrap}
+        h1{font-size:1.55rem;letter-spacing:-.03em}
+        .back{width:40px;height:40px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;color:var(--text);text-decoration:none;font-size:18px;background:var(--card)}
+        .sub{color:var(--muted);font-size:.84rem;margin:6px 0 18px;max-width:52ch}
+        .list{display:grid;gap:10px}
+        .item{padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+        .item h2{font-size:.98rem;margin-bottom:4px;overflow-wrap:anywhere}
+        .meta{color:var(--muted);font-size:.74rem;margin-bottom:10px}
+        .badge{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:.62rem;font-weight:800}
+        .actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+        button{min-height:38px;padding:8px 13px;border:1px solid var(--line);border-radius:9px;background:transparent;color:var(--text);font:700 .78rem inherit;cursor:pointer}
+        button.primary{border:0;background:linear-gradient(120deg,#8b5cf6,#ec4899,#3b82f6);color:#fff}
+        button.danger{color:#ef4444;border-color:rgba(239,68,68,.35)}
+        .empty{padding:30px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);text-align:center;font-size:.86rem}
+        @media(max-width:560px){button{flex:1;padding-left:9px;padding-right:9px}.actions{display:flex}}
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <div class="top">
+            <a class="back" href="view_notes_institutes.php" aria-label="Back" title="Back">←</a>
+            <h1>Saved Offline</h1>
+            <button type="button" id="clearAll" class="danger">Clear all</button>
+        </div>
+
+        <p class="sub">Notes you saved on this device. They stay in this browser only; opening, downloading, or removing a copy works without a connection.</p>
+
+        <div class="list" id="savedList"></div>
+    </div>
+
+    <script src="../assets/offline-notes.js"></script>
+    <script>
+    (function () {
+        'use strict';
+
+        var listEl = document.getElementById('savedList');
+        var clearAllBtn = document.getElementById('clearAll');
+
+        function escapeHtml(value) {
+            return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+                return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'})[ch];
+            });
+        }
+
+        async function render() {
+            var rows = await window.NoteSphereOffline.list();
+
+            if (!rows.length) {
+                listEl.innerHTML = '<div class="empty">No offline notes yet. Save a note from its 3-dot menu (Copy Note Link → Save to Offline).</div>';
+                clearAllBtn.disabled = true;
+                return;
+            }
+
+            clearAllBtn.disabled = false;
+            listEl.innerHTML = rows.map(function (note) {
+                var meta = [note.institute, note.uploader, note.fileName].filter(Boolean).join(' · ');
+                var hasFile = Boolean(note.blob);
+                return '' +
+                    '<article class="item">' +
+                        '<h2>' + escapeHtml(note.title || 'Note') + '</h2>' +
+                        '<div class="meta">' + escapeHtml(meta) + (note.extension ? '<span class="badge">' + escapeHtml(note.extension) + '</span>' : '') + '</div>' +
+                        '<div class="meta">' + escapeHtml(note.description || '') + '</div>' +
+                        '<div class="actions">' +
+                            '<button class="primary" type="button" data-open="' + Number(note.id) + '">' + (hasFile ? 'Open' : 'Open info') + '</button>' +
+                            '<button type="button" data-download="' + Number(note.id) + '"' + (hasFile ? '' : ' disabled') + '>Download</button>' +
+                            '<button type="button" class="danger" data-remove="' + Number(note.id) + '">Remove</button>' +
+                        '</div>' +
+                    '</article>';
+            }).join('');
+        }
+
+        listEl.addEventListener('click', async function (event) {
+            var openBtn = event.target.closest && event.target.closest('[data-open]');
+            var downloadBtn = event.target.closest && event.target.closest('[data-download]');
+            var removeBtn = event.target.closest && event.target.closest('[data-remove]');
+
+            if (openBtn || downloadBtn || removeBtn) {
+                var id = Number((openBtn || downloadBtn || removeBtn).dataset[openBtn ? 'open' : (downloadBtn ? 'download' : 'remove')]);
+                var rows = await window.NoteSphereOffline.list();
+                var note = rows.find(function (n) { return Number(n.id) === id; });
+
+                if (removeBtn) {
+                    await window.NoteSphereOffline.remove(id);
+                    await render();
+                    return;
+                }
+
+                if (note) {
+                    if (note.blob) {
+                        window.NoteSphereOffline.openCopy(note, Boolean(downloadBtn));
+                    } else if (openBtn && note.url) {
+                        window.location.href = note.url; // only works when online
+                    }
+                }
+            }
+        });
+
+        clearAllBtn.addEventListener('click', async function () {
+            var rows = await window.NoteSphereOffline.list();
+            await Promise.all(rows.map(function (n) { return window.NoteSphereOffline.remove(n.id); }));
+            await render();
+        });
+
+        render();
+        window.NoteSphereOffline.registerOfflineShell();
+    })();
+    </script>
+</body>
+</html>

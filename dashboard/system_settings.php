@@ -21,7 +21,7 @@ $currentUserId = (int) $_SESSION['user_id'];
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#080713">
+    <meta name="theme-color" content="#111827">
     <title>System Settings | NoteSphere</title>
     <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,11 +31,10 @@ $currentUserId = (int) $_SESSION['user_id'];
     (function () {
         try {
             var theme = localStorage.getItem('notesphere-theme') || localStorage.getItem('notesphere_theme');
-            if (theme === 'light') {
-                document.documentElement.setAttribute('data-theme', 'light');
-                document.documentElement.classList.remove('dark-mode');
-                document.documentElement.classList.add('light-mode');
-            }
+            var isDark = theme === 'dark';
+            document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+            document.documentElement.classList.toggle('dark-mode', isDark);
+            document.documentElement.classList.toggle('light-mode', !isDark);
         } catch (e) {}
     })();
     </script>
@@ -49,25 +48,25 @@ $currentUserId = (int) $_SESSION['user_id'];
         .ss-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;animation:ssFloat 10s ease-in-out infinite}
         .ss-ambient .b1{width:420px;height:420px;background:#e33d92;top:-140px;left:8%}
         .ss-ambient .b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.26}
-        .ss-ambient .b3{width:300px;height:300px;background:#8b5cf6;top:45%;left:52%;animation-delay:5s;opacity:.2}
+        .ss-ambient .b3{width:300px;height:300px;background:#a855f7;top:45%;left:52%;animation-delay:5s;opacity:.2}
         @keyframes ssFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
 
-        body > .close-button,body > main{position:relative;z-index:1}
-        .page{width:min(1080px,calc(100% - 40px));margin:0 auto;padding:76px 0 40px}
-        .page-heading::before{content:'PREFERENCES';display:inline-block;margin-bottom:12px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.04);color:var(--muted-strong);font-size:.64rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+        body > .close-button{position:fixed!important;top:calc(20px + env(safe-area-inset-top, 0px))!important;left:calc(20px + env(safe-area-inset-left, 0px))!important;z-index:50!important}
+        body > main{position:relative;z-index:1}
+        .page{width:min(1080px,calc(100% - 40px));margin:0 auto;padding:88px 0 40px}
         .page-heading h1{font-size:clamp(1.9rem,4vw,2.8rem)!important;font-weight:800!important;letter-spacing:-.045em;line-height:1.1}
         .page-heading p{color:var(--muted)!important;line-height:1.7}
         .section-title{margin:28px 0 14px;font-size:.78rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-strong)}
 
         .settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
-        .settings-card{display:block;text-decoration:none;padding:26px;border:1px solid var(--line)!important;border-radius:20px!important;background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.12),transparent 58%),var(--card)!important;box-shadow:0 18px 44px rgba(4,2,16,.3);backdrop-filter:blur(14px);transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease!important}
-        a.settings-card:hover{transform:translateY(-4px)!important;border-color:rgba(160,107,255,.5)!important;box-shadow:0 18px 44px rgba(160,107,255,.16)!important}
-        .settings-icon{display:grid;place-items:center;width:52px;height:52px;margin-bottom:18px;border:1px solid rgba(255,110,180,.28);border-radius:15px;background:linear-gradient(140deg,rgba(255,110,180,.14),rgba(76,201,255,.1));color:var(--pink)}
+        .settings-card{display:block;text-decoration:none;padding:26px;border:1px solid var(--line)!important;border-radius:20px!important;background:radial-gradient(circle at 50% 0%,rgba(168,85,247,.12),transparent 58%),var(--card)!important;box-shadow:0 18px 44px rgba(17,24,39,.3);backdrop-filter:blur(14px);transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease!important}
+        a.settings-card:hover{transform:translateY(-4px)!important;border-color:rgba(168,85,247,.5)!important;box-shadow:0 18px 44px rgba(168,85,247,.16)!important}
+        .settings-icon{display:grid;place-items:center;width:52px;height:52px;margin-bottom:18px;border:1px solid rgba(168,85,247,.28);border-radius:15px;background:linear-gradient(140deg,rgba(168,85,247,.14),rgba(76,201,255,.1));color:var(--pink)}
         .settings-icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
         .settings-card h2{color:var(--text)!important;font-size:1.05rem;font-weight:800;letter-spacing:-.02em;margin-bottom:8px}
         .settings-card p,.hint{color:var(--muted)!important;font-size:.82rem;line-height:1.65}
         .settings-action{display:inline-flex;align-items:center;gap:8px;color:var(--violet)!important;font-size:.8rem;font-weight:800}
-        [data-theme="light"] .settings-action{color:#7c3aed!important}
+        [data-theme="light"] .settings-action{color:#a855f7!important}
 
         .setting-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
         .setting-row:last-child{border-bottom:0}
@@ -80,7 +79,19 @@ $currentUserId = (int) $_SESSION['user_id'];
         .switch input:checked + .switch-slider::before{transform:translateX(22px)}
         .font-select{background:rgba(255,255,255,.05)!important;border:1px solid var(--line-strong)!important;color:var(--text)!important;border-radius:10px;padding:8px 10px;font-family:inherit;font-size:.8rem}
         .font-select option{background:#fff;color:#111}
-        .setting-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:9px 16px;border:0;border-radius:10px;background:var(--gradient)!important;color:#160a24!important;font-family:inherit;font-size:.8rem;font-weight:800;cursor:pointer;box-shadow:0 10px 28px var(--glow)}
+        .theme-presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+        .theme-swatch{width:34px;height:34px;padding:0;border:2px solid transparent;border-radius:10px;cursor:pointer;transition:transform .2s ease,border-color .2s ease}
+        .theme-swatch:hover{transform:translateY(-2px)}
+        .theme-swatch.is-active{border-color:var(--text);box-shadow:0 0 0 3px var(--accent-soft)}
+        .theme-swatch[data-preset="violet"]{background:linear-gradient(120deg,#8b5cf6,#ec4899,#3b82f6)}
+        .theme-swatch[data-preset="aurora"]{background:linear-gradient(120deg,#14b8a6,#3b82f6,#22c55e)}
+        .theme-swatch[data-preset="rose"]{background:linear-gradient(120deg,#f43f5e,#fb7185,#f59e0b)}
+        .theme-swatch[data-preset="ocean"]{background:linear-gradient(120deg,#3b82f6,#06b6d4,#6366f1)}
+        .theme-swatch[data-preset="ember"]{background:linear-gradient(120deg,#f97316,#f43f5e,#facc15)}
+        .theme-swatch[data-preset="forest"]{background:linear-gradient(120deg,#22c55e,#14b8a6,#a3e635)}
+        .theme-swatch[data-preset="midnight"]{background:linear-gradient(120deg,#6366f1,#8b5cf6,#3b82f6)}
+        .theme-swatch[data-preset="ice"]{background:linear-gradient(120deg,#38bdf8,#818cf8,#22d3ee)}
+        .setting-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:9px 16px;border:0;border-radius:10px;background:var(--gradient)!important;color:#ffffff!important;font-family:inherit;font-size:.8rem;font-weight:800;cursor:pointer;box-shadow:0 10px 28px var(--glow)}
         .setting-btn:hover{filter:brightness(1.08);transform:translateY(-2px)}
         .setting-btn[disabled]{opacity:.6;cursor:wait;transform:none;box-shadow:none}
         .status-line{margin-top:10px;color:var(--muted)!important;font-size:.74rem}
@@ -96,34 +107,41 @@ $currentUserId = (int) $_SESSION['user_id'];
 <main class="page">
     <div class="page-heading">
         <h1>System Settings</h1>
-        <p>Manage your display, notifications, dashboard layout, and academic tools.</p>
+        <p>Manage your display and notification preferences.</p>
     </div>
 
-    <div class="section-title">Academic Tools</div>
-    <div class="settings-grid">
-        <a class="settings-card" href="archive_sy.php">
-            <div class="settings-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg></div>
-            <h2>Archive SY</h2>
-            <p>View and manage archived school year records and materials.</p>
-            <span class="settings-action">Open Archive <span aria-hidden="true">→</span></span>
-        </a>
-        <a class="settings-card" href="enrollment_update.php">
-            <div class="settings-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 10v6M2 10l10-5 10 5-10 5z"></path><path d="M6 12v5c3 3 9 3 12 0v-5"></path></svg></div>
-            <h2>Academic Info Update</h2>
-            <p>Update your enrolled subjects, year level, section, and related academic details.</p>
-            <span class="settings-action">Open Settings <span aria-hidden="true">→</span></span>
-        </a>
-    </div>
-
-    <div class="section-title">System Display</div>
+    <div class="section-title" id="appearance">System Display</div>
     <div class="settings-grid">
         <div class="settings-card">
             <div class="settings-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg></div>
             <h2>Appearance</h2>
-            <p>Switch between dark and light mode. Your choice follows you across the whole system.</p>
+            <p>Make your dashboard yours. These design and font choices apply only to your student pages.</p>
+            <div class="setting-row" id="appearanceRow">
+                <div>
+                    <strong>Theme Design</strong>
+                    <span class="theme-presets" aria-label="Choose a theme design">
+                        <button class="theme-swatch" type="button" data-preset="violet" aria-label="Violet Glow" title="Violet Glow"></button>
+                        <button class="theme-swatch" type="button" data-preset="aurora" aria-label="Aurora" title="Aurora"></button>
+                        <button class="theme-swatch" type="button" data-preset="rose" aria-label="Rose" title="Rose"></button>
+                        <button class="theme-swatch" type="button" data-preset="ocean" aria-label="Ocean" title="Ocean"></button>
+                        <button class="theme-swatch" type="button" data-preset="ember" aria-label="Ember" title="Ember"></button>
+                        <button class="theme-swatch" type="button" data-preset="forest" aria-label="Forest" title="Forest"></button>
+                        <button class="theme-swatch" type="button" data-preset="midnight" aria-label="Midnight" title="Midnight"></button>
+                        <button class="theme-swatch" type="button" data-preset="ice" aria-label="Ice" title="Ice"></button>
+                    </span>
+                </div>
+            </div>
             <div class="setting-row">
                 <label for="darkModeSwitch">Dark Mode</label>
-                <label class="switch"><input type="checkbox" id="darkModeSwitch" checked><span class="switch-slider"></span></label>
+                <label class="switch"><input type="checkbox" id="darkModeSwitch"><span class="switch-slider"></span></label>
+            </div>
+            <div class="setting-row">
+                <label for="fontFamilySelect">Font Style</label>
+                <select class="font-select" id="fontFamilySelect">
+                    <option value="jakarta">Plus Jakarta Sans</option>
+                    <option value="inter">Inter</option>
+                    <option value="outfit">Outfit</option>
+                </select>
             </div>
             <div class="setting-row">
                 <label for="fontSizeSelect">Text Size</label>
@@ -155,25 +173,30 @@ $currentUserId = (int) $_SESSION['user_id'];
     const currentUserId = <?php echo (int) $currentUserId; ?>;
     const darkSwitch = document.getElementById('darkModeSwitch');
     const fontSelect = document.getElementById('fontSizeSelect');
+    const fontFamilySelect = document.getElementById('fontFamilySelect');
+    const themeSwatches = Array.from(document.querySelectorAll('.theme-swatch'));
     const notificationBtn = document.getElementById('notificationBtn');
     const notificationStatus = document.getElementById('notificationStatus');
 
     function notify(title, text, icon) {
         if (window.Swal) {
             Swal.fire({ icon: icon || 'success', title: title, text: text,
-                background: document.documentElement.getAttribute('data-theme') === 'light' ? '#ffffff' : '#14112a',
-                color: document.documentElement.getAttribute('data-theme') === 'light' ? '#1b1533' : '#f8f6ff' });
+                background: document.documentElement.getAttribute('data-theme') === 'light' ? '#ffffff' : '#1f2937',
+                color: document.documentElement.getAttribute('data-theme') === 'light' ? '#1f2937' : '#f9fafb' });
         } else {
             window.alert(title + '\n' + text);
         }
     }
 
     // ----- Display -----
-    let savedTheme = 'dark';
+    // Theme design/font are stored per student account.
+    const themeKeySuffix = '_' + <?= (int) $currentUserId ?>;
+
+    let savedTheme = 'light';
     try {
-        savedTheme = localStorage.getItem('notesphere-theme') || localStorage.getItem('notesphere_theme') || 'dark';
+        savedTheme = localStorage.getItem('notesphere-theme') || localStorage.getItem('notesphere_theme') || 'light';
     } catch (e) {}
-    darkSwitch.checked = savedTheme === 'light' ? false : true;
+    darkSwitch.checked = savedTheme === 'dark';
 
     darkSwitch.addEventListener('change', function () {
         const theme = darkSwitch.checked ? 'dark' : 'light';
@@ -185,6 +208,52 @@ $currentUserId = (int) $_SESSION['user_id'];
         document.documentElement.classList.toggle('light-mode', theme === 'light');
         document.documentElement.classList.toggle('dark-mode', theme === 'dark');
         notify('Display Updated', 'The ' + theme + ' theme is now active.', 'info');
+    });
+
+    let savedPreset = 'violet';
+    try {
+        const storedPreset = localStorage.getItem('notesphere_theme_style' + themeKeySuffix);
+        if (['violet', 'aurora', 'rose', 'ocean', 'ember', 'forest', 'midnight', 'ice'].includes(storedPreset)) {
+            savedPreset = storedPreset;
+        }
+    } catch (e) {}
+
+    function applyPreset(preset) {
+        document.documentElement.setAttribute('data-ns-theme', preset);
+        themeSwatches.forEach(function (button) {
+            button.classList.toggle('is-active', button.dataset.preset === preset);
+        });
+    }
+    applyPreset(savedPreset);
+
+    themeSwatches.forEach(function (button) {
+        button.addEventListener('click', function () {
+            const preset = button.dataset.preset;
+            try { localStorage.setItem('notesphere_theme_style' + themeKeySuffix, preset); } catch (e) {}
+            applyPreset(preset);
+            const names = {
+                violet: 'Violet Glow', aurora: 'Aurora', rose: 'Rose', ocean: 'Ocean',
+                ember: 'Ember', forest: 'Forest', midnight: 'Midnight', ice: 'Ice'
+            };
+            notify('Design Updated', names[preset] + ' is now active.', 'info');
+        });
+    });
+
+    let savedFontFamily = 'jakarta';
+    try {
+        const storedFamily = localStorage.getItem('notesphere_font_family' + themeKeySuffix);
+        if (['jakarta', 'inter', 'outfit'].includes(storedFamily)) {
+            savedFontFamily = storedFamily;
+        }
+    } catch (e) {}
+    fontFamilySelect.value = savedFontFamily;
+    document.documentElement.setAttribute('data-ns-font', savedFontFamily);
+
+    fontFamilySelect.addEventListener('change', function () {
+        const family = fontFamilySelect.value;
+        document.documentElement.setAttribute('data-ns-font', family);
+        try { localStorage.setItem('notesphere_font_family' + themeKeySuffix, family); } catch (e) {}
+        notify('Font Updated', 'Your font style was saved for your dashboard.', 'info');
     });
 
     let savedFont = 'default';

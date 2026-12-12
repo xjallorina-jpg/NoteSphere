@@ -45,7 +45,7 @@
         }
 
         if (themeColorMeta) {
-            themeColorMeta.setAttribute('content', isLight ? '#f7f5ff' : '#080713');
+            themeColorMeta.setAttribute('content', isLight ? '#f8f5ff' : '#0b0718');
         }
 
         if (persist) {
@@ -59,7 +59,7 @@
 
     let savedTheme = 'dark';
     try {
-        savedTheme = localStorage.getItem('notesphere-theme') === 'light' ? 'light' : 'dark';
+        savedTheme = localStorage.getItem('notesphere-theme') === 'dark' ? 'dark' : 'light';
     } catch (error) {
         // Storage may be blocked; the page still works with the default dark theme.
     }
@@ -270,20 +270,6 @@
        Service worker registration (enhances installability where supported)
        ---------------------------------------------------------------------- */
 
-    if ('serviceWorker' in navigator && window.isSecureContext) {
-        // Resolve the app root from this script's URL (works at any base path).
-        const scriptSrc = document.currentScript?.src || new URL('script.js', document.baseURI).href;
-        const basePath = new URL('../', new URL(scriptSrc, document.baseURI)).pathname;
-
-        window.addEventListener('load', async () => {
-            try {
-                await navigator.serviceWorker.register(basePath + 'sw.js', {
-                    scope: basePath
-                });
-            } catch (error) {
-                console.info('NoteSphere service worker was not registered:', error);
-            }
-        });
-    }
+    // Service worker registration disabled to avoid stale cached pages.
 })();
 

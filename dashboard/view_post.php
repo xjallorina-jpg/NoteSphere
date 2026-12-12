@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 session_name('NOTESPHERESESSID');
 session_start();
 require_once '../includes/db_config.php';
@@ -128,12 +128,12 @@ $profile_pic = get_profile_picture($current_user['profile_pic'] ?? '', $current_
             --text-color: #0f172a;
             --sub-text: #64748b; 
             --border-color: #e2e8f0; 
-            --primary-blue: #10b981; 
+            --primary-blue: #a855f7; 
             --hover-bg: #f1f5f9;
             --textarea-bg: #f8fafc;
             --badge-bg: #f1f5f9;
             --target-bg: rgba(16, 185, 129, 0.12);
-            --target-border: #10b981;
+            --target-border: #a855f7;
         }
         
         [data-theme="dark"] {
@@ -142,18 +142,18 @@ $profile_pic = get_profile_picture($current_user['profile_pic'] ?? '', $current_
             --text-color: #f8fafc;
             --sub-text: #94a3b8; 
             --border-color: #27272a; 
-            --primary-blue: #39FF14; 
+            --primary-blue: #a855f7; 
             --hover-bg: #1e1e24;
             --textarea-bg: #09090b;
             --badge-bg: #1c1c21;
             --target-bg: rgba(55, 255, 20, 0.73);
-            --target-border: #39FF14;
+            --target-border: #a855f7;
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
         
         html {
-            background:  linear-gradient(135deg,rgba(5,7,13,.55),rgba(5,7,13,.25)),repeating-linear-gradient(0deg,rgba(57,255,20,.04) 0 1px,transparent 1px 34px),repeating-linear-gradient(90deg,rgba(57,255,20,.025) 0 1px,transparent 1px 34px) no-repeat center center fixed;
+            background:  linear-gradient(135deg,rgba(5,7,13,.55),rgba(5,7,13,.25)),repeating-linear-gradient(0deg,rgba(168,85,247,.04) 0 1px,transparent 1px 34px),repeating-linear-gradient(90deg,rgba(168,85,247,.025) 0 1px,transparent 1px 34px) no-repeat center center fixed;
             background-size: cover;
             min-height: 100%;
         }
@@ -337,7 +337,7 @@ $profile_pic = get_profile_picture($current_user['profile_pic'] ?? '', $current_
         }
 
         document.addEventListener("DOMContentLoaded", () => {
-            const savedTheme = localStorage.getItem('notesphere_theme') || localStorage.getItem('theme') || 'dark';
+            const savedTheme = localStorage.getItem('notesphere_theme') || localStorage.getItem('theme') || 'light';
             applyTheme(savedTheme);
 
             if (window.location.hash) {

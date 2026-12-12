@@ -29,7 +29,7 @@ $requested = str_replace('\\', '/', $requested);
 $requested = ltrim($requested, '/');
 
 if ($requested === '' || substr($requested, -1) === '/') {
-    $requested = 'portal.php';
+    $requested = 'website/index.php';
 }
 
 // Block source folders that should never be executed directly.

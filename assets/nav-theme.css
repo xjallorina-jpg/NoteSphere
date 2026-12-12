@@ -1,0 +1,239 @@
+/* NoteSphere — Unified Side & Top Navigation Purple Theme
+   Loaded after page-level styles across Student, Professor, and Admin pages
+   so navigation buttons, labels, active states, and hover states are identical. */
+
+:root {
+    --ns-nav-primary: #8b5cf6;
+    --ns-nav-primary-end: #ec4899;
+    --ns-nav-accent: #a855f7;
+    --ns-nav-soft: rgba(168, 85, 247, 0.16);
+    --ns-nav-border: rgba(236, 72, 153, 0.36);
+    --ns-nav-glow: rgba(139, 92, 246, 0.30);
+    --ns-nav-gradient: linear-gradient(120deg, #8b5cf6 0%, #ec4899 52%, #3b82f6 100%);
+    --ns-nav-muted: #b9aed6;
+    --ns-nav-surface: #1a1233;
+    --ns-nav-line: rgba(168, 85, 247, 0.22);
+    --ns-nav-text: #faf7ff;
+}
+
+html[data-theme="light"],
+html.light-mode,
+body.light-mode {
+    --ns-nav-accent: #7c3aed;
+    --ns-nav-soft: rgba(124, 58, 237, 0.10);
+    --ns-nav-border: rgba(124, 58, 237, 0.32);
+    --ns-nav-glow: rgba(124, 58, 237, 0.22);
+    --ns-nav-muted: #66617f;
+    --ns-nav-surface: #ffffff;
+    --ns-nav-line: rgba(124, 58, 237, 0.14);
+    --ns-nav-text: #1b1533;
+    --ns-nav-gradient: linear-gradient(120deg, #7c3aed 0%, #db2777 52%, #2563eb 100%);
+}
+
+/* Admin defaults to light mode unless html.dark-mode / body.dark-mode / body.dark is active */
+html:not(.dark-mode):not([data-theme="dark"]) body:not(.dark-mode):not(.dark) {
+    --ns-admin-accent: #7c3aed;
+    --ns-admin-soft: rgba(124, 58, 237, 0.10);
+    --ns-admin-border: rgba(124, 58, 237, 0.32);
+    --ns-admin-muted: #66617f;
+    --ns-admin-surface: #ffffff;
+    --ns-admin-line: rgba(124, 58, 237, 0.14);
+    --ns-admin-text: #1b1533;
+}
+html.dark-mode,
+body.dark-mode,
+body.dark {
+    --ns-admin-accent: #a855f7;
+    --ns-admin-soft: rgba(168, 85, 247, 0.16);
+    --ns-admin-border: rgba(236, 72, 153, 0.36);
+    --ns-admin-muted: #b9aed6;
+    --ns-admin-surface: #1a1233;
+    --ns-admin-line: rgba(168, 85, 247, 0.22);
+    --ns-admin-text: #faf7ff;
+}
+
+/* -----------------------------------------------------------------
+   1. Navigation Shells (Side & Top)
+   ----------------------------------------------------------------- */
+.sidebar:has(.menu),
+.topbar:has(.top-nav),
+.mobile-header {
+    background: var(--ns-nav-surface) !important;
+    border-color: var(--ns-nav-line) !important;
+}
+
+.sidebar:has(.sidebar-link),
+body:has(.sidebar-link) .topbar,
+body:has(.sidebar-link) .mobile-topbar {
+    background: var(--ns-admin-surface) !important;
+    border-color: var(--ns-admin-line) !important;
+}
+
+/* -----------------------------------------------------------------
+   2. Brand Labels (Consistent Purple Everywhere — Side & Top)
+   ----------------------------------------------------------------- */
+.sidebar-brand h2,
+.sidebar-brand strong,
+.mobile-brand h2,
+.topbar .brand,
+.top-left .brand,
+.mobile-header .brand,
+.mobile-header h2 {
+    color: var(--ns-nav-accent) !important;
+    background: none !important;
+    -webkit-background-clip: border-box !important;
+    background-clip: border-box !important;
+    font-weight: 800 !important;
+}
+
+.logo-text,
+html.dark-mode .logo-text,
+body.dark-mode .logo-text,
+body.dark .logo-text,
+.mobile-logo,
+html.dark-mode .mobile-logo,
+body:has(.sidebar-link) .topbar .brand {
+    color: var(--ns-admin-accent) !important;
+    background: none !important;
+    -webkit-background-clip: border-box !important;
+    background-clip: border-box !important;
+    font-weight: 800 !important;
+}
+
+/* -----------------------------------------------------------------
+   3. Navigation Buttons & Labels (Side Menu + Top Nav)
+   ----------------------------------------------------------------- */
+.sidebar .menu a,
+.sidebar .more-toggle-btn,
+.top-nav .nav-item,
+a.nav-item {
+    color: var(--ns-nav-muted) !important;
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    font-weight: 600 !important;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+.sidebar .menu a span,
+.sidebar .more-toggle-btn span,
+.top-nav .nav-item span,
+a.nav-item span {
+    color: inherit !important;
+    font-weight: inherit !important;
+}
+
+.sidebar .menu a svg,
+.sidebar .more-toggle-btn svg,
+.top-nav .nav-item svg,
+a.nav-item svg,
+.top-nav .nav-item i,
+a.nav-item i {
+    color: inherit !important;
+    stroke: currentColor !important;
+}
+
+.sidebar .menu a:hover,
+.sidebar .more-toggle-btn:hover,
+.top-nav .nav-item:hover,
+a.nav-item:hover {
+    background: var(--ns-nav-soft) !important;
+    border-color: var(--ns-nav-border) !important;
+    color: var(--ns-nav-accent) !important;
+}
+
+.sidebar .menu a.active,
+.sidebar a.active,
+.top-nav .nav-item.active,
+a.nav-item.active,
+.sidebar .menu a.active:hover,
+.sidebar a.active:hover,
+.top-nav .nav-item.active:hover,
+a.nav-item.active:hover {
+    background: var(--ns-nav-gradient) !important;
+    border-color: var(--ns-nav-primary) !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    box-shadow: 0 6px 18px var(--ns-nav-glow) !important;
+}
+
+.top-nav .nav-item.active::after,
+a.nav-item.active::after {
+    content: none !important;
+    display: none !important;
+}
+
+/* Admin Sidebar Links */
+.sidebar .sidebar-link {
+    color: var(--ns-admin-muted) !important;
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    font-weight: 600 !important;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+.sidebar .sidebar-link span,
+.sidebar .sidebar-link .sidebar-icon,
+.sidebar .sidebar-link svg {
+    color: inherit !important;
+}
+
+.sidebar .sidebar-link svg {
+    stroke: currentColor !important;
+}
+
+.sidebar .sidebar-link:hover {
+    background: var(--ns-admin-soft) !important;
+    border-color: var(--ns-admin-border) !important;
+    color: var(--ns-admin-accent) !important;
+}
+
+.sidebar .sidebar-link.active,
+.sidebar .sidebar-link.active:hover {
+    background: var(--ns-nav-gradient) !important;
+    border-color: var(--ns-nav-primary) !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    box-shadow: 0 6px 18px var(--ns-nav-glow) !important;
+}
+
+/* -----------------------------------------------------------------
+   4. Auxiliary Nav Controls (Theme Toggle, Profile, Hamburger)
+   ----------------------------------------------------------------- */
+.sidebar-footer .theme-toggle-btn,
+.sidebar-toggle-btn,
+.menu-toggle-btn {
+    border-color: var(--ns-nav-line) !important;
+    color: var(--ns-nav-text) !important;
+    transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease !important;
+}
+
+.sidebar-footer .theme-toggle-btn:hover,
+.sidebar-toggle-btn:hover,
+.menu-toggle-btn:hover {
+    background: var(--ns-nav-soft) !important;
+    border-color: var(--ns-nav-accent) !important;
+    color: var(--ns-nav-accent) !important;
+}
+
+.topbar .profile-btn {
+    color: var(--ns-nav-text) !important;
+    border: 1px solid transparent !important;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease !important;
+}
+
+.topbar .profile-btn:hover {
+    background: var(--ns-nav-soft) !important;
+    border-color: var(--ns-nav-border) !important;
+    color: var(--ns-nav-accent) !important;
+}
+
+.topbar .profile-name {
+    color: inherit !important;
+    font-weight: 700 !important;
+}
+
+.topbar .profile-circle {
+    background: var(--ns-nav-gradient) !important;
+    color: #ffffff !important;
+    font-weight: 800 !important;
+}

@@ -5,9 +5,9 @@
         try {
             return localStorage.getItem('notesphere-theme')
                 || localStorage.getItem('notesphere_theme')
-                || 'dark';
+                || 'light';
         } catch (error) {
-            return 'dark';
+            return 'light';
         }
     }
 
@@ -18,7 +18,7 @@
         );
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) {
-            meta.setAttribute('content', theme === 'light' ? '#f7f5ff' : '#080713');
+            meta.setAttribute('content', theme === 'light' ? '#f8f5ff' : '#0b0718');
         }
     }
 
@@ -52,7 +52,7 @@
 
     window.addEventListener('storage', function (event) {
         if (event.key === 'notesphere-theme' || event.key === 'notesphere_theme') {
-            applyTheme(event.newValue || 'dark');
+            applyTheme(event.newValue === 'dark' ? 'dark' : 'light');
         }
     });
 })();

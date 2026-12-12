@@ -387,8 +387,8 @@ $all_prof_url = 'archive_sy.php' . as_build_query($base_params);
         ================================================== */
 
         :root {
-            --neon: #39FF14;
-            --neon-glow: rgba(57, 255, 20, 0.12);
+            --neon: #a855f7;
+            --neon-glow: rgba(168, 85, 247, 0.12);
 
             --card-bg: #0c0c0c;
             --text: #f8fafc;
@@ -412,7 +412,7 @@ $all_prof_url = 'archive_sy.php' . as_build_query($base_params);
             --border: #e2e8f0;
             --bg: #ffffff;
 
-            --neon: #087f3e;
+            --neon: #233961;
             --neon-glow: rgba(8, 127, 62, 0.10);
         }
 
@@ -580,7 +580,7 @@ $all_prof_url = 'archive_sy.php' . as_build_query($base_params);
 
         .menu a.active {
 
-            border: 1px solid rgba(57, 255, 20, 0.20);
+            border: 1px solid rgba(168, 85, 247, 0.20);
         }
 
 
@@ -1020,7 +1020,7 @@ $all_prof_url = 'archive_sy.php' . as_build_query($base_params);
 
             flex-shrink: 0;
 
-            border: 1px solid rgba(57, 255, 20, 0.20);
+            border: 1px solid rgba(168, 85, 247, 0.20);
         }
 
         .g-title-meta h3 {
@@ -1417,6 +1417,7 @@ $all_prof_url = 'archive_sy.php' . as_build_query($base_params);
     <link rel="stylesheet" href="../assets/dashboard-theme.css">
     <script src="../assets/dashboard-theme-head.js"></script>
     <link rel="stylesheet" href="../assets/back-button.css">
+    <link rel="stylesheet" href="../assets/nav-theme.css">
     <script src="../assets/display-settings-head.js"></script>
 
     <style>
@@ -1426,29 +1427,28 @@ $all_prof_url = 'archive_sy.php' . as_build_query($base_params);
         .as-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;animation:asFloat 10s ease-in-out infinite}
         .as-ambient .b1{width:420px;height:420px;background:#e33d92;top:-140px;left:8%}
         .as-ambient .b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.26}
-        .as-ambient .b3{width:300px;height:300px;background:#8b5cf6;top:45%;left:52%;animation-delay:5s;opacity:.2}
+        .as-ambient .b3{width:300px;height:300px;background:#a855f7;top:45%;left:52%;animation-delay:5s;opacity:.2}
         @keyframes asFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
         body > main{position:relative;z-index:1}
-        .mobile-header,.sidebar{background:rgba(20,17,42,.86)!important;border-color:var(--line)!important;backdrop-filter:blur(16px)}
-        [data-theme="light"] .mobile-header,[data-theme="light"] .sidebar{background:rgba(255,255,255,.92)!important}
-        .sidebar-brand strong,.mobile-header .brand strong{background:var(--gradient)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
-        .menu a.active,.nav-item.active{background:rgba(160,107,255,.16)!important;border-color:var(--violet)!important;color:var(--text)!important}
+        .mobile-header,.sidebar{background:var(--panel-solid)!important;border-color:var(--line)!important}
+        [data-theme="light"] .mobile-header,[data-theme="light"] .sidebar{background:var(--panel-solid)!important}
+        .sidebar-brand strong,.mobile-header .brand strong{color:var(--accent)!important;background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important}
 
         .class-banner{
-            background:radial-gradient(circle at 12% 10%,rgba(255,110,180,.14),transparent 45%),radial-gradient(circle at 88% 90%,rgba(76,201,255,.14),transparent 45%),var(--card)!important;
-            border:1px solid rgba(160,107,255,.32)!important;border-radius:24px!important;
-            box-shadow:0 24px 60px rgba(4,2,16,.45)!important;backdrop-filter:blur(16px);
+            background:radial-gradient(circle at 12% 10%,rgba(168,85,247,.14),transparent 45%),radial-gradient(circle at 88% 90%,rgba(124,58,237,.14),transparent 45%),var(--card)!important;
+            border:1px solid rgba(168,85,247,.32)!important;border-radius:24px!important;
+            box-shadow:var(--shadow)!important;backdrop-filter:blur(16px);
         }
         .class-banner::before{content:'ACADEMIC ARCHIVE';display:inline-block;margin-bottom:12px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.04);color:var(--muted-strong);font-size:.64rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
         .class-banner h1,.class-banner h2{font-size:clamp(1.8rem,3.6vw,2.6rem)!important;font-weight:800!important;letter-spacing:-.045em;line-height:1.1}
         .class-banner p{color:var(--muted)!important;line-height:1.7}
 
-        .g-card{background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.1),transparent 58%),var(--card)!important;border:1px solid var(--line)!important;border-radius:18px!important;box-shadow:0 18px 44px rgba(4,2,16,.3);backdrop-filter:blur(14px)}
+        .g-card{background:radial-gradient(circle at 50% 0%,rgba(168,85,247,.1),transparent 58%),var(--card)!important;border:1px solid var(--line)!important;border-radius:18px!important;box-shadow:var(--shadow);backdrop-filter:blur(14px)}
         .g-card-header{color:var(--text)!important;border-bottom-color:var(--line)!important;font-weight:800!important}
         .ann-content,.section-title{color:var(--muted)!important;line-height:1.65}
         .outline-btn{border:1px solid var(--line-strong)!important;background:rgba(255,255,255,.04)!important;color:var(--text)!important;border-radius:10px!important}
-        .outline-btn:hover{border-color:var(--violet)!important;background:rgba(160,107,255,.12)!important}
-        .delete-btn{color:var(--pink)!important;border-color:rgba(255,110,180,.35)!important}
+        .outline-btn:hover{border-color:var(--accent)!important;background:var(--accent-soft)!important;color:var(--accent)!important}
+        .delete-btn{color:var(--pink)!important;border-color:rgba(168,85,247,.35)!important}
 
         /* ==================================================
            SCHOOL YEAR / SEMESTER SWITCHER
@@ -1457,8 +1457,8 @@ $all_prof_url = 'archive_sy.php' . as_build_query($base_params);
             display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;
             margin:0 0 20px;padding:16px 18px;
             border:1px solid var(--line)!important;border-radius:18px!important;
-            background:radial-gradient(circle at 10% 0%,rgba(255,110,180,.10),transparent 50%),var(--card)!important;
-            box-shadow:0 18px 44px rgba(4,2,16,.26);backdrop-filter:blur(14px);
+            background:radial-gradient(circle at 10% 0%,rgba(168,85,247,.10),transparent 50%),var(--card)!important;
+            box-shadow:0 18px 44px rgba(17,24,39,.26);backdrop-filter:blur(14px);
         }
         .as-filter-field{display:flex;flex-direction:column;gap:7px;flex:1 1 190px;min-width:170px}
         .as-filter-field label{
@@ -1474,7 +1474,7 @@ $all_prof_url = 'archive_sy.php' . as_build_query($base_params);
         .as-filter select option{background:#15112c;color:#fff}
         .as-filter-btn{
             min-height:42px;padding:9px 18px;border:0;border-radius:10px!important;
-            background:var(--gradient)!important;color:#160a24!important;
+            background:var(--gradient)!important;color:#ffffff!important;
             font-family:inherit;font-size:.78rem;font-weight:800;cursor:pointer;
             box-shadow:0 10px 28px var(--glow);
         }
@@ -1500,40 +1500,40 @@ $all_prof_url = 'archive_sy.php' . as_build_query($base_params);
             color:var(--violet)!important;font-size:.78rem;font-weight:800;text-decoration:none;
         }
         .as-back-link:hover{text-decoration:underline}
-        [data-theme="light"] .as-back-link{color:#6d28d9!important}
+        [data-theme="light"] .as-back-link{color:#233961!important}
 
         .as-prof-grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))!important;gap:16px!important}
         .as-prof-card{
             display:flex!important;flex-direction:column;justify-content:space-between;gap:18px;
             padding:22px!important;border-radius:18px!important;
             color:var(--text)!important;text-decoration:none;
-            background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.12),transparent 58%),var(--card)!important;
+            background:radial-gradient(circle at 50% 0%,rgba(168,85,247,.12),transparent 58%),var(--card)!important;
         }
         .as-prof-card:hover{
-            border-color:rgba(160,107,255,.5)!important;transform:translateY(-4px)!important;
-            box-shadow:0 18px 44px rgba(160,107,255,.18)!important;
+            border-color:rgba(168,85,247,.5)!important;transform:translateY(-4px)!important;
+            box-shadow:0 18px 44px rgba(168,85,247,.18)!important;
         }
         .as-prof-top{display:flex;align-items:center;gap:12px;min-width:0}
         .as-prof-card .g-icon-circle{
-            background:rgba(160,107,255,.16)!important;color:#c4b5fd!important;
-            border:1px solid rgba(160,107,255,.35)!important;
+            background:rgba(168,85,247,.16)!important;color:#c4b5fd!important;
+            border:1px solid rgba(168,85,247,.35)!important;
             width:42px!important;height:42px!important;font-size:1rem!important;
         }
-        [data-theme="light"] .as-prof-card .g-icon-circle{color:#6d28d9!important}
+        [data-theme="light"] .as-prof-card .g-icon-circle{color:#233961!important}
         .as-prof-card h3{
             color:var(--text)!important;font-size:1rem!important;font-weight:800!important;
             letter-spacing:-.02em;margin:0!important;word-break:break-word;
         }
         .as-prof-card p{color:var(--muted)!important;font-size:.75rem;line-height:1.5;margin:4px 0 0!important}
         .as-card-arrow{color:var(--violet)!important;font-size:1.1rem;font-weight:800;line-height:1}
-        [data-theme="light"] .as-card-arrow{color:#6d28d9!important}
+        [data-theme="light"] .as-card-arrow{color:#233961!important}
 
         .as-detail-head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
         .as-detail-head .g-icon-circle{
-            background:rgba(160,107,255,.16)!important;color:#c4b5fd!important;
-            border-color:rgba(160,107,255,.35)!important;
+            background:rgba(168,85,247,.16)!important;color:#c4b5fd!important;
+            border-color:rgba(168,85,247,.35)!important;
         }
-        [data-theme="light"] .as-detail-head .g-icon-circle{color:#6d28d9!important}
+        [data-theme="light"] .as-detail-head .g-icon-circle{color:#233961!important}
 
         @media (max-width:768px){
             .as-filter{padding:14px;gap:10px;border-radius:16px!important}
@@ -2329,7 +2329,7 @@ if (status === 'deleted') {
             'OK',
 
         confirmButtonColor:
-            '#2ecc71',
+            '#a855f7',
 
         theme:
             document.body.classList.contains(
@@ -2367,7 +2367,7 @@ else if (status === 'not_found') {
             'OK',
 
         confirmButtonColor:
-            '#2ecc71',
+            '#a855f7',
 
         theme:
             document.body.classList.contains(
@@ -2405,7 +2405,7 @@ else if (status === 'invalid') {
             'OK',
 
         confirmButtonColor:
-            '#2ecc71',
+            '#a855f7',
 
         theme:
             document.body.classList.contains(

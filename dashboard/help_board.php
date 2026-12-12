@@ -58,6 +58,8 @@ require_once __DIR__ . '/../includes/db_config.php';
 require_once __DIR__ . '/../includes/notification_counts.php';
 require_once __DIR__ . '/../includes/help_board_schema.php';
 require_once __DIR__ . '/../includes/gemini_content_moderation.php';
+require_once __DIR__ . '/../includes/points.php';
+ns_points_ensure_schema($conn);
 
 require_once __DIR__ . '/../includes/id_alert.php';
 require_once __DIR__ . '/../includes/user_notifications.php';
@@ -474,6 +476,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit();
         }
 
+        /*
+         * Read the question before it is published. The AI must understand
+         * English, Filipino/Tagalog, and Taglish. It auto-approves clearly
+         * academic posts, blocks clearly non-academic ones, and leaves
+         * anything unclear for the administrator.
+         */
+        $moderation = ns_ai_moderate_content('question', $title, $details, '', 4);
+
+        if ($moderation['approve'] === false) {
+            $_SESSION['help_board_message'] =
+                'This Help Board is for academic and school-related questions only. '
+                . 'Please rewrite your post so it is about your lessons, schoolwork, or campus concerns.';
+            $_SESSION['help_board_message_type'] = 'error';
+            header('Location: help_board.php?open=1');
+            exit();
+        }
+
+        $moderationStatus = $moderation['approve'] === true ? 'approved' : 'pending';
+
         try {
 
             $stmt = $conn->prepare("
@@ -485,35 +506,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     is_anonymous,
                     moderation_status
                 )
-                VALUES (?, ?, ?, ?, 'pending')
+                VALUES (?, ?, ?, ?, ?)
             ");
 
             $stmt->execute([
                 $user_id,
                 $title,
                 $details,
-                $is_anonymous
+                $is_anonymous,
+                $moderationStatus
             ]);
 
             $questionId = (int) $conn->lastInsertId();
 
-            /*
-             * Straight to admin: every new post starts 'pending'. No
-             * auto-approval and no blocking "wait for approval" popup.
-             * AI is used on the ADMIN side to help the admin decide
-             * (see admin/manage_helpboard.php); the student is not blocked.
-             */
-            ns_notify_admins_review(
-                $conn,
-                'Help Board post awaiting approval',
-                'Title: ' . $title . ' | Submitted by user #' . $user_id,
-                '/NoteSphere/admin/manage_helpboard.php?status=pending',
-                'notesphere-approval-help-' . $questionId
-            );
+            if ($moderationStatus === 'approved') {
+                $_SESSION['help_board_message'] =
+                    'Your question is academic, so it is now live on the Help Board.';
+            } else {
+                /*
+                 * The AI could not confirm relevance; an admin decides.
+                 * The student is never blocked while waiting.
+                 */
+                ns_notify_admins_review(
+                    $conn,
+                    'Help Board post awaiting approval',
+                    'Title: ' . $title . ' | Submitted by user #' . $user_id,
+                    '/NoteSphere/admin/manage_helpboard.php?status=pending',
+                    'notesphere-approval-help-' . $questionId
+                );
 
-            // Non-blocking confirmation; student can keep using NoteSphere.
-            $_SESSION['help_board_message'] =
-                'Your post was sent to an admin for review. You can keep using NoteSphere in the meantime.';
+                $_SESSION['help_board_message'] =
+                    'Your post was sent to an admin for review. You can keep using NoteSphere in the meantime.';
+            }
+
             $_SESSION['help_board_message_type'] = 'success';
 
         } catch (PDOException $e) {
@@ -534,6 +559,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // ADD COMMENT + CREATE NOTIFICATION
     // =====================================================
     if ($action === 'add_comment') {
+
+        ns_points_ensure_schema($conn);
 
         $question_id =
             (int) ($_POST['question_id'] ?? 0);
@@ -578,7 +605,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 SELECT
                     id,
                     student_id,
-                    title
+                    title,
+                    helpful_comment_id
                 FROM help_questions
                 WHERE id = ?
                   AND moderation_status = 'approved'
@@ -601,6 +629,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'error';
 
                 header("Location: help_board.php");
+                exit();
+            }
+
+            if (!empty($question['helpful_comment_id'])) {
+                $_SESSION['help_board_message'] =
+                    'This question was already helped, so comments are closed.';
+                $_SESSION['help_board_message_type'] = 'error';
+                header("Location: help_board.php#post-" . $question_id);
                 exit();
             }
 
@@ -910,6 +946,8 @@ try {
             q.title,
             q.details,
             q.is_anonymous,
+            q.helpful_comment_id,
+            q.resolved_at,
             q.created_at,
             u.full_name,
             u.profile_pic
@@ -1075,7 +1113,7 @@ if (!empty($questions)) {
             const savedTheme =
                 localStorage.getItem('notesphere_theme') ||
                 localStorage.getItem('theme') ||
-                'dark';
+                'light';
 
             const normalizedTheme =
                 savedTheme === 'light'
@@ -1130,7 +1168,7 @@ if (!empty($questions)) {
 
             --button-hover: #2b2b2b;
 
-            --green: #39ff14;
+            --green: #a855f7;
 
             --green-text: #050505;
 
@@ -1548,6 +1586,16 @@ if (!empty($questions)) {
             font-weight: 700;
 
             font-size: 15px;
+
+            overflow: hidden;
+        }
+
+        .profile-circle img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 50%;
+            display: block;
         }
 
         .profile-name {
@@ -1839,6 +1887,70 @@ if (!empty($questions)) {
 
             box-shadow:
                 0 8px 25px var(--shadow);
+        }
+
+        .create-card[hidden] {
+            display: none !important;
+        }
+
+        .create-trigger {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 14px;
+            margin-bottom: 18px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 15px;
+            box-shadow: 0 8px 25px var(--shadow);
+        }
+
+        .create-trigger-btn {
+            flex: 1;
+            min-width: 0;
+            text-align: left;
+            padding: 11px 16px;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            background: var(--input-bg);
+            color: var(--muted);
+            font: inherit;
+            font-size: 13px;
+            cursor: pointer;
+            transition: border-color .15s ease, color .15s ease, background .15s ease;
+        }
+
+        .create-trigger-btn:hover,
+        .create-trigger-btn:focus-visible {
+            border-color: var(--green);
+            color: var(--text);
+        }
+
+        .create-trigger-btn:disabled {
+            cursor: not-allowed;
+            opacity: .65;
+        }
+
+        .create-close {
+            width: 34px;
+            height: 34px;
+            min-width: 34px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: transparent;
+            color: var(--muted);
+            font-size: 22px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        .create-close:hover,
+        .create-close:focus-visible {
+            color: var(--text);
+            border-color: var(--green);
         }
 
         .create-top {
@@ -2395,7 +2507,9 @@ if (!empty($questions)) {
             min-width: 0;
         }
 
-        .comment-name {
+                .accepted-badge{display:inline-flex;align-items:center;margin-left:8px;padding:2px 8px;border-radius:999px;background:rgba(168,85,247,.14);color:var(--accent);font-size:10px;font-weight:800;white-space:nowrap}
+
+.comment-name {
 
             font-weight: 700;
 
@@ -2428,6 +2542,30 @@ if (!empty($questions)) {
             font-size: 10px;
 
             margin-top: 4px;
+        }
+
+        .post-resolved {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 8px;
+            padding: 5px 11px;
+            border: 1px solid rgba(34, 197, 94, .35);
+            border-radius: 999px;
+            background: rgba(34, 197, 94, .12);
+            color: #86efac;
+            font-size: .7rem;
+            font-weight: 800;
+        }
+
+        .comments-closed {
+            margin-top: 10px;
+            padding: 12px 14px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            color: var(--muted-strong);
+            font-size: .8rem;
+            line-height: 1.6;
         }
 
         .comment-form {
@@ -3133,20 +3271,18 @@ if (!empty($questions)) {
         .hb-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;animation:hbFloat 10s ease-in-out infinite}
         .hb-ambient .b1{width:420px;height:420px;background:#e33d92;top:-140px;left:8%}
         .hb-ambient .b2{width:380px;height:380px;background:#3b82f6;bottom:-150px;right:-110px;animation-delay:2.5s;opacity:.26}
-        .hb-ambient .b3{width:300px;height:300px;background:#8b5cf6;top:45%;left:52%;animation-delay:5s;opacity:.2}
+        .hb-ambient .b3{width:300px;height:300px;background:#a855f7;top:45%;left:52%;animation-delay:5s;opacity:.2}
         @keyframes hbFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(24px,-32px)}}
 
         body > .topbar,body > main{position:relative;z-index:1}
 
         .topbar{
-            background:rgba(20,17,42,.86)!important;
-            border-bottom:1px solid rgba(160,107,255,.25)!important;
-            backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
-            box-shadow:0 12px 34px rgba(4,2,16,.3);
+            background:var(--panel-solid)!important;
+            border-bottom:1px solid var(--line)!important;
+            box-shadow:var(--shadow);
         }
-        [data-theme="light"] .topbar{background:rgba(255,255,255,.9)!important}
-        .top-left .brand{background:var(--gradient)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;font-weight:800!important;letter-spacing:-.02em}
-        .nav-item.active{background:rgba(160,107,255,.16)!important;border-color:var(--violet)!important;color:var(--text)!important}
+        [data-theme="light"] .topbar{background:var(--panel-solid)!important}
+        .top-left .brand{color:var(--accent)!important;background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;font-weight:800!important;letter-spacing:-.02em}
 
         .page-heading::before{
             content:'COMMUNITY SUPPORT';display:inline-block;margin-bottom:12px;padding:6px 12px;
@@ -3165,37 +3301,39 @@ if (!empty($questions)) {
         .post-result-banner .prb-icon{flex:0 0 auto;font-size:1rem;line-height:1.4}
 
         .search-box,.create-card,.warning-card,.post-card,.empty-card{
-            background:radial-gradient(circle at 50% 0%,rgba(160,107,255,.09),transparent 55%),var(--card)!important;
+            background:radial-gradient(circle at 50% 0%,rgba(168,85,247,.09),transparent 55%),var(--card)!important;
             border:1px solid var(--line)!important;border-radius:18px!important;
-            backdrop-filter:blur(14px);box-shadow:0 18px 44px rgba(4,2,16,.3);
+            backdrop-filter:blur(14px);box-shadow:0 18px 44px rgba(6,3,18,.3);
         }
         .search-input{background:rgba(255,255,255,.05)!important;border:1px solid var(--line-strong)!important;color:var(--text)!important;border-radius:11px!important}
         [data-theme="light"] .search-input{background:rgba(255,255,255,.9)!important}
         input::placeholder{color:var(--muted)!important}
         .search-btn,.post-btn,.comment-btn{
-            background:var(--gradient)!important;color:#160a24!important;border:0!important;
+            background:var(--gradient)!important;color:#ffffff!important;border:0!important;
             border-radius:10px!important;font-weight:800!important;box-shadow:0 10px 28px var(--glow);
         }
         .search-btn:hover,.post-btn:hover{filter:brightness(1.08);transform:translateY(-2px)}
 
         .create-top{border-bottom-color:var(--line)!important}
-        .avatar{background:var(--gradient)!important;color:#160a24!important;font-weight:800!important;overflow:hidden}
+        .avatar{background:var(--gradient)!important;color:#ffffff!important;font-weight:800!important;overflow:hidden}
         .avatar-photo{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
         .comment-avatar{overflow:hidden}
         .create-name{color:var(--text)!important;font-weight:800!important}
         .create-sub{color:var(--muted)!important;line-height:1.6}
         .post-card{transition:border-color .25s ease,box-shadow .25s ease,transform .25s ease!important}
-        .post-card:hover{border-color:rgba(160,107,255,.45)!important;box-shadow:0 18px 44px rgba(160,107,255,.16)!important}
+        .post-card:hover{border-color:rgba(168,85,247,.45)!important;box-shadow:0 18px 44px rgba(168,85,247,.16)!important}
         .post-title,.post-author{color:var(--text)!important}
         .post-excerpt,.post-meta{color:var(--muted)!important}
-        .warning-card{border-color:rgba(255,110,180,.35)!important;background:rgba(255,110,180,.08)!important}
+        .warning-card{border-color:rgba(168,85,247,.35)!important;background:rgba(168,85,247,.08)!important}
         .warning-title{color:var(--pink)!important;font-weight:800!important}
         .warning-message,.warning-date{color:var(--muted-strong)!important}
 
         @media (prefers-reduced-motion:reduce){.hb-ambient .blob{animation:none}}
     </style>
     <link rel="stylesheet" href="../assets/back-button.css">
+    <link rel="stylesheet" href="../assets/nav-theme.css">
     <script src="../assets/display-settings-head.js"></script>
+    <script src="../assets/offline-guard.js"></script>
 </head>
 
 <body>
@@ -3366,19 +3504,27 @@ if (!empty($questions)) {
 
                 <div class="profile-circle">
 
-                    <?php
+                    <?php if ($my_profile_pic !== ''): ?>
 
-                    echo h(
-                        strtoupper(
-                            mb_substr(
-                                $student_name,
-                                0,
-                                1
+                        <img src="<?php echo h($my_profile_pic); ?>" alt="">
+
+                    <?php else: ?>
+
+                        <?php
+
+                        echo h(
+                            strtoupper(
+                                mb_substr(
+                                    $student_name,
+                                    0,
+                                    1
+                                )
                             )
-                        )
-                    );
+                        );
 
-                    ?>
+                        ?>
+
+                    <?php endif; ?>
 
                 </div>
 
@@ -3562,37 +3708,40 @@ if (!empty($questions)) {
              CREATE POST
         ================================================= -->
 
-        <div class="create-card">
+        <?php
+        $createAvatar = '<div class="avatar">'
+            . ($my_profile_pic !== ''
+                ? '<img src="' . h($my_profile_pic) . '" alt="" class="avatar-photo">'
+                : h(strtoupper(mb_substr($student_name, 0, 1))))
+            . '</div>';
+        ?>
+
+        <div class="create-trigger">
+
+            <?php echo $createAvatar; ?>
+
+            <button
+                type="button"
+                class="create-trigger-btn"
+                id="openCreatePost"
+                aria-expanded="false"
+                aria-controls="createCard"
+                <?php echo $posting_enabled === 1 ? '' : 'disabled'; ?>
+            >
+                <?php echo $posting_enabled === 1
+                    ? 'Ask an academic question…'
+                    : 'Student posting is currently disabled'; ?>
+            </button>
+
+        </div>
+
+        <div class="create-card" id="createCard" <?php echo (isset($_GET['open']) || $flash_type === 'error') ? '' : 'hidden'; ?>>
 
             <div class="create-top">
 
-                <div class="avatar">
+                <?php echo $createAvatar; ?>
 
-                    <?php if ($my_profile_pic !== ''): ?>
-
-                        <img src="<?php echo h($my_profile_pic); ?>" alt="" class="avatar-photo">
-
-                    <?php else: ?>
-
-                        <?php
-
-                        echo h(
-                            strtoupper(
-                                mb_substr(
-                                    $student_name,
-                                    0,
-                                    1
-                                )
-                            )
-                        );
-
-                        ?>
-
-                    <?php endif; ?>
-
-                </div>
-
-                <div>
+                <div style="min-width:0;flex:1;">
 
                     <div class="create-name">
 
@@ -3606,7 +3755,7 @@ if (!empty($questions)) {
 
                         <?php if ($posting_enabled === 1): ?>
 
-                            Posts are reviewed by an administrator before appearing. Keep it academic, respectful, and school-related.
+                            Your question is read by AI first. Clearly academic posts appear right away; unclear ones go to the administrator.
 
                         <?php else: ?>
 
@@ -3618,10 +3767,18 @@ if (!empty($questions)) {
 
                 </div>
 
+                <button
+                    type="button"
+                    class="create-close"
+                    id="closeCreatePost"
+                    aria-label="Close question form"
+                    title="Close"
+                >&times;</button>
+
             </div>
 
             <div class="create-sub" style="margin:0 0 12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--green-soft);color:var(--sub-text);">
-                <strong>Help Board rules:</strong> Academic and school-related discussions only. No profanity, harassment, spam, selling, or unrelated promotions. AI helps the administrator review pending questions; an administrator approves posts before they appear.
+                <strong>Help Board rules:</strong> Academic and school-related discussions only. No profanity, harassment, spam, selling, or unrelated promotions. Filipino, Taglish, or English are welcome.
             </div>
 
             <form
@@ -3898,6 +4055,13 @@ if (!empty($questions)) {
 
                         </div>
 
+                        <?php if (!empty($question['helpful_comment_id'])): ?>
+                            <div class="post-resolved">
+                                <span aria-hidden="true">✓</span>
+                                Natulungan na &middot; comments are closed
+                            </div>
+                        <?php endif; ?>
+
                         <div class="post-details">
 
                             <?php
@@ -3974,6 +4138,10 @@ if (!empty($questions)) {
                                         $comment['profile_pic'] ?? ''
                                     );
 
+                                $is_accepted_answer =
+                                    !empty($question['helpful_comment_id'])
+                                    && (int) $comment['id'] === (int) $question['helpful_comment_id'];
+
                                 ?>
 
                                 <div class="comment" id="comment-<?php echo (int) $comment['id']; ?>">
@@ -4003,6 +4171,12 @@ if (!empty($questions)) {
                                             );
 
                                             ?>
+
+                                            <?php if ($is_accepted_answer): ?>
+
+                                                <span class="accepted-badge">✓ Accepted answer · +10 pts</span>
+
+                                            <?php endif; ?>
 
                                         </div>
 
@@ -4041,50 +4215,60 @@ if (!empty($questions)) {
 
                         <?php endif; ?>
 
-                        <!-- COMMENT FORM -->
+                        <!-- COMMENT FORM (closed once AI confirms a helpful answer) -->
 
-                        <form
-                            method="POST"
-                            class="comment-form"
-                        >
+                        <?php if (empty($question['helpful_comment_id'])): ?>
 
-                            <input
-                                type="hidden"
-                                name="csrf_token"
-                                value="<?php echo h($csrf_token); ?>"
+                            <form
+                                method="POST"
+                                class="comment-form"
                             >
 
-                            <input
-                                type="hidden"
-                                name="action"
-                                value="add_comment"
-                            >
+                                <input
+                                    type="hidden"
+                                    name="csrf_token"
+                                    value="<?php echo h($csrf_token); ?>"
+                                >
 
-                            <input
-                                type="hidden"
-                                name="question_id"
-                                value="<?php echo $question_id; ?>"
-                            >
+                                <input
+                                    type="hidden"
+                                    name="action"
+                                    value="add_comment"
+                                >
 
-                            <input
-                                type="text"
-                                name="comment"
-                                class="comment-input"
-                                placeholder="Write a comment..."
-                                maxlength="2000"
-                                required
-                            >
+                                <input
+                                    type="hidden"
+                                    name="question_id"
+                                    value="<?php echo $question_id; ?>"
+                                >
 
-                            <button
-                                type="submit"
-                                class="comment-btn"
-                                title="Send comment"
-                                aria-label="Send comment"
-                            >
-                                ➤
-                            </button>
+                                <input
+                                    type="text"
+                                    name="comment"
+                                    class="comment-input"
+                                    placeholder="Write a comment..."
+                                    maxlength="2000"
+                                    required
+                                >
 
-                        </form>
+                                <button
+                                    type="submit"
+                                    class="comment-btn"
+                                    title="Send comment"
+                                    aria-label="Send comment"
+                                >
+                                    ➤
+                                </button>
+
+                            </form>
+
+                        <?php else: ?>
+
+                            <div class="comments-closed">
+                                This question was already helped. Comments are now closed.
+                            </div>
+
+                        <?php endif; ?>
 
                     </div>
 
@@ -4343,7 +4527,7 @@ if (!empty($questions)) {
                         document.documentElement
                             .getAttribute(
                                 'data-theme'
-                            ) || 'dark';
+                            ) || 'light';
 
                     const isLightTheme =
                         currentTheme === 'light';
@@ -4370,7 +4554,7 @@ if (!empty($questions)) {
                         confirmButtonColor:
                             isLightTheme
                                 ? '#24a812'
-                                : '#39ff14',
+                                : '#a855f7',
 
                         confirmButtonText:
                             'OK'
@@ -4412,7 +4596,7 @@ if (!empty($questions)) {
                 document.documentElement
                     .getAttribute(
                         'data-theme'
-                    ) || 'dark';
+                    ) || 'light';
 
             const bannedIsLight =
                 bannedTheme === 'light';
@@ -4438,7 +4622,7 @@ if (!empty($questions)) {
                 confirmButtonColor:
                     bannedIsLight
                         ? '#24a812'
-                        : '#39ff14',
+                        : '#a855f7',
 
                 confirmButtonText:
                     'OK'
@@ -4494,7 +4678,7 @@ if (!empty($questions)) {
             $flash_message,
             JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP
         ) ?>;
-        var currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+        var currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
         var isLightTheme = currentTheme === 'light';
 
         if (window.NSLoadingBar) window.NSLoadingBar.hide();
@@ -4515,7 +4699,7 @@ if (!empty($questions)) {
                 title: isError ? 'Unable to Complete Action' : 'Success',
                 text: message,
                 confirmButtonText: 'OK',
-                confirmButtonColor: isLightTheme ? (isError ? '#dc2626' : '#24a812') : (isError ? '#ff6464' : '#39ff14'),
+                confirmButtonColor: isLightTheme ? (isError ? '#dc2626' : '#24a812') : (isError ? '#ff6464' : '#a855f7'),
                 color: isLightTheme ? '#17211b' : '#ffffff',
                 background: isLightTheme ? '#ffffff' : '#111111',
                 allowOutsideClick: false
@@ -4528,6 +4712,49 @@ if (!empty($questions)) {
     </script>
     <?php endif; ?>
     <script src="../assets/dashboard-theme-body.js" defer></script>
+    <script>
+        // The question form stays collapsed until the student presses the
+        // post button, so the feed stays organized.
+        (function () {
+            var card = document.getElementById('createCard');
+            var openBtn = document.getElementById('openCreatePost');
+            var closeBtn = document.getElementById('closeCreatePost');
+
+            if (!card || !openBtn) return;
+
+            function setOpen(isOpen, focusField) {
+                card.hidden = !isOpen;
+                openBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+
+                if (isOpen && focusField) {
+                    var title = card.querySelector('[name="title"]');
+                    if (title) title.focus();
+                }
+            }
+
+            setOpen(!card.hidden, false);
+
+            openBtn.addEventListener('click', function () {
+                setOpen(true, true);
+            });
+
+            if (closeBtn) {
+                closeBtn.addEventListener('click', function () {
+                    setOpen(false, false);
+                    openBtn.focus();
+                });
+            }
+        })();
+
+        // Score unreviewed comments in the background so posting stays instant.
+        window.addEventListener('load', function () {
+            fetch('../api/score_pending.php', {
+                method: 'GET',
+                credentials: 'same-origin',
+                cache: 'no-store'
+            }).catch(function () {});
+        });
+    </script>
 
 <?php include __DIR__ . '/student_guide.php'; ?>
 </body>

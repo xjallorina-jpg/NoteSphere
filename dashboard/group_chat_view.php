@@ -31,6 +31,7 @@ $msgs = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <script src="../assets/dashboard-theme-head.js"></script>
     <link rel="stylesheet" href="../assets/back-button.css">
     <script src="../assets/display-settings-head.js"></script>
+    <script src="../assets/offline-guard.js"></script>
 </head><body>
 <h1>Group Chat</h1>
 <div>

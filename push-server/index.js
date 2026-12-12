@@ -90,7 +90,7 @@ app.get('/', (_req, res) => {
   res.json({
     ok: true,
     service: 'NoteSphere push server',
-    note: 'This is an internal service. Open the app at https://note-sphere-git-main-sharing2.vercel.app/',
+    note: 'This is an internal service. Open the app at https://note-sphere-cyan.vercel.app/',
   });
 });
 

@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 session_name('NOTESPHERESESSID');
 session_start();
 require_once __DIR__ . '/../includes/db_config.php';
@@ -17,11 +17,11 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'student') {
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="manifest" href="../manifest.json">
-    <meta name="theme-color" content="#0f172a">
+    <meta name="theme-color" content="#0b0718">
     <style>
         :root { 
-            --neon: #39FF14; 
-            --neon-glow: rgba(57, 255, 20, 0.15);
+            --neon: #a855f7; 
+            --neon-glow: rgba(168, 85, 247, 0.15);
             --bg: #050505; 
             --card-bg: #0a0a0a; 
             --text: #f8fafc; 
@@ -35,8 +35,8 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'student') {
             --text: #000000;
             --border-color: #e2e8f0;
             --sub-text: #64748b;
-            --neon: #2ecc71;
-            --neon-glow: rgba(46, 204, 113, 0.1);
+            --neon: #a855f7;
+            --neon-glow: rgba(168, 85, 247, 0.1);
         }
 
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
@@ -45,13 +45,13 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'student') {
             width: 100%;
             min-height: 100vh;
             overflow-x: hidden;
-            background: linear-gradient(rgba(11, 11, 11, 0.85), rgba(11, 11, 11, 0.92)), linear-gradient(135deg,rgba(5,7,13,.55),rgba(5,7,13,.25)),repeating-linear-gradient(0deg,rgba(57,255,20,.04) 0 1px,transparent 1px 34px),repeating-linear-gradient(90deg,rgba(57,255,20,.025) 0 1px,transparent 1px 34px) no-repeat center fixed;
+            background: linear-gradient(rgba(11, 11, 11, 0.85), rgba(11, 11, 11, 0.92)), linear-gradient(135deg,rgba(5,7,13,.55),rgba(5,7,13,.25)),repeating-linear-gradient(0deg,rgba(168,85,247,.04) 0 1px,transparent 1px 34px),repeating-linear-gradient(90deg,rgba(168,85,247,.025) 0 1px,transparent 1px 34px) no-repeat center fixed;
             background-size: cover;
             color: var(--text);
         }
 
         body.light-mode {
-            background: linear-gradient(rgba(244, 246, 249, 0.85), rgba(244, 246, 249, 0.92)), linear-gradient(135deg,rgba(5,7,13,.55),rgba(5,7,13,.25)),repeating-linear-gradient(0deg,rgba(57,255,20,.04) 0 1px,transparent 1px 34px),repeating-linear-gradient(90deg,rgba(57,255,20,.025) 0 1px,transparent 1px 34px) no-repeat center fixed;
+            background: linear-gradient(rgba(244, 246, 249, 0.85), rgba(244, 246, 249, 0.92)), linear-gradient(135deg,rgba(5,7,13,.55),rgba(5,7,13,.25)),repeating-linear-gradient(0deg,rgba(168,85,247,.04) 0 1px,transparent 1px 34px),repeating-linear-gradient(90deg,rgba(168,85,247,.025) 0 1px,transparent 1px 34px) no-repeat center fixed;
             background-size: cover;
         }
 
@@ -127,7 +127,7 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'student') {
 <body>
 
     <div class="container-wrapper">
-        <a href="student_dashboard.php" class="btn-back">
+        <a href="student_home.php" class="btn-back">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
             Back to Dashboard
         </a>
@@ -139,8 +139,8 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'student') {
             <hr class="my-4">
 
             <div class="guide-section">
-                <h5>1. Dashboard & Announcements</h5>
-                <p>Here you can view important announcements, assignments, or project guidelines posted by your professors. You can submit your outputs by attaching a file (up to 25MB) and clicking the submit button. Note that submissions are limited to <b>one attempt</b> per activity.</p>
+                <h5>1. Dashboard</h5>
+                <p>Your home base for quick links to notes, Help Board, and System Settings.</p>
             </div>
 
             <div class="guide-section">
@@ -149,14 +149,10 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'student') {
             </div>
 
             <div class="guide-section">
-                <h5>3. My Submissions & My Uploads</h5>
-                <p>Use <b>My Submissions</b> to monitor your activity output history. Meanwhile, <b>My Uploads</b> lists all the individual study notes and resources you have personally contributed to the system.</p>
+                <h5>3. My Uploads</h5>
+                <p><b>My Uploads</b> lists all the study notes and resources you have personally contributed to the system.</p>
             </div>
 
-            <div class="guide-section">
-                <h5>4. Enrollment Update (New Semester / Academic Year)</h5>
-                <p>When a new semester begins or when permitted by the administrator, go to <b>Enrollment Update</b> to modify your Year Level, Section, and Enrolled Subjects. This action automatically archives your previous semester details and clears past dashboard logs for a fresh academic start, while keeping public study notes intact.</p>
-            </div>
         </div>
     </div>
 

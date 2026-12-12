@@ -1,8 +1,10 @@
 (function () {
+    var theme = 'light';
     try {
-        var theme = localStorage.getItem('notesphere-theme') || localStorage.getItem('notesphere_theme');
-        if (theme === 'light') {
-            document.documentElement.setAttribute('data-theme', 'light');
-        }
+        var saved = localStorage.getItem('notesphere-theme')
+            || localStorage.getItem('notesphere_theme');
+        if (saved === 'dark') theme = 'dark';
     } catch (e) {}
+
+    document.documentElement.setAttribute('data-theme', theme);
 })();

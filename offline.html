@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0b0718">
+    <meta name="robots" content="noindex, nofollow">
+    <title>You're offline | NoteSphere</title>
+    <link rel="icon" type="image/png" href="assets/icon-512-maskable.png?v=8">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg:#0b0718; --panel-solid:#1a1233; --text:#faf7ff; --muted:#b9aed6;
+            --muted-strong:#e4d9f7; --line:rgba(168,85,247,.22); --line-strong:rgba(236,72,153,.34);
+            --gradient:linear-gradient(120deg,#8b5cf6 0%,#ec4899 52%,#3b82f6 100%);
+            --glow:rgba(139,92,246,.28); --shadow:0 12px 32px rgba(5,2,16,.42);
+            --font:'Plus Jakarta Sans',system-ui,sans-serif;
+        }
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg);color:var(--text);font-family:var(--font);line-height:1.6;position:relative;overflow-x:hidden}
+        body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(circle at 22% 20%,rgba(139,92,246,.22),transparent 55%),radial-gradient(circle at 78% 32%,rgba(236,72,153,.16),transparent 52%),radial-gradient(circle at 50% 88%,rgba(59,130,246,.14),transparent 58%)}
+        .card{position:relative;z-index:1;width:100%;max-width:520px;padding:34px;border:1px solid var(--line);border-radius:22px;background:var(--panel-solid);box-shadow:var(--shadow);text-align:center}
+        .brand{display:inline-flex;align-items:center;gap:11px;justify-content:center;margin-bottom:24px;text-decoration:none;color:var(--text)}
+        .brand img{width:40px;height:40px}
+        .brand strong{font-size:1.15rem;font-weight:800;letter-spacing:-.03em}
+        .brand small{display:block;color:var(--muted);font-size:.58rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+        .status-dot{display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:50%;background:var(--line-strong);box-shadow:0 0 0 4px rgba(236,72,153,.12)}
+        h1{margin:0 0 10px;font-size:clamp(1.6rem,4vw,2.2rem);font-weight:800;letter-spacing:-.045em;line-height:1.15}
+        .question{margin:0 0 24px;color:var(--muted-strong);font-size:1rem;font-weight:700}
+        .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+        button{min-height:46px;padding:11px 16px;border-radius:11px;font-family:inherit;font-size:.85rem;font-weight:800;cursor:pointer;transition:transform .2s ease,filter .2s ease}
+        button:hover{transform:translateY(-1px)}
+        .btn-cancel{border:1px solid var(--line-strong);background:transparent;color:var(--muted-strong)}
+        .btn-cancel:hover{background:rgba(168,85,247,.10)}
+        .btn-proceed{border:0;background:var(--gradient);color:#fff;box-shadow:0 8px 25px var(--glow)}
+        .btn-proceed:hover{filter:brightness(1.08)}
+        .condition{margin-top:22px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:rgba(139,92,246,.07);text-align:left;color:var(--muted-strong);font-size:.82rem;line-height:1.7}
+        .condition strong{display:block;margin-bottom:6px;color:var(--text);font-size:.85rem}
+        .condition ul{margin:8px 0 0;padding-left:18px}
+        .condition li{margin-top:4px}
+        .foot{margin-top:18px;color:var(--muted);font-size:.74rem;line-height:1.6}
+        .reconnect{margin-top:10px;color:var(--muted);font-size:.78rem}
+        @media (max-width:480px){
+            .card{padding:26px 20px}
+            .actions{grid-template-columns:1fr}
+        }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <a class="brand" href="index.php">
+            <img src="assets/icon-512-maskable.png?v=8" alt="" width="40" height="40">
+            <span><strong>NoteSphere</strong><small>Colegio de Montalban</small></span>
+        </a>
+
+        <h1><span class="status-dot" aria-hidden="true"></span>You're offline</h1>
+        <p class="question">Do you want to proceed?</p>
+
+        <div class="actions">
+            <button class="btn-cancel" id="cancelBtn" type="button">Cancel</button>
+            <button class="btn-proceed" id="proceedBtn" type="button">Proceed</button>
+        </div>
+
+        <div class="condition">
+            <strong>Before you continue</strong>
+            You can still open NoteSphere and view pages you already loaded while online.
+            Not every feature will be available until you reconnect:
+            <ul>
+                <li>Uploading notes needs a connection.</li>
+                <li>Posting a question on the Help Board needs a connection.</li>
+                <li>Sending messages needs a connection.</li>
+            </ul>
+        </div>
+
+        <p class="foot">
+            Private notes and messages are not stored on this device, so they are not shown while offline.
+        </p>
+        <p class="reconnect" id="reconnectText">We'll take you back into the system automatically when your connection returns.</p>
+        <p class="reconnect"><a href="sw-reset.html" style="color:#e4d9f7">Reset offline mode</a></p>
+    </main>
+
+    <script>
+        (function () {
+            var params = new URLSearchParams(window.location.search);
+            var from = params.get('from') || 'index.php';
+
+            // Only follow same-site destinations passed back by the service worker.
+            try {
+                var target = new URL(from, window.location.origin);
+                if (target.origin !== window.location.origin) {
+                    from = 'index.php';
+                }
+            } catch (e) {
+                from = 'index.php';
+            }
+
+            document.getElementById('proceedBtn').addEventListener('click', function () {
+                window.location.replace(from);
+            });
+
+            document.getElementById('cancelBtn').addEventListener('click', function () {
+                window.location.replace('website/index.php');
+            });
+
+            var recovering = false;
+            function recover() {
+                if (recovering || !navigator.onLine) return;
+                recovering = true;
+
+                fetch('website/index.php', { method: 'HEAD', cache: 'no-store' })
+                    .then(function () { window.location.replace(from); })
+                    .catch(function () {
+                        recovering = false;
+                        document.getElementById('reconnectText').textContent =
+                            'Still offline. We will retry automatically.';
+                    });
+            }
+
+            window.addEventListener('online', recover);
+            window.setInterval(recover, 2500);
+            recover();
+        })();
+    </script>
+</body>
+</html>

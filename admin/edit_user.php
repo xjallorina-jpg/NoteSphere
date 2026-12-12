@@ -257,7 +257,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // ALLOWED ROLES
     // -----------------------------------------------------
 
-    $allowed_roles = ['student', 'professor', 'admin'];
+    $allowed_roles = ['student', 'admin'];
 
     if (!in_array($role, $allowed_roles, true)) {
         redirectWithMessage(
@@ -932,11 +932,6 @@ try {
                                 value="student"
                                 <?= $user['role'] === 'student' ? 'selected' : '' ?>
                             >Student</option>
-
-                            <option
-                                value="professor"
-                                <?= $user['role'] === 'professor' ? 'selected' : '' ?>
-                            >Professor</option>
 
                             <option
                                 value="admin"

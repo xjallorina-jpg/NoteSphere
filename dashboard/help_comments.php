@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 session_name('NOTESPHERESESSID');
 session_start();
 require_once '../includes/db_config.php';
@@ -60,8 +60,8 @@ $total_unread = $unread_notifications_count + $announcement_count;
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
         :root { 
-            --neon: #39FF14; 
-            --neon-glow: rgba(57, 255, 20, 0.15);
+            --neon: #a855f7; 
+            --neon-glow: rgba(168, 85, 247, 0.15);
             --bg: #050505; 
             --card-bg: #0a0a0a; 
             --text: #f8fafc; 
@@ -79,8 +79,8 @@ $total_unread = $unread_notifications_count + $announcement_count;
             --sidebar-bg: #ffffff;
             --border-color: #e2e8f0;
             --sub-text: #64748b;
-            --neon: #2ecc71;
-            --neon-glow: rgba(46, 204, 113, 0.1);
+            --neon: #a855f7;
+            --neon-glow: rgba(168, 85, 247, 0.1);
             --hover-bg: #f2f2f2;
             --input-bg: #f8fafc;
         }
@@ -240,14 +240,14 @@ $total_unread = $unread_notifications_count + $announcement_count;
         <div class="header-right-group">
             <a href="help_board.php" class="nav-icon-btn" title="Help Board Feed">🏠</a>
             
-            <a href="help_notifications.php" class="nav-icon-btn" title="Mga Notipikasyon">
+            <a href="student_notifications.php" class="nav-icon-btn" title="Mga Notipikasyon">
                 🔔
                 <?php if ($total_unread > 0): ?>
                     <span class="badge-count"><?php echo $total_unread; ?></span>
                 <?php endif; ?>
             </a>
 
-            <a href="profile.php"><img src="<?php echo htmlspecialchars($profile_pic); ?>" alt="Profile" class="nav-profile-pic"></a>
+            <a href="student_profile.php"><img src="<?php echo htmlspecialchars($profile_pic); ?>" alt="Profile" class="nav-profile-pic"></a>
             
             <!-- Logout na may SweetAlert Confirmation -->
             <a href="#" onclick="confirmLogout(event)" class="nav-icon-btn" title="Mag-logout">🚪</a>
@@ -269,7 +269,7 @@ $total_unread = $unread_notifications_count + $announcement_count;
                 </div>
             </a>
 
-            <a href="help_history.php" class="menu-card">
+            <a href="student_history.php" class="menu-card">
                 <div class="menu-icon">📜</div>
                 <div class="menu-info">
                     <h3>Kasaysayan ng Post</h3>
@@ -277,7 +277,7 @@ $total_unread = $unread_notifications_count + $announcement_count;
                 </div>
             </a>
 
-            <a href="help_notifications.php" class="menu-card">
+            <a href="student_notifications.php" class="menu-card">
                 <div class="menu-icon">🔔</div>
                 <div class="menu-info">
                     <h3>Notipikasyon & Anunsyo</h3>
@@ -285,7 +285,7 @@ $total_unread = $unread_notifications_count + $announcement_count;
                 </div>
             </a>
 
-            <a href="profile.php" class="menu-card">
+            <a href="student_profile.php" class="menu-card">
                 <div class="menu-icon">⚙️</div>
                 <div class="menu-info">
                     <h3>Profile ng Account</h3>
@@ -313,7 +313,7 @@ $total_unread = $unread_notifications_count + $announcement_count;
                 text: "Mag-a-out ka na ba sa iyong NoteSphere account?",
                 icon: 'warning',
                 showCancelButton: true,
-                confirmButtonColor: '#39FF14',
+                confirmButtonColor: '#a855f7',
                 cancelButtonColor: '#d33',
                 confirmButtonText: 'Oo, Mag-logout',
                 cancelButtonText: 'Kanselahin',
@@ -335,7 +335,7 @@ $total_unread = $unread_notifications_count + $announcement_count;
         }
 
         document.addEventListener("DOMContentLoaded", () => {
-            const savedTheme = localStorage.getItem('notesphere_theme') || localStorage.getItem('theme') || 'dark';
+            const savedTheme = localStorage.getItem('notesphere_theme') || localStorage.getItem('theme') || 'light';
             applyTheme(savedTheme);
         });
 

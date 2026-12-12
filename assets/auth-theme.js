@@ -3,17 +3,17 @@
     'use strict';
 
     function applyTheme() {
-        let theme = 'dark';
+        let theme = 'light';
         try {
-            theme = localStorage.getItem('notesphere-theme') === 'light' ? 'light' : 'dark';
+            theme = localStorage.getItem('notesphere-theme') === 'dark' ? 'dark' : 'light';
         } catch (error) {
-            // Storage may be blocked; dark remains the default.
+            // Storage may be blocked; light remains the default.
         }
         document.documentElement.setAttribute('data-theme', theme);
 
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta) {
-            meta.setAttribute('content', theme === 'light' ? '#f7f5ff' : '#080713');
+            meta.setAttribute('content', theme === 'light' ? '#f8f5ff' : '#0b0718');
         }
     }
 
@@ -35,16 +35,16 @@
         document.body.insertBefore(bg, document.body.firstChild);
     }
 
-    // Professional top bar with a close (X) button back to the portal.
+    // Professional top bar with a close (X) button back to the website.
     if (!document.querySelector('.ns-auth-header')) {
         const header = document.createElement('header');
         header.className = 'ns-auth-header';
         header.innerHTML =
-            '<a class="ns-auth-brand" href="../portal.php" aria-label="NoteSphere home">' +
+            '<a class="ns-auth-brand" href="../website/index.php" aria-label="NoteSphere home">' +
                 '<img src="../assets/icon-512-maskable.png?v=8" alt="" width="38" height="38">' +
                 '<span><strong>NoteSphere</strong><small>Colegio de Montalban</small></span>' +
             '</a>' +
-            '<a class="ns-auth-close" href="../portal.php" aria-label="Close and return to portal" title="Close">' +
+            '<a class="ns-auth-close" href="../website/index.php" aria-label="Close and return to website" title="Close">' +
                 '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg>' +
             '</a>';
         document.body.insertBefore(header, document.body.firstChild);

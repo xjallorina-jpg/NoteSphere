@@ -10,11 +10,11 @@
 
     .sg-overlay {
         --sg-bg: #ffffff;
-        --sg-card: #f7f5ff;
-        --sg-text: #1b1533;
-        --sg-muted: #66617f;
+        --sg-card: #f5f7fb;
+        --sg-text: #1f2937;
+        --sg-muted: #6b7280;
         --sg-border: rgba(27, 21, 51, .12);
-        --sg-gradient: linear-gradient(105deg, #39ff14 0%, #10b981 50%, #4cc9ff 100%);
+        --sg-gradient: linear-gradient(105deg, #a855f7 0%, #a855f7 50%, #a855f7 100%);
         --sg-shadow: 0 24px 70px rgba(4, 2, 16, .35);
 
         position: fixed;
@@ -57,7 +57,7 @@
         padding: 24px 26px 20px;
         border-bottom: 1px solid var(--sg-border);
         background:
-            radial-gradient(circle at 8% 0%, rgba(57, 255, 20, .14), transparent 55%),
+            radial-gradient(circle at 8% 0%, rgba(168, 85, 247, .14), transparent 55%),
             radial-gradient(circle at 92% 100%, rgba(76, 201, 255, .12), transparent 55%),
             var(--sg-card);
     }
@@ -77,7 +77,7 @@
         border: 1px solid rgba(16, 185, 129, .35);
         border-radius: 999px;
         background: rgba(16, 185, 129, .12);
-        color: #10b981;
+        color: #a855f7;
         font-size: 9px;
         font-weight: 800;
         letter-spacing: .12em;
@@ -145,7 +145,7 @@
         height: 24px;
         border-radius: 8px;
         background: rgba(16, 185, 129, .16);
-        color: #10b981;
+        color: #a855f7;
         font-size: 11px;
         font-weight: 800;
     }
@@ -187,7 +187,7 @@
     }
 
     .sg-foot a {
-        color: #10b981;
+        color: #a855f7;
         font-weight: 800;
         text-decoration: none;
     }
@@ -243,9 +243,7 @@
             <section class="sg-section">
                 <h3><span class="sg-num">1</span> Dashboard</h3>
                 <ul>
-                    <li>Shows your professors and the <strong>active school year and semester</strong>.</li>
-                    <li>Open a professor to see their announcements, modules, quizzes, and updates.</li>
-                    <li>Unread announcements are marked with a <strong>🔔 badge</strong>.</li>
+                    <li>Quick links to <strong>View Notes</strong>, <strong>Help Board</strong>, and <strong>System Settings</strong>.</li>
                 </ul>
             </section>
 
@@ -317,10 +315,10 @@
     }
 
     function applyGuideTheme() {
-        var studentTheme = 'dark';
+        var studentTheme = 'light';
         var adminTheme = 'light';
         try {
-            studentTheme = localStorage.getItem('notesphere_theme') || 'dark';
+            studentTheme = localStorage.getItem('notesphere_theme') || 'light';
             adminTheme = localStorage.getItem('notesphere_admin_theme') || 'light';
         } catch (error) {}
 

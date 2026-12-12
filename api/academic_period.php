@@ -16,7 +16,7 @@ require_once __DIR__ . '/../includes/db_config.php';
 
 if (empty($_SESSION['user_id'])) {
     http_response_code(401);
-    echo json_encode(['ok' => false, 'error' => 'Please sign in again.']);
+    echo json_encode(['ok' => false, 'error' => 'Please log in again.']);
     exit;
 }
 

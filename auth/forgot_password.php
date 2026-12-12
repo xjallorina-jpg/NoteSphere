@@ -209,7 +209,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     font-size: 36px;
                                     font-weight: bold;
                                     letter-spacing: 8px;
-                                    color: #39FF14;
+                                    color: #a855f7;
                                 '>
                                     {$otp}
                                 </span>
@@ -437,9 +437,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         .btn-back-fixed:hover .back-circle {
 
-            border-color: #39FF14;
+            border-color: #a855f7;
 
-            color: #39FF14;
+            color: #a855f7;
 
             transform: translateX(-3px);
         }
@@ -542,7 +542,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         input:focus {
 
-            border-color: #39FF14;
+            border-color: #a855f7;
 
             background: #141414;
 
@@ -570,7 +570,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             border: none;
 
-            background: #39FF14;
+            background: #a855f7;
 
             color: #000;
 
@@ -585,7 +585,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         button[type="submit"]:hover {
 
-            background: #32e010;
+            background: #c084fc;
 
             transform: translateY(-2px);
 
@@ -766,9 +766,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         text: 'Please enter your email.',
 
-                        confirmButtonColor: '#39FF14',
+                        confirmButtonColor: '#a855f7',
 
-                        background: '#0a0a0a',
+                        background: '#1a1233',
 
                         color: '#fff'
 
@@ -795,9 +795,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         text: 'Please enter a valid email.',
 
-                        confirmButtonColor: '#39FF14',
+                        confirmButtonColor: '#a855f7',
 
-                        background: '#0a0a0a',
+                        background: '#1a1233',
 
                         color: '#fff'
 
@@ -818,7 +818,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     html:
                         'Are you sure you want to send an OTP to:<br><br>' +
-                        '<b style="color:#39FF14;">' +
+                        '<b style="color:#a855f7;">' +
                         email
                             .replace(/</g, '&lt;')
                             .replace(/>/g, '&gt;') +
@@ -828,7 +828,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     showCancelButton: true,
 
-                    confirmButtonColor: '#39FF14',
+                    confirmButtonColor: '#a855f7',
 
                     cancelButtonColor: '#d33',
 
@@ -836,7 +836,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     cancelButtonText: 'Cancel',
 
-                    background: '#0a0a0a',
+                    background: '#1a1233',
 
                     color: '#fff'
 
@@ -871,9 +871,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 text: <?= json_encode($error) ?>,
 
-                confirmButtonColor: '#39FF14',
+                confirmButtonColor: '#a855f7',
 
-                background: '#0a0a0a',
+                background: '#1a1233',
 
                 color: '#fff',
 

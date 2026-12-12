@@ -56,16 +56,16 @@ if (!defined('NOTESPHERE_NO_WHITE_SCREEN')) {
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root{color-scheme:light dark}
-        body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:#080808;color:#f8fafc}
-        @media(prefers-color-scheme:light){body{background:#f5f7f5;color:#0f172a}.card{background:#fff;border-color:#dde5dc}}
-        .card{max-width:520px;text-align:center;padding:34px 28px;border:1px solid #212936;border-radius:18px;background:#0e0e0e;box-shadow:0 14px 34px rgba(0,0,0,.24)}
+        body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:#0b0718;color:#faf7ff}
+        @media(prefers-color-scheme:light){body{background:#f8f5ff;color:#1b1533}.card{background:#fff;border-color:rgba(124,58,237,.14)}}
+        .card{max-width:520px;text-align:center;padding:34px 28px;border:1px solid rgba(168,85,247,.22);border-radius:18px;background:#1a1233;box-shadow:0 12px 32px rgba(5,2,16,.42)}
         .icon{font-size:2.2rem;margin-bottom:8px}
         h1{font-size:1.3rem;font-weight:800;margin:.3rem 0}
         p{color:#94a3b8;line-height:1.6;font-size:.92rem;margin:.5rem 0}
         .actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
-        .btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:10px 16px;border-radius:11px;border:1px solid #212936;background:transparent;color:inherit;font-weight:800;text-decoration:none;cursor:pointer}
-        .btn.primary{background:#39ff14;color:#061006;border-color:#39ff14}
-        @media(prefers-color-scheme:light){.btn.primary{background:#087f3e;color:#fff;border-color:#087f3e}}
+        .btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:10px 16px;border-radius:11px;border:1px solid rgba(168,85,247,.22);background:transparent;color:inherit;font-weight:800;text-decoration:none;cursor:pointer}
+        .btn.primary{background:linear-gradient(120deg,#8b5cf6 0%,#ec4899 52%,#3b82f6 100%);color:#fff;border-color:transparent}
+        @media(prefers-color-scheme:light){.btn.primary{background:linear-gradient(120deg,#7c3aed 0%,#db2777 52%,#2563eb 100%);color:#fff;border-color:transparent}}
     </style>
 </head>
 <body>
