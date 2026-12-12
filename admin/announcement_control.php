@@ -139,7 +139,7 @@ if ($isLive) {
 }
 
 $notices = [
-    'saved' => ['success', 'Changes saved.'],
+    'saved' => ['success', 'Changes saved. If you want students to see it, click Publish.'],
     'published' => ['success', 'Announcement published. Students can see it now.'],
     'scheduled' => ['success', 'Announcement scheduled. It will go live automatically at the scheduled time.'],
     'paused' => ['success', 'Announcement paused. It is hidden from students.'],
@@ -261,7 +261,7 @@ $e = static fn(mixed $v): string => htmlspecialchars((string) ($v ?? ''), ENT_QU
                 <input type="hidden" name="csrf_token" value="<?= $e($csrf) ?>">
 
                 <h2>Announcement settings</h2>
-                <p class="hint">Students only see this when it is published and its schedule has been reached.</p>
+                <p class="hint">Students only see this when it is published and its schedule has been reached. <strong>Save draft</strong> keeps your changes; <strong>Publish</strong> makes it visible.</p>
 
                 <div class="facts">
                     <div class="fact"><span>Status</span><strong><?= $e($statusLabel) ?></strong></div>
@@ -294,7 +294,7 @@ $e = static fn(mixed $v): string => htmlspecialchars((string) ($v ?? ''), ENT_QU
                 <div class="actions">
                     <button class="btn primary" type="submit" name="action" value="save">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8M7 3v5h8"></path></svg>
-                        Save changes
+                        Save draft
                     </button>
                     <button class="btn" type="submit" name="action" value="regenerate">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"></path><path d="M18 15l.9 2.1 2.1.9-2.1.9L18 21l-.9-2.1-2.1-.9 2.1-.9z"></path></svg>
