@@ -145,6 +145,7 @@ $escape = 'ns_announcement_pro_escape';
         .empty{padding:30px 24px;border:1px dashed var(--line-strong);border-radius:14px;color:var(--muted);text-align:center;font-size:.86rem}
         .empty strong{display:block;color:var(--muted-strong);margin-bottom:4px}
         .panel{padding:24px 24px 22px}
+        .mobile-tabs{display:none}
         .panel-head{margin-bottom:18px}
         .panel-head h2{font-size:1.08rem;font-weight:800;letter-spacing:-.02em;margin-bottom:4px;text-wrap:balance}
         .panel-head p{color:var(--muted);font-size:.78rem;max-width:65ch}
@@ -177,10 +178,16 @@ $escape = 'ns_announcement_pro_escape';
         .full-panel{margin-top:24px}
         @media(max-width:900px){.hero-layout{grid-template-columns:1fr}}
         @media(max-width:560px){
-            body{padding:20px 14px 42px}.top{margin-bottom:20px}.hero-card{padding:22px}.panel{padding:18px}
-            .hero-card::after{height:3px}.announcement{padding:15px}.row,.note-link{padding:11px 12px;gap:9px}
-            .note-meta{display:none}.note-score{font-size:.7rem}.level{font-size:.66rem}.name{font-size:.84rem}.note-title{font-size:.82rem}
+            body{padding:16px 12px 38px}.top{margin-bottom:16px;gap:10px}.hero-card{padding:20px 16px}.panel{padding:16px}
+            .hero-layout{gap:16px}.lead{font-size:.88rem}
+            .mobile-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}
+            .mobile-tab{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg-soft);color:var(--muted);font:800 .74rem inherit;cursor:pointer}
+            .mobile-tab.is-active{background:var(--accent-soft);color:var(--accent);border-color:var(--line-strong)}
+            .mobile-panel[hidden]{display:none !important}
+            .hero-card::after{height:3px}.announcement{padding:14px;font-size:.86rem}.row,.note-link{padding:11px 12px;gap:9px}
+            .note-meta{display:none}.note-score{font-size:.72rem}.level{font-size:.66rem}.name{font-size:.84rem}.note-title{font-size:.82rem}
             .points{font-size:.76rem}.status{font-size:.64rem}.brand{font-size:.86rem}.brand-mark{width:31px;height:31px}
+            .announcement-preview p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
         }
         @media(max-width:390px){.status{max-width:120px;justify-content:center}.note-score small{display:none}}
         @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important}}
@@ -238,7 +245,12 @@ $escape = 'ns_announcement_pro_escape';
             <?php endif; ?>
         </section>
 
-        <section class="panel full-panel" aria-labelledby="studentRankingTitle">
+        <div class="mobile-tabs" aria-label="Announcement sections">
+            <button type="button" class="mobile-tab is-active" data-target="rankingPanel">Ranking</button>
+            <button type="button" class="mobile-tab" data-target="notesPanel">Top Notes</button>
+        </div>
+
+        <section class="panel full-panel mobile-panel" id="rankingPanel" aria-labelledby="studentRankingTitle">
             <div class="panel-head">
                 <h2 id="studentRankingTitle">Academic Helpers · Top 10</h2>
                 <p>Ranked by verified helpful answers and ratings received on shared notes.</p>
@@ -274,7 +286,7 @@ $escape = 'ns_announcement_pro_escape';
             <?php endif; ?>
         </section>
 
-        <section class="panel full-panel" aria-labelledby="topRatedNotesTitle">
+        <section class="panel full-panel mobile-panel" id="notesPanel" aria-labelledby="topRatedNotesTitle" hidden>
             <div class="panel-head">
                 <h2 id="topRatedNotesTitle">Top-Rated Notes</h2>
                 <p>Approved study materials with the highest student ratings.</p>
@@ -302,5 +314,27 @@ $escape = 'ns_announcement_pro_escape';
         </section>
     </div>
     <script src="../assets/dashboard-theme-body.js" defer></script>
+    <script>
+        (function () {
+            var tabs = Array.prototype.slice.call(document.querySelectorAll('.mobile-tab[data-target]'));
+            if (!tabs.length) return;
+            function apply() {
+                var mobile = window.matchMedia('(max-width: 560px)').matches;
+                tabs.forEach(function (tab) {
+                    var panel = document.getElementById(tab.getAttribute('data-target'));
+                    if (!panel) return;
+                    panel.hidden = mobile ? !tab.classList.contains('is-active') : false;
+                });
+            }
+            tabs.forEach(function (tab) {
+                tab.addEventListener('click', function () {
+                    tabs.forEach(function (t) { t.classList.toggle('is-active', t === tab); });
+                    apply();
+                });
+            });
+            window.addEventListener('resize', apply);
+            apply();
+        })();
+    </script>
 </body>
 </html>
