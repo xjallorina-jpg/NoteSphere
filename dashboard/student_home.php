@@ -394,18 +394,18 @@ try {
             body.sidebar-open .sidebar { transform: translateX(0); }
             body.sidebar-open .sidebar-overlay { display: block; }
             .sidebar { padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
-            .welcome-box { padding: 20px 18px !important; gap: 12px !important; margin-bottom: 20px !important; border-radius: 18px !important; }
-            .welcome-box h1 { font-size: 1.45rem !important; line-height: 1.2 !important; }
+            .welcome-box { padding: 16px 14px !important; gap: 8px !important; margin-bottom: 16px !important; border-radius: 14px !important; }
+            .welcome-box h1 { font-size: 1.3rem !important; line-height: 1.2 !important; }
             .welcome-box p { font-size: .9rem !important; line-height: 1.65 !important; max-width: none !important; }
             .section-header { margin-bottom: 14px; }
             .section-header h2 { font-size: 1.15rem; }
-            .prof-grid { grid-template-columns: 1fr !important; gap: 14px !important; }
+            .prof-grid { grid-template-columns: 1fr !important; gap: 12px !important; }
             .point-card { padding: 16px !important; }
             .point-head { display: grid !important; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
             .point-total { grid-column: 1 / -1; justify-self: start; font-size: 1rem !important; }
             .point-level { font-size: .9rem; line-height: 1.4; }
-            .medal-road { gap: 8px; }
-            .medal-item { min-width: 72px; padding: 8px 6px; }
+            .medal-road { gap: 6px !important; padding-top: 6px !important; }
+            .medal-item { min-width: 64px !important; padding: 6px 4px !important; font-size: .55rem !important; }
         }
         @supports (-webkit-touch-callout: none) {
             input, select, textarea { font-size: 16px; }
