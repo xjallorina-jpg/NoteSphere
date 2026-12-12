@@ -1,5 +1,5 @@
 <?php
-/** NoteSphere - Admin Announcement Pro: community recognition and highlights. */
+/** NoteSphere - Admin Announcement: community recognition and highlights. */
 declare(strict_types=1);
 
 session_name('NOTESPHERESESSID');
@@ -85,7 +85,7 @@ $escape = 'ns_announcement_pro_escape';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#0b0718">
-    <title>Admin Announcement Pro | NoteSphere</title>
+    <title>Admin Announcement | NoteSphere</title>
     <style>
         *,*::before,*::after{box-sizing:border-box}
         *{margin:0;padding:0}
@@ -117,6 +117,7 @@ $escape = 'ns_announcement_pro_escape';
         .brand{display:flex;align-items:center;gap:9px;color:var(--accent);font-size:.94rem;font-weight:800;letter-spacing:-.02em}
         .brand-mark{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:var(--accent-soft);color:var(--accent)}
         .brand-mark svg{width:18px;height:18px;stroke:currentColor;stroke-width:2;fill:none}
+        .eyebrow{display:inline-flex;align-items:center;margin-bottom:14px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted-strong);font-size:.67rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:var(--bg-soft)}
         .status{
             display:inline-flex;align-items:center;gap:8px;min-height:30px;padding:5px 11px;
             border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.7rem;font-weight:800;
@@ -127,13 +128,13 @@ $escape = 'ns_announcement_pro_escape';
         .hero-card,.panel{
             border:1px solid var(--line);border-radius:20px;background:var(--card);box-shadow:var(--shadow);
         }
-        .hero-card{padding:clamp(24px,4vw,42px);margin-bottom:24px;overflow:hidden;position:relative}
+        .hero-card{padding:clamp(28px,4vw,46px);margin-bottom:24px;overflow:hidden;position:relative;background:linear-gradient(180deg, rgba(168,85,247,.08), transparent 38%), var(--card)}
         .hero-card::after{
             content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--gradient);pointer-events:none;
         }
         .hero-layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(240px,.75fr);gap:clamp(24px,4vw,48px);align-items:end}
         h1{max-width:22ch;font-size:clamp(1.8rem,4vw,3rem);font-weight:800;letter-spacing:-.04em;line-height:1.08;margin-bottom:14px;text-wrap:balance}
-        h1 .pro-word{color:var(--accent)}
+
         .lead{max-width:65ch;color:var(--muted-strong);font-size:.96rem;line-height:1.75}
         .announcement-preview{padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--bg-soft)}
         .announcement-preview h2{font-size:.78rem;font-weight:800;color:var(--muted-strong);margin-bottom:8px}
@@ -143,12 +144,12 @@ $escape = 'ns_announcement_pro_escape';
         .refresh{margin-top:12px;color:var(--muted);font-size:.76rem}
         .empty{padding:30px 24px;border:1px dashed var(--line-strong);border-radius:14px;color:var(--muted);text-align:center;font-size:.86rem}
         .empty strong{display:block;color:var(--muted-strong);margin-bottom:4px}
-        .panel{padding:24px}
+        .panel{padding:24px 24px 22px}
         .panel-head{margin-bottom:18px}
-        .panel-head h2{font-size:1.12rem;font-weight:800;letter-spacing:-.02em;margin-bottom:4px;text-wrap:balance}
+        .panel-head h2{font-size:1.08rem;font-weight:800;letter-spacing:-.02em;margin-bottom:4px;text-wrap:balance}
         .panel-head p{color:var(--muted);font-size:.78rem;max-width:65ch}
         .list{display:grid;gap:9px}
-        .row{
+        .row{box-shadow:0 1px 0 rgba(255,255,255,.02) inset;
             display:flex;align-items:center;gap:12px;min-width:0;padding:12px 14px;
             border:1px solid var(--line);border-radius:13px;background:var(--bg-soft);
             transition:border-color .18s ease-out,background .18s ease-out;
@@ -163,7 +164,7 @@ $escape = 'ns_announcement_pro_escape';
         .level{margin-top:3px;color:var(--muted);font-size:.7rem;font-weight:700;display:flex;align-items:center;gap:7px}
         .medal-dot{width:8px;height:8px;border-radius:50%;background:var(--medal-color);flex-shrink:0}
         .points{color:var(--accent);font-weight:800;font-size:.82rem;white-space:nowrap;font-variant-numeric:tabular-nums}
-        .note-link{
+        .note-link{box-shadow:0 1px 0 rgba(255,255,255,.02) inset;
             display:flex;align-items:center;gap:12px;min-width:0;padding:12px 14px;
             border:1px solid var(--line);border-radius:13px;background:var(--bg-soft);transition:border-color .18s ease-out,background .18s ease-out;
         }
@@ -208,20 +209,21 @@ $escape = 'ns_announcement_pro_escape';
         <section class="hero-card" aria-labelledby="announcementTitle">
             <div class="hero-layout">
                 <div>
-                    <h1 id="announcementTitle">Admin Announcement <span class="pro-word">Pro</span></h1>
-                    <p class="lead">A clear view of recognized academic helpers, recent community highlights, and study materials students value.</p>
+                    <span class="eyebrow">Community Recognition</span>
+                    <h1 id="announcementTitle">Admin Announcement</h1>
+                    <p class="lead">Recognizing student contributions, helpful answers, and top-rated study materials across the community.</p>
 
                     <?php if ($isLive): ?>
                         <p class="refresh">
                             <?= $escape($refreshLabels[$settings['refresh_mode']] ?? 'Updated by the administrator') ?>
                         </p>
                     <?php else: ?>
-                        <p class="refresh">Please check back once the administrator publishes it.</p>
+                        <p class="refresh">This announcement will appear here once it is published by the administrator.</p>
                     <?php endif; ?>
                 </div>
 
                 <div class="announcement-preview">
-                    <h2>Announcement</h2>
+                    <h2>Latest Update</h2>
                     <?php if ($isLive): ?>
                         <p><?= $escape($announcementText !== '' ? $announcementText : 'The announcement is live. Current rankings are shown below.') ?></p>
                     <?php else: ?>
@@ -239,7 +241,7 @@ $escape = 'ns_announcement_pro_escape';
         <section class="panel full-panel" aria-labelledby="studentRankingTitle">
             <div class="panel-head">
                 <h2 id="studentRankingTitle">Academic Helpers · Top 10</h2>
-                <p>Students recognized for AI-confirmed helpful answers and note ratings.</p>
+                <p>Ranked by verified helpful answers and ratings received on shared notes.</p>
             </div>
 
             <?php if ($isLive): ?>
@@ -275,7 +277,7 @@ $escape = 'ns_announcement_pro_escape';
         <section class="panel full-panel" aria-labelledby="topRatedNotesTitle">
             <div class="panel-head">
                 <h2 id="topRatedNotesTitle">Top-Rated Notes</h2>
-                <p>Study materials rated highest by students.</p>
+                <p>Approved study materials with the highest student ratings.</p>
             </div>
 
             <div class="list">
