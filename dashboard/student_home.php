@@ -684,30 +684,18 @@ try {
     });
     <?php endif; ?>
 </script>
-<script>
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', function () {
-        navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(function (error) {
-            console.warn('Service worker registration failed:', error);
-        });
-    });
-}
-</script>
+
     <script src="../assets/dashboard-theme-body.js" defer></script>
     <script>
-        // AI scoring runs after the dashboard is visible, never before.
+        // Run scoring in background without blocking or reloading the page.
         window.addEventListener('load', function () {
-            fetch('../api/score_pending.php', {
-                method: 'GET',
-                credentials: 'same-origin',
-                cache: 'no-store'
-            }).then(function (response) {
-                return response.ok ? response.json() : null;
-            }).then(function (data) {
-                if (data && data.scored > 0) {
-                    window.setTimeout(function () { window.location.reload(); }, 400);
-                }
-            }).catch(function () {});
+            window.setTimeout(function () {
+                fetch('../api/score_pending.php', {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    cache: 'no-store'
+                }).catch(function () {});
+            }, 1200);
         });
     </script>
 
