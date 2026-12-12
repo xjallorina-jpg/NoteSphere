@@ -134,60 +134,33 @@
         render();
     }
 
-    /* Fetch: one key per request so parallel calls never clear each other. */
-    var originalFetch = window.fetch;
-    if (typeof originalFetch === 'function') {
-        window.fetch = function () {
-            var key = 'fetch-' + Math.random().toString(36).slice(2);
-            show(key);
-
-            return originalFetch.apply(this, arguments).then(
-                function (response) { hide(key); return response; },
-                function (error) { hide(key); throw error; }
-            );
-        };
-    }
-
-    /* XMLHttpRequest: covers legacy async calls. */
-    if (window.XMLHttpRequest) {
-        var originalOpen = XMLHttpRequest.prototype.open;
-        var originalSend = XMLHttpRequest.prototype.send;
-
-        XMLHttpRequest.prototype.open = function () {
-            this.__nsLoadingKey = null;
-            return originalOpen.apply(this, arguments);
-        };
-
-        XMLHttpRequest.prototype.send = function () {
-            var key = 'xhr-' + Math.random().toString(36).slice(2);
-            this.__nsLoadingKey = key;
-            show(key);
-
-            this.addEventListener('loadend', function () {
-                if (this.__nsLoadingKey) {
-                    hide(this.__nsLoadingKey);
-                    this.__nsLoadingKey = null;
-                }
-            });
-
-            return originalSend.apply(this, arguments);
-        };
-    }
+    /* Intentionally no global fetch/XHR interception: background requests
+       (notifications, autosave, scoring) should not trigger the top bar. */
 
     function init() {
         hasOwnLoader = Boolean(document.getElementById('topLoader'));
         ensureBar();
 
-        /* Ordinary form POST navigation. Drop the key if a fetch/XHR
-           took over the submit in the same task. */
+        /* Show only for real page navigations (form submit / link click). */
         document.addEventListener('submit', function () {
-            show('form');
-            window.setTimeout(function () {
-                if (active.size > 1) hide('form');
-            }, 0);
+            show('nav');
         }, true);
 
-        // Link clicks navigate natively: no loading key is held here.
+        document.addEventListener('click', function (e) {
+            if (e.defaultPrevented) return;
+            var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+            if (!a) return;
+            if (a.target && a.target !== '_self') return;
+            if (a.hasAttribute('download')) return;
+            var href = a.getAttribute('href') || '';
+            if (!href || href.charAt(0) === '#' || href.toLowerCase().indexOf('javascript:') === 0) return;
+            try {
+                var url = new URL(a.href, window.location.href);
+                if (url.origin !== window.location.origin) return;
+                if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) return;
+            } catch (err) { return; }
+            show('nav');
+        }, true);
     }
 
     if (document.readyState === 'loading') {
