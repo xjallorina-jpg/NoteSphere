@@ -39,7 +39,8 @@
     --neon:var(--accent); --neon-glow:var(--accent-soft);
     --green:var(--accent); --green-soft:var(--accent-soft);
 }
-html{color-scheme:dark}
+html{color-scheme:light}
+html[data-theme="dark"]{color-scheme:dark}
 html[data-theme="light"]{color-scheme:light}
 html,body{background:var(--bg)!important;background-image:none!important;color:var(--text)!important;font-family:'Plus Jakarta Sans',system-ui,sans-serif!important;transition:background .3s ease,color .3s ease}
 body::before{content:none!important}
