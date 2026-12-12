@@ -27,7 +27,7 @@ function ns_announcement_pro_escape(mixed $value): string
 
 $settings = ns_announcement_get($conn);
 $isLive = ns_announcement_is_live($settings);
-$students = $isLive ? ns_announcement_top_students($conn, 10) : [];
+$students = ns_announcement_top_students($conn, 10);
 $announcementText = trim((string) ($settings['announcement_text'] ?? ''));
 
 $topNotes = [];
@@ -69,7 +69,7 @@ $refreshLabels = [
 $publishAtRaw = trim((string) ($settings['publish_at'] ?? ''));
 $publishAtTimestamp = $publishAtRaw !== '' ? strtotime($publishAtRaw) : false;
 $publishAtLabel = $publishAtTimestamp !== false
-    ? date('M d, Y · h:i A', $publishAtTimestamp)
+    ? date('M d, Y Â· h:i A', $publishAtTimestamp)
     : 'No schedule set';
 
 $statusLabel = $isLive
@@ -249,41 +249,30 @@ $escape = 'ns_announcement_pro_escape';
             <button type="button" class="mobile-tab is-active" data-target="rankingPanel">Ranking</button>
             <button type="button" class="mobile-tab" data-target="notesPanel">Top Notes</button>
         </div>
-
-        <section class="panel full-panel mobile-panel" id="rankingPanel" aria-labelledby="studentRankingTitle">
-            <div class="panel-head">
-                <h2 id="studentRankingTitle">Academic Helpers · Top 10</h2>
-                <p>Ranked by verified helpful answers and ratings received on shared notes.</p>
-            </div>
-
-            <?php if ($isLive): ?>
-                <div class="list" aria-label="Student ranking">
-                    <?php if (!empty($students)): ?>
-                        <?php foreach ($students as $index => $student): ?>
-                            <?php
-                            $points = (int) ($student['points'] ?? 0);
-                            $level = ns_points_level($points);
-                            $medal = $medals[$level['level']] ?? $medals[1];
-                            ?>
-                            <div class="row">
-                                <span class="rank">#<?= (int) ($index + 1) ?></span>
-                                <div class="who">
-                                    <div class="name" title="<?= $escape($student['full_name'] ?? 'Student') ?>"><?= $escape($student['full_name'] ?? 'Student') ?></div>
-                                    <div class="level">
-                                        <span class="medal-dot" style="--medal-color: <?= $escape($medal[1]) ?>;" aria-hidden="true"></span>
-                                        Level <?= (int) $level['level'] ?> · <?= $escape($level['name']) ?> · <?= $escape($medal[0]) ?>
-                                    </div>
-                                </div>
-                                <span class="points"><?= number_format($points) ?> pts</span>
+        <div class="list" aria-label="Student ranking">
+            <?php if (!empty($students)): ?>
+                <?php foreach ($students as $index => $student): ?>
+                    <?php
+                    $points = (int) ($student['points'] ?? 0);
+                    $level = ns_points_level($points);
+                    $medal = $medals[$level['level']] ?? $medals[1];
+                    ?>
+                    <div class="row">
+                        <span class="rank">#<?= (int) ($index + 1) ?></span>
+                        <div class="who">
+                            <div class="name" title="<?= $escape($student['full_name'] ?? 'Student') ?>"><?= $escape($student['full_name'] ?? 'Student') ?></div>
+                            <div class="level">
+                                <span class="medal-dot" style="--medal-color: <?= $escape($medal[1]) ?>;" aria-hidden="true"></span>
+                                Level <?= (int) $level['level'] ?> · <?= $escape($level['name']) ?> · <?= $escape($medal[0]) ?>
                             </div>
-                        <?php endforeach; ?>
-                    <?php else: ?>
-                        <div class="empty"><strong>No students yet.</strong>Rankings will appear as students earn points.</div>
-                    <?php endif; ?>
-                </div>
+                        </div>
+                        <span class="points"><?= number_format($points) ?> pts</span>
+                    </div>
+                <?php endforeach; ?>
             <?php else: ?>
-                <div class="empty"><strong>Ranking unavailable.</strong>It will appear once this announcement is published.</div>
+                <div class="empty"><strong>No students yet.</strong>Rankings will appear as students earn points.</div>
             <?php endif; ?>
+        </div>
         </section>
 
         <section class="panel full-panel mobile-panel" id="notesPanel" aria-labelledby="topRatedNotesTitle" hidden>
