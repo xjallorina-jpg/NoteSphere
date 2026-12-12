@@ -84,7 +84,7 @@ $escape = 'ns_announcement_pro_escape';
     <link rel="icon" type="image/png" href="../assets/icon-512-maskable.png?v=8">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#0b0718">
+    <meta name="theme-color" content="#f8f5ff">
     <title>Admin Announcement | NoteSphere</title>
     <style>
         *,*::before,*::after{box-sizing:border-box}

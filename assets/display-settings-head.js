@@ -9,6 +9,13 @@
 
     document.documentElement.setAttribute('data-theme', theme);
 
+    function syncThemeColor(t) {
+        var meta = document.querySelector('meta[name=""theme-color""]');
+        if (!meta) return;
+        meta.setAttribute('content', t === 'dark' ? '#0b0718' : '#f8f5ff');
+    }
+    syncThemeColor(theme);
+
     // Theme design is a student-only preference, scoped to their own account
     // and applied only while browsing student dashboard pages.
     var isStudentPage = location.pathname.indexOf('/dashboard/') !== -1;
