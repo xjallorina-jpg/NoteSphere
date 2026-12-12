@@ -388,12 +388,24 @@ try {
         .badge { background: var(--neon-glow); color: var(--neon); padding: 5px 12px; font-size: 0.78rem; font-weight: 700; border-radius: 8px; }
 
         @media (max-width: 768px) {
-            .mobile-header { display: flex; padding-left: calc(20px + env(safe-area-inset-left, 0px)); padding-right: calc(20px + env(safe-area-inset-right, 0px)); }
-            main { margin-left: 0; padding: calc(90px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px)); max-width: 100vw; }
-            .sidebar { transform: translateX(-100%); }
+            .mobile-header { display: flex; padding-left: calc(18px + env(safe-area-inset-left, 0px)); padding-right: calc(18px + env(safe-area-inset-right, 0px)); min-height: 68px; }
+            main { margin-left: 0; padding: calc(88px + env(safe-area-inset-top, 0px)) 14px calc(24px + env(safe-area-inset-bottom, 0px)) 14px; max-width: 100vw; }
+            .sidebar { transform: translateX(-100%); width: min(86vw, 300px); }
             body.sidebar-open .sidebar { transform: translateX(0); }
             body.sidebar-open .sidebar-overlay { display: block; }
             .sidebar { padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
+            .welcome-box { padding: 20px 18px !important; gap: 12px !important; margin-bottom: 20px !important; border-radius: 18px !important; }
+            .welcome-box h1 { font-size: 1.45rem !important; line-height: 1.2 !important; }
+            .welcome-box p { font-size: .9rem !important; line-height: 1.65 !important; max-width: none !important; }
+            .section-header { margin-bottom: 14px; }
+            .section-header h2 { font-size: 1.15rem; }
+            .prof-grid { grid-template-columns: 1fr !important; gap: 14px !important; }
+            .point-card { padding: 16px !important; }
+            .point-head { display: grid !important; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
+            .point-total { grid-column: 1 / -1; justify-self: start; font-size: 1rem !important; }
+            .point-level { font-size: .9rem; line-height: 1.4; }
+            .medal-road { gap: 8px; }
+            .medal-item { min-width: 72px; padding: 8px 6px; }
         }
         @supports (-webkit-touch-callout: none) {
             input, select, textarea { font-size: 16px; }
@@ -486,12 +498,71 @@ try {
             .welcome-box p{font-size:.92rem!important}
         }
         @media (max-width:480px){
-            .welcome-box{padding:22px 18px!important;margin-bottom:22px}
-            .welcome-box h1{font-size:1.35rem!important}
+            main { padding-left: 12px; padding-right: 12px; }
+            .welcome-box{padding:18px 14px!important;margin-bottom:18px}
+            .welcome-box h1{font-size:1.28rem!important}
             .welcome-box::before{font-size:.66rem;letter-spacing:.1em;padding:6px 10px;margin:0}
+            .point-meta, .point-rule { font-size: .74rem; }
+            .point-rules { gap: 8px; }
+            .medal-item span { font-size: .62rem; }
         }
+
         @media (prefers-reduced-motion:reduce){
             .dash-ambient .blob{animation:none}
+        }
+    
+        /* Mobile polish overrides (after landing-look styles) */
+        @media (max-width: 768px) {
+            .welcome-box{
+                grid-template-columns:1fr !important;
+                align-items:start !important;
+                gap:10px !important;
+                padding:22px 18px !important;
+            }
+            .welcome-box .welcome-copy{ grid-column:1 !important; max-width:none !important; }
+            .welcome-box p{ max-width:none !important; }
+            .section-header h2{ font-size:1.35rem !important; }
+            .point-card{ border-radius:16px !important; }
+            .point-head{
+                display:grid !important;
+                grid-template-columns:44px minmax(0,1fr);
+                gap:10px 12px;
+                align-items:center;
+            }
+            .point-copy{ min-width:0; }
+            .point-total{
+                grid-column:1 / -1;
+                justify-self:flex-start;
+                margin-top:2px;
+                padding:6px 10px;
+                border-radius:999px;
+                background:rgba(168,85,247,.10);
+                font-size:.95rem !important;
+            }
+            .medal-road{
+                flex-wrap:nowrap;
+                overflow-x:auto;
+                overflow-y:hidden;
+                -webkit-overflow-scrolling:touch;
+                padding-bottom:4px;
+                gap:8px;
+            }
+            .medal-road::-webkit-scrollbar{ height:4px; }
+            .medal-road::-webkit-scrollbar-thumb{ background:rgba(168,85,247,.35); border-radius:999px; }
+            .medal-item{ flex:0 0 auto; min-width:92px; justify-content:center; }
+            .point-rules{ display:grid; grid-template-columns:1fr; gap:8px; }
+            .point-rule{ width:100%; box-sizing:border-box; }
+            .point-recent{ gap:8px; }
+            .point-chip{ max-width:100%; white-space:normal; line-height:1.45; }
+            .prof-grid{ margin-bottom:20px !important; }
+        }
+        @media (max-width: 480px) {
+            .welcome-box{ padding:18px 14px !important; border-radius:18px !important; }
+            .welcome-box h1{ font-size:1.28rem !important; }
+            .point-head{ grid-template-columns:40px minmax(0,1fr); }
+            .point-medal, .point-medal svg{ width:38px; height:38px; }
+            .point-level{ font-size:.92rem; }
+            .point-badge{ margin-left:4px; }
         }
     </style>
     <link rel="stylesheet" href="../assets/back-button.css">
@@ -570,7 +641,7 @@ try {
 <main>
     <div class="welcome-box">
         <div class="welcome-copy">
-            <h1>Hello, <?php echo ns_home_escape($fullname); ?>! 👋</h1>
+            <h1>Hello, <?php echo ns_home_escape($fullname); ?>!</h1>
             <p>Browse shared study notes or ask the community for help. Everything you need is one click away.</p>
         </div>
     </div>
@@ -608,7 +679,7 @@ try {
                 <?php if ($pointLevel['next'] !== null): ?>
                     <?php echo number_format($pointLevel['next'] - $studentPoints); ?> pts to Level <?php echo (int) ($pointLevel['level'] + 1); ?> · <?php echo ns_home_escape($pointLevel['next_name']); ?>
                 <?php else: ?>
-                    Highest level reached — thank you for helping the community.
+                    Highest level reached &mdash; thank you for helping the community.
                 <?php endif; ?>
             </div>
 
