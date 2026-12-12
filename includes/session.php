@@ -105,11 +105,15 @@ if (!defined('NOTESPHERE_SESSION_LOADED')) {
     }
 
     /**
-     * Create the shared session table once per request. This is safe to run on
-     * every request because CREATE TABLE IF NOT EXISTS is cheap.
+     * Create the shared session table once per process/request when needed.
      */
     function ns_ensure_session_table(PDO $pdo): bool
     {
+        static $ready = false;
+        if ($ready) {
+            return true;
+        }
+
         try {
             $pdo->exec(
                 'CREATE TABLE IF NOT EXISTS php_sessions (
@@ -120,7 +124,7 @@ if (!defined('NOTESPHERE_SESSION_LOADED')) {
                     KEY idx_php_sessions_last_activity (last_activity)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
             );
-
+            $ready = true;
             return true;
         } catch (Throwable $e) {
             error_log('NoteSphere session table setup failed: ' . $e->getMessage());
