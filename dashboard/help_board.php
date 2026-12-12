@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 ob_start();
 
@@ -4356,13 +4356,13 @@ if (!empty($questions)) {
         // BACK BUTTON
         // =====================================================
 
-        function goBack() {
+// BACK BUTTON - direct link, not history.back/
+// Clicking Back returns to Student Dashboard
 
-            if (document.referrer) {
 
-                history.back();
 
-            } else {
+
+
 
                 window.location.href =
                     'student_home.php';

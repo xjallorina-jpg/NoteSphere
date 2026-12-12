@@ -1,4 +1,4 @@
-
+﻿
 <?php
 
 /**
@@ -2837,13 +2837,13 @@ if (!empty($student_name)) {
     // BACK FUNCTION
     // =====================================================
 
-    function goBack() {
+// BACK FUNCTION - direct link, not history.back/
+// Clicking Back returns to Student Dashboard
 
-        if (document.referrer) {
 
-            history.back();
 
-        } else {
+
+
 
             window.location.href =
                 'student_home.php';
