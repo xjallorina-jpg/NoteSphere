@@ -400,12 +400,12 @@ try {
             .section-header { margin-bottom: 14px; }
             .section-header h2 { font-size: 1.15rem; }
             .prof-grid { grid-template-columns: 1fr !important; gap: 12px !important; }
-            .point-card { padding: 16px !important; }
-            .point-head { display: grid !important; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
-            .point-total { grid-column: 1 / -1; justify-self: start; font-size: 1rem !important; }
-            .point-level { font-size: .9rem; line-height: 1.4; }
+            .point-card { padding: 14px !important; border-radius: 12px !important; }
+            .point-head { display: grid !important; grid-template-columns: auto 1fr; gap: 8px 10px !important; align-items: center !important; }
+            .point-total { grid-column: 1 / -1; justify-self: start; font-size: .95rem !important; color: var(--accent) !important; }
+            .point-level { font-size: .85rem !important; line-height: 1.3; color: var(--sub-text) !important; }
             .medal-road { gap: 6px !important; padding-top: 6px !important; }
-            .medal-item { min-width: 64px !important; padding: 6px 4px !important; font-size: .55rem !important; }
+            .medal-item { min-width: 56px !important; padding: 5px 3px !important; font-size: .5rem !important; }
         }
         @supports (-webkit-touch-callout: none) {
             input, select, textarea { font-size: 16px; }
