@@ -1401,15 +1401,15 @@ tbody tr:hover { background:rgba(168,85,247,.06); }
 
 </aside>
 
-<button type="button" class="ns-back-btn"
-        onclick="goBack()"
-        title="Back to Admin Dashboard"
-        aria-label="Back to Admin Dashboard">
+<a class="ns-back-btn"
+   href="admin_dashboard.php"
+   title="Back to Admin Dashboard"
+   aria-label="Back to Admin Dashboard">
     <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M19 12H5"></path>
         <polyline points="12 19 5 12 12 5"></polyline>
     </svg>
-</button>
+</a>
 
 <main class="main">
 
@@ -1780,10 +1780,7 @@ window.addEventListener('storage', function(event) {
     }
 });
 
-// Back button
-function goBack() {
-    window.location.href = 'admin_dashboard.php';
-}
+
 
 
 // Edit confirmation
