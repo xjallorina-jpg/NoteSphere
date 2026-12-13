@@ -264,11 +264,60 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($mainPath===null && $savedPaths) $mainPath=$savedPaths[0];
             }
             if ($mainPath===null) throw new RuntimeException('Unable to identify the main note file.');
+
+            // Fingerprint the note so the same student cannot upload it twice.
+            $dedupeSource = '';
+
+            if ($activeType === 'created') {
+                $dedupeSource = 'text:' . trim((string) $plainText);
+            } else {
+                foreach ($uploadedItems as $dedupeItem) {
+                    if (empty($dedupeItem['main'])) continue;
+
+                    if (!empty($dedupeItem['cloud'])) {
+                        $dedupeSource = 'cloud:' . strtolower((string) $dedupeItem['original'])
+                            . ':' . (int) $dedupeItem['size'];
+                    } else {
+                        $dedupeTmp = (string) ($dedupeItem['tmp'] ?? '');
+                        $dedupeSource = $dedupeTmp !== '' && is_file($dedupeTmp)
+                            ? 'file:' . hash_file('sha256', $dedupeTmp)
+                            : '';
+                    }
+
+                    break;
+                }
+
+                if ($dedupeSource === '') {
+                    $dedupeSource = 'path:' . (string) $mainPath;
+                }
+            }
+
+            $dedupeKey = $dedupeSource !== '' ? hash('sha256', $dedupeSource) : '';
+            ns_note_ai_ensure_columns($conn);
+
+            if ($dedupeKey !== '') {
+                $duplicateStmt = $conn->prepare(
+                    "SELECT id
+                     FROM notes
+                     WHERE user_id = ?
+                       AND dedupe_key = ?
+                       AND status IN ('pending', 'approved')
+                     LIMIT 1"
+                );
+                $duplicateStmt->execute([$userId, $dedupeKey]);
+
+                if ($duplicateStmt->fetchColumn()) {
+                    throw new RuntimeException(
+                        'You already uploaded this note. Only one copy is accepted while the first one is pending or approved.'
+                    );
+                }
+            }
+
             $s=refreshStudentStorage($conn,$userId,$projectRoot); $storageLimitBytes=$s['limit']; $usedStorageBytes=$s['used']; $remainingStorageBytes=$s['remaining'];
             ensureStorageAvailable($totalIncomingBytes,$remainingStorageBytes);
             $conn->beginTransaction(); $transactionStarted=true;
-            $insert=$conn->prepare("INSERT INTO notes (user_id,title,description,content,institute,file_path,thumbnail,note_type,status,created_at) VALUES (:user_id,:title,:description,:content,:institute,:file_path,NULL,:note_type,'pending',NOW())");
-            $insert->execute([':user_id'=>$userId,':title'=>$title,':description'=>$description!==''?$description:null,':content'=>$noteContent,':institute'=>$institute,':file_path'=>$mainPath,':note_type'=>$activeType]);
+            $insert=$conn->prepare("INSERT INTO notes (user_id,title,description,content,institute,file_path,thumbnail,note_type,status,dedupe_key,created_at) VALUES (:user_id,:title,:description,:content,:institute,:file_path,NULL,:note_type,'pending',:dedupe_key,NOW())");
+            $insert->execute([':user_id'=>$userId,':title'=>$title,':description'=>$description!==''?$description:null,':content'=>$noteContent,':institute'=>$institute,':file_path'=>$mainPath,':note_type'=>$activeType,':dedupe_key'=>$dedupeKey!==''?$dedupeKey:null]);
             $noteId=(int)$conn->lastInsertId();
             if ($noteId<=0 && $attachmentPaths) throw new RuntimeException('The note was saved without a usable note ID. Check that the notes table has an auto-increment primary key.');
             if ($attachmentPaths) {

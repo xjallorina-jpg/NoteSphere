@@ -32,7 +32,7 @@ $pending = 0;
 // cannot block the whole queue.
 try {
     $stmt = $conn->prepare(
-        "SELECT id, user_id, title, description, content, institute, file_path, note_type
+        "SELECT id, user_id, title, description, content, institute, file_path, note_type, dedupe_key
          FROM notes
          WHERE status = 'pending'
            AND (ai_checked_at IS NULL OR ai_checked_at < NOW() - INTERVAL 1 DAY)
@@ -101,6 +101,31 @@ foreach ($notes as $note) {
     $detected = strtoupper(trim((string) ($review['institute'] ?? '')));
 
     $reviewed++;
+
+    if ($status === 'approved' && in_array($detected, ['ICS', 'ITE', 'IBE'], true)) {
+        // Never approve a second copy of the same upload by the same student.
+        $dedupeKey = trim((string) ($note['dedupe_key'] ?? ''));
+
+        if ($dedupeKey !== '') {
+            $duplicate = $conn->prepare(
+                "SELECT id
+                 FROM notes
+                 WHERE user_id = ?
+                   AND dedupe_key = ?
+                   AND status = 'approved'
+                   AND id <> ?
+                 LIMIT 1"
+            );
+            $duplicate->execute([$ownerId, $dedupeKey, $noteId]);
+
+            if ($duplicate->fetchColumn()) {
+                $status = 'rejected';
+                $review['status'] = 'rejected';
+                $review['reason'] = 'Duplicate of a note that is already approved.';
+                $reason = $review['reason'];
+            }
+        }
+    }
 
     if ($status === 'approved' && in_array($detected, ['ICS', 'ITE', 'IBE'], true)) {
         // Auto-approve only when AI is confident and institute is valid.

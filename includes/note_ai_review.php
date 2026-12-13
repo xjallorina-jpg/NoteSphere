@@ -23,7 +23,8 @@ function ns_note_ai_ensure_columns(PDO $conn): void
         'ai_status' => "ALTER TABLE `notes` ADD COLUMN `ai_status` VARCHAR(20) NULL AFTER `status`",
         'ai_reason' => "ALTER TABLE `notes` ADD COLUMN `ai_reason` TEXT NULL AFTER `ai_status`",
         'ai_institute' => "ALTER TABLE `notes` ADD COLUMN `ai_institute` VARCHAR(10) NULL AFTER `ai_reason`",
-        'ai_checked_at' => "ALTER TABLE `notes` ADD COLUMN `ai_checked_at` DATETIME NULL AFTER `ai_institute`"
+        'ai_checked_at' => "ALTER TABLE `notes` ADD COLUMN `ai_checked_at` DATETIME NULL AFTER `ai_institute`",
+        'dedupe_key' => "ALTER TABLE `notes` ADD COLUMN `dedupe_key` VARCHAR(80) NULL AFTER `ai_checked_at`"
     ];
 
     foreach ($wanted as $column => $sql) {
