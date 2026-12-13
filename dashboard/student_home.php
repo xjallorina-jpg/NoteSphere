@@ -564,6 +564,54 @@ try {
             .point-level{ font-size:.92rem; }
             .point-badge{ margin-left:4px; }
         }
+
+        /* ---- Mobile: make the Your Progress card match the name card ---- */
+        @media (max-width: 768px) {
+            main,
+            .prof-grid,
+            .prof-card,
+            .prof-card.point-card {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                box-sizing: border-box !important;
+            }
+            .prof-grid { grid-template-columns: 1fr !important; gap: 12px !important; }
+            .prof-card.point-card {
+                padding: 22px 18px !important;
+                border-radius: 20px !important;
+                margin: 0 !important;
+                overflow: hidden !important;
+            }
+            .point-head {
+                display: grid !important;
+                grid-template-columns: 44px minmax(0, 1fr) !important;
+                gap: 10px 12px !important;
+                align-items: center !important;
+            }
+            .point-copy,
+            .point-level { min-width: 0 !important; overflow-wrap: anywhere !important; }
+            .point-total { max-width: 100% !important; }
+            .medal-road {
+                flex-wrap: wrap !important;
+                overflow: visible !important;
+                gap: 8px !important;
+            }
+            .medal-item {
+                flex: 1 1 calc(50% - 4px) !important;
+                min-width: 0 !important;
+                justify-content: center !important;
+            }
+            .point-rules,
+            .point-recent { max-width: 100% !important; }
+        }
+        @media (max-width: 480px) {
+            .prof-card.point-card {
+                padding: 18px 14px !important;
+                border-radius: 18px !important;
+            }
+            .point-head { grid-template-columns: 40px minmax(0, 1fr) !important; }
+        }
     </style>
     <link rel="stylesheet" href="../assets/back-button.css">
     <link rel="stylesheet" href="../assets/nav-theme.css">

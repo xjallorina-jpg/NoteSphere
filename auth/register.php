@@ -303,10 +303,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'institute' => $institute
         ];
 
-        // Use 'slow' profile by default for connections with moderate speed.
-        // This gives the AI 10-30 seconds to analyze your ID photos,
-        // which allows it to return specific mistake reasons that you can read.
-        // Change to 'very slow' (15-45s) if 'slow' still times out on your connection.
+        // Use the 'very slow' network profile so the AI actually gets enough
+        // time (15s connect / 45s total) to analyze the ID photos on mobile
+        // data. Before, the validator ignored this and capped every request at
+        // 1.5s, which made every ID fail with a bogus "weak signal" timeout.
         // The validator supports: 'fast' (5-15s), 'slow' (10-30s), 'very slow' (15-45s).
         $idValidation = ns_gemini_id_validate(
             $uploadedIds['front'],
@@ -1088,7 +1088,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && registerIsAjax()) {
         formSuccess.innerHTML =
             '<strong>Verification code sent!</strong>' +
             'We sent a six-digit code to <b>' + escapeHtml(email) + '</b>.' +
-            '<br>Redirecting you to the verification page in 5 seconds…';
+            '<br>Redirecting you to the OTP verification page…';
         formSuccess.hidden = false;
         formSuccess.scrollIntoView({ behavior: 'smooth', block: 'center' });
         submitBtn.disabled = true;
@@ -1324,11 +1324,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && registerIsAjax()) {
 
         showLoading();
 
-        const started = Date.now();
-        // Show the top loading bar for about 1–2 seconds before the
-        // success message (which stays for 5 seconds) appears.
-        const minimumLoadingMs = 1200;
-
         try {
             const data = new FormData(form);
             data.append('ajax', '1');
@@ -1345,15 +1340,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && registerIsAjax()) {
                 result = await response.json();
             } catch (parseError) {
                 throw new Error('The server returned an unexpected response.');
-            }
-
-            // Keep the loading visible for about 1–2 seconds, then switch to
-            // the success message so the page never feels slow or stuck.
-            const elapsed = Date.now() - started;
-            if (elapsed < minimumLoadingMs) {
-                await new Promise(function (resolve) {
-                    setTimeout(resolve, minimumLoadingMs - elapsed);
-                });
             }
 
             hideLoading();
@@ -1390,8 +1376,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && registerIsAjax()) {
 
             showSuccess(email);
             window.setTimeout(function () {
-                window.location.href = 'verify_otp.php';
-            }, 2000);
+                window.location.replace('verify_otp.php');
+            }, 600);
 
         } catch (error) {
             hideLoading();

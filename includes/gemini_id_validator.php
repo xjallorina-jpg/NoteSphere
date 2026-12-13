@@ -229,7 +229,14 @@ function ns_gemini_id_validate(
     // rejected, and nothing is ever approved without a valid=true result.
     $models = [$primary !== '' ? $primary : 'gemini-3.5-flash-lite'];
     $modelCount = 1;
-    $timeouts = ['connect' => 700, 'total' => 1500];
+
+    // Honour the caller's network profile instead of a fixed 1.5s cap.
+    // ns_gemini_id_timeouts() returns seconds; cURL expects milliseconds.
+    $timeoutSeconds = ns_gemini_id_timeouts($networkProfile);
+    $timeouts = [
+        'connect' => max(1, (int) $timeoutSeconds['connect']) * 1000,
+        'total' => max(1, (int) $timeoutSeconds['total']) * 1000
+    ];
     $lastReason = '';
 
     foreach ($models as $modelIndex => $model) {
