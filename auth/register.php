@@ -295,7 +295,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $uploadedMimes[$side] = $mime;
         }
 
-        /* 7. AI ID CHECK (fast pass with configurable profile, with improved error feedback) */
+        /* 7. AI ID CHECK (slow profile for better analysis with slow data) */
         $submittedDetails = [
             'full_name' => $fullName,
             'first_name' => $firstName,
@@ -303,17 +303,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'institute' => $institute
         ];
 
-        // Use 'fast' profile by default for best user experience on normal connections.
-        // Admin can change the network profile to 'slow' or 'very slow' in the ns_gemini_id_validate
-        // call if the school experiences consistently slow internet connections.
-        // The validator now supports 'very slow' profile (15s connect / 45s total) for poor signals.
+        // Use 'slow' profile by default for connections with moderate speed.
+        // This gives the AI 10-30 seconds to analyze your ID photos,
+        // which allows it to return specific mistake reasons that you can read.
+        // Change to 'very slow' (15-45s) if 'slow' still times out on your connection.
+        // The validator supports: 'fast' (5-15s), 'slow' (10-30s), 'very slow' (15-45s).
         $idValidation = ns_gemini_id_validate(
             $uploadedIds['front'],
             $uploadedIds['back'],
             $uploadedMimes['front'],
             $uploadedMimes['back'],
             $submittedDetails,
-            'fast'
+            'slow'
         );
 
         if (($idValidation['status'] ?? '') !== 'valid') {
