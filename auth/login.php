@@ -143,6 +143,65 @@ function logUnknownAccountAttempt(PDO $conn, string $email, string $ipAddress, s
     }
 }
 
+/** Record one failed sign-in so repeated attempts can be counted. */
+function logFailedLoginAttempt(PDO $conn, string $email, string $ipAddress, string $userAgent, string $details): void
+{
+    try {
+        $insertStmt = $conn->prepare('INSERT INTO login_security_logs
+            (email_attempted, ip_address, user_agent, attempt_status, details)
+            VALUES (?, ?, ?, ?, ?)');
+        $insertStmt->execute([
+            $email,
+            substr($ipAddress, 0, 45),
+            substr($userAgent, 0, 500),
+            'failed_password',
+            substr($details, 0, 500)
+        ]);
+    } catch (Throwable $e) {
+        error_log('NoteSphere failed login logging error: ' . $e->getMessage());
+    }
+}
+
+/**
+ * After five failed attempts from one network within 15 minutes, block that
+ * network. Only an administrator can unblock it from the dashboard.
+ */
+function maybeAutoBlockLoginIp(PDO $conn, string $ipAddress, string $emailAttempted): bool
+{
+    if ($ipAddress === '' || $ipAddress === 'unknown') {
+        return false;
+    }
+
+    try {
+        $countStmt = $conn->prepare(
+            "SELECT COUNT(*) FROM login_security_logs
+             WHERE ip_address = ?
+               AND attempt_status IN ('unknown_account', 'unknown_account_alert', 'failed_password')
+               AND created_at >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)"
+        );
+        $countStmt->execute([$ipAddress]);
+
+        if ((int)$countStmt->fetchColumn() < 5) {
+            return false;
+        }
+
+        $blockStmt = $conn->prepare(
+            "INSERT INTO login_security_blocklist (blocked_ip, email_attempted)
+             VALUES (?, ?)
+             ON DUPLICATE KEY UPDATE
+                 email_attempted = VALUES(email_attempted),
+                 blocked_at = CURRENT_TIMESTAMP"
+        );
+        $blockStmt->execute([$ipAddress, $emailAttempted !== '' ? $emailAttempted : null]);
+
+        return true;
+    } catch (Throwable $e) {
+        error_log('NoteSphere automatic login block error: ' . $e->getMessage());
+        return false;
+    }
+}
+
+
 // -----------------------------------------------------------------------------
 // Process login
 // -----------------------------------------------------------------------------
@@ -204,9 +263,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $error = 'No account found for this email. Please register first.';
                 $errorType = 'Account Not Found';
+
+                if (maybeAutoBlockLoginIp($conn, $ipAddress, $email)) {
+                    $clientIpBlocked = true;
+                    $error = 'Too many failed sign-in attempts. This network has been blocked. Please contact the administrator to unblock it.';
+                    $errorType = 'Access Temporarily Blocked';
+                }
             } elseif (!password_verify($password, (string)$user['password'])) {
-                $error = 'Incorrect email or password.';
-                $errorType = 'Login Failed';
+                logFailedLoginAttempt($conn, $email, $ipAddress, $userAgent, 'Wrong password for an existing account.');
+
+                if (maybeAutoBlockLoginIp($conn, $ipAddress, $email)) {
+                    $clientIpBlocked = true;
+                    $error = 'Too many failed sign-in attempts. This network has been blocked. Please contact the administrator to unblock it.';
+                    $errorType = 'Access Temporarily Blocked';
+                } else {
+                    $error = 'Incorrect email or password.';
+                    $errorType = 'Login Failed';
+                }
             } elseif (strtolower(trim((string)($user['account_status'] ?? 'active'))) === 'banned') {
                 $error = 'Your account has been banned. Please contact the administrator.';
                 $errorType = 'Account Banned';

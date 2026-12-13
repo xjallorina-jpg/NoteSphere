@@ -3384,6 +3384,31 @@ if ($clean_admin_name !== '') {
 
                         </div>
 
+                        <?php if (!empty($security_blocked_ips)): ?>
+                            <div class="security-blocked-section">
+                                <h3>Blocked networks <span><?php echo count($security_blocked_ips); ?></span></h3>
+
+                                <?php foreach ($security_blocked_ips as $blockedIp): ?>
+                                    <div class="security-blocked-row">
+                                        <div>
+                                            <strong><?php echo htmlspecialchars((string) $blockedIp['blocked_ip']); ?></strong>
+                                            <small>
+                                                <?php echo htmlspecialchars((string) ($blockedIp['email_attempted'] ?: 'No email recorded')); ?>
+                                                &middot; <?php echo htmlspecialchars((string) $blockedIp['blocked_at']); ?>
+                                            </small>
+                                        </div>
+
+                                        <form method="POST" class="security-action-form">
+                                            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf_token); ?>">
+                                            <input type="hidden" name="security_action" value="unblock_ip">
+                                            <input type="hidden" name="blocked_ip" value="<?php echo htmlspecialchars((string) $blockedIp['blocked_ip']); ?>">
+                                            <button type="submit" class="security-action-button is-unblock">Unblock</button>
+                                        </form>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+
                     </div>
 
                 </div>
