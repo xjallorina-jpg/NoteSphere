@@ -19,7 +19,7 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 try {
-    $scored = ns_process_pending_comment_scores($conn, 5);
+    $scored = ns_process_pending_comment_scores($conn, 3);
     echo json_encode(['ok' => true, 'scored' => $scored]);
 } catch (Throwable $e) {
     error_log('[NoteSphere Points] background scoring failed: ' . $e->getMessage());

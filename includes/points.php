@@ -325,6 +325,12 @@ if (!function_exists('ns_process_pending_comment_scores')) {
                 );
             }
 
+            // A technical failure (timeout, API down) is not a judgement:
+            // leave the comment pending so a later page load retries it.
+            if ($outcome['helpful'] === null) {
+                continue;
+            }
+
             try {
                 $update = $conn->prepare(
                     'UPDATE help_comments
@@ -332,7 +338,7 @@ if (!function_exists('ns_process_pending_comment_scores')) {
                      WHERE id = ? AND ai_helpful IS NULL'
                 );
                 $update->execute([
-                    $outcome['helpful'] === null ? 0 : ($outcome['helpful'] ? 1 : 0),
+                    $outcome['helpful'] ? 1 : 0,
                     mb_substr((string) ($outcome['reason'] ?? ''), 0, 500),
                     $commentId
                 ]);
