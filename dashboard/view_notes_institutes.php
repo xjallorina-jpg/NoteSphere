@@ -1469,10 +1469,6 @@ html.light-mode .primary-button, html[data-theme="light"] .primary-button { colo
                href="?institute=<?= e($selectedInstitute) ?>&amp;tab=history">
                 My Upload History
             </a>
-
-            <a class="tab" href="saved_offline.html">
-                Saved Offline
-            </a>
         </nav>
 
         <?php if ($tab === 'browse'): ?>
