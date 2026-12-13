@@ -359,10 +359,10 @@ try {
         /* Rank tier grid: one card per level, current tier highlighted. */
         .tier-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
-            gap: 8px;
-            margin-top: 12px;
-            padding-top: 12px;
+            grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+            gap: 10px;
+            margin-top: 14px;
+            padding-top: 14px;
             border-top: 1px solid var(--border);
         }
         .tier-card {
@@ -370,48 +370,95 @@ try {
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 4px;
-            padding: 12px 8px 10px;
+            gap: 9px;
+            padding: 18px 12px 14px;
             border: 1px solid var(--border);
-            border-radius: 12px;
-            background: var(--card-bg);
+            border-radius: 16px;
+            background:
+                linear-gradient(180deg, rgba(255, 255, 255, .035) 0%, transparent 60%),
+                var(--card-bg);
             text-align: center;
-            transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+            overflow: hidden;
+            transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
         }
-        .tier-card:hover { transform: translateY(-2px); }
+        .tier-card::before {
+            content: "";
+            position: absolute;
+            inset: 0 0 auto;
+            height: 3px;
+            background: var(--tier-color);
+            opacity: .45;
+        }
+        .tier-card:hover {
+            transform: translateY(-3px);
+            border-color: var(--tier-color);
+            box-shadow: 0 12px 26px rgba(0, 0, 0, .18);
+        }
         .tier-card.is-earned { border-color: var(--tier-color); }
+        .tier-card.is-earned::before { opacity: .85; }
         .tier-card.is-current {
             border-color: var(--tier-color);
-            background: linear-gradient(180deg, var(--neon-glow), var(--card-bg));
-            box-shadow: 0 0 0 1px var(--tier-color), 0 10px 24px rgba(0, 0, 0, .22);
+            background:
+                radial-gradient(120% 130% at 50% 0%, var(--neon-glow), transparent 65%),
+                var(--card-bg);
+            box-shadow:
+                0 0 0 1px var(--tier-color),
+                0 14px 30px rgba(0, 0, 0, .24),
+                0 0 26px -8px var(--tier-color);
         }
-        .tier-card.is-locked { opacity: .55; }
+        .tier-card.is-current::before { opacity: 1; }
+        .tier-card.is-locked { opacity: .62; }
         .tier-level {
+            padding: 3px 10px;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            background: rgba(255, 255, 255, .04);
+            color: var(--sub-text);
             font-size: .55rem;
             font-weight: 800;
-            letter-spacing: .09em;
+            letter-spacing: .1em;
             text-transform: uppercase;
-            color: var(--sub-text);
+            line-height: 1.5;
         }
         .tier-medal {
-            width: 42px;
-            height: 42px;
+            width: 58px;
+            height: 58px;
             color: var(--tier-color);
-            filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .35));
+            filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .38));
         }
-        .tier-card.is-locked .tier-medal { filter: grayscale(.75) drop-shadow(0 4px 8px rgba(0, 0, 0, .25)); }
+        .tier-card.is-locked .tier-medal { filter: grayscale(.8) drop-shadow(0 4px 8px rgba(0, 0, 0, .25)); }
         .tier-name {
-            font-size: .63rem;
+            font-size: .72rem;
             font-weight: 800;
-            line-height: 1.25;
+            letter-spacing: .05em;
+            line-height: 1.3;
+            text-transform: uppercase;
             color: var(--text);
-            min-height: 1.6em;
+            min-height: 1.9em;
+            display: flex;
+            align-items: center;
         }
-        .tier-range { font-size: .55rem; font-weight: 700; color: var(--sub-text); }
+        .tier-range {
+            padding: 3px 10px;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            background: rgba(148, 163, 184, .08);
+            color: var(--sub-text);
+            font-size: .56rem;
+            font-weight: 800;
+            letter-spacing: .02em;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+        .tier-card.is-current .tier-range {
+            border-color: var(--tier-color);
+            background: transparent;
+            color: var(--tier-color);
+        }
         .tier-track {
             width: 100%;
-            height: 4px;
-            margin-top: 3px;
+            height: 5px;
+            margin-top: 2px;
             border-radius: 999px;
             background: rgba(148, 163, 184, .2);
             overflow: hidden;
@@ -728,6 +775,11 @@ try {
             .point-head { grid-template-columns: 40px minmax(0, 1fr) !important; }
             .point-rules { gap: 4px !important; }
             .point-rule { padding: 4px 4px !important; }
+            .tier-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+            .tier-card { padding: 14px 8px 12px; gap: 7px; border-radius: 13px; }
+            .tier-medal { width: 46px; height: 46px; }
+            .tier-name { font-size: .63rem; }
+            .tier-range { font-size: .52rem; padding: 2px 8px; }
         }
     </style>
     <link rel="stylesheet" href="../assets/back-button.css">
