@@ -842,58 +842,105 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && registerIsAjax()) {
             line-height: 1.65;
         }
 
-        /* ===== MESSAGES ===== */
+        /* ===== FLOATING ALERT MESSAGES (always visible) ===== */
         .form-message {
+            position: fixed;
+            top: max(14px, env(safe-area-inset-top, 0px));
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10000;
             display: none;
-            margin-top: 18px;
-            padding: 14px 16px;
-            border-radius: 12px;
+            width: min(92vw, 620px);
+            max-height: min(72vh, 540px);
+            overflow-y: auto;
+            margin: 0;
+            padding: 16px 48px 16px 18px;
+            border-radius: 14px;
             font-size: 13px;
             line-height: 1.6;
-            white-space: pre-line;
+            white-space: normal;
+            box-shadow: 0 18px 55px rgba(0, 0, 0, .6);
+            animation: ns-alert-in .22s ease-out;
         }
 
         .form-message[hidden] { display: none !important; }
 
+        @keyframes ns-alert-in {
+            from { opacity: 0; transform: translate(-50%, -14px); }
+            to   { opacity: 1; transform: translate(-50%, 0); }
+        }
+
         .form-message.error {
             display: block;
-            border: 1px solid rgba(251, 113, 133, .45);
-            background: rgba(251, 113, 133, .12);
-            color: #ffd5dd;
+            border: 1px solid rgba(251, 113, 133, .55);
+            background: #2a1018;
+            color: #ffe4e8;
             text-align: left;
         }
 
-        .form-message.error strong {
+        .form-message.error strong,
+        .form-message.success strong {
             display: block;
-            margin-bottom: 6px;
+            margin-bottom: 8px;
+            padding-right: 8px;
             font-size: 15px;
-            color: #fecdd3;
+            line-height: 1.35;
         }
 
+        .form-message.error strong { color: #fecdd3; }
+
         .form-message.error .rejection-list {
-            margin: 8px 0 6px;
+            margin: 8px 0 8px;
             padding-left: 20px;
         }
 
         .form-message.error .rejection-list li {
-            margin: 4px 0;
+            margin: 5px 0;
             line-height: 1.5;
         }
 
         .form-message.error small {
+            display: block;
+            margin-top: 8px;
             color: #fecdd3;
-            opacity: .85;
+            opacity: .9;
         }
 
         .form-message.success {
             display: block;
-            border: 1px solid rgba(34, 197, 94, .45);
-            background: rgba(34, 197, 94, .12);
+            border: 1px solid rgba(34, 197, 94, .55);
+            background: #0c2417;
             color: #d6ffe4;
-            text-align: center;
+            text-align: left;
         }
 
-        .form-message.success strong { display: block; margin-bottom: 4px; font-size: 15px; color: #86efac; }
+        .form-message.success strong { color: #86efac; }
+
+        .form-message .alert-close {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            width: 32px;
+            height: 32px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(255, 255, 255, .22);
+            border-radius: 50%;
+            background: rgba(0, 0, 0, .25);
+            color: inherit;
+            font-size: 20px;
+            line-height: 1;
+            cursor: pointer;
+            transition: background .2s ease, border-color .2s ease;
+        }
+
+        .form-message .alert-close:hover {
+            background: rgba(255, 255, 255, .14);
+            border-color: rgba(255, 255, 255, .4);
+        }
+
+        .form-message .alert-body { display: block; }
 
         /* ===== SUBMIT / LINK ===== */
         .submit-btn {
@@ -952,6 +999,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && registerIsAjax()) {
     <div class="ns-top-loader-track"><div class="ns-top-loader-bar"></div></div>
     <div class="ns-top-loader-label" id="topLoaderLabel">Validating your ID…</div>
 </div>
+
+<!-- Floating alerts live outside .register-card so backdrop-filter cannot trap them -->
+<div class="form-message error" id="formError" role="alert" aria-live="assertive" hidden></div>
+<div class="form-message success" id="formSuccess" role="status" aria-live="polite" hidden></div>
 
 <main class="register-card">
 
@@ -1076,9 +1127,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && registerIsAjax()) {
             </div>
         </div>
 
-        <div class="form-message error" id="formError" hidden></div>
-        <div class="form-message success" id="formSuccess" hidden></div>
-
         <button type="submit" class="submit-btn" id="submitBtn">CREATE ACCOUNT</button>
 
         <p class="login-link">Already have an account? <a href="login.php">Log in</a></p>
@@ -1104,58 +1152,83 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && registerIsAjax()) {
     const pwChecks = document.querySelectorAll('#pwChecks li');
 
     /* ---------- messaging ---------- */
-    function showError(message) {
-        formSuccess.hidden = true;
-        formError.textContent = message;
-        formError.hidden = false;
-        formError.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-
     function escapeHtml(value) {
         return String(value).replace(/[&<>"']/g, function (char) {
             return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'})[char];
         });
     }
 
+    function hideAlert(el) {
+        if (!el) return;
+        el.hidden = true;
+        el.innerHTML = '';
+    }
+
+    function renderAlert(el, title, bodyHtml) {
+        if (!el) return;
+
+        el.innerHTML =
+            '<button type="button" class="alert-close" aria-label="Close message">&times;</button>' +
+            (title ? '<strong>' + escapeHtml(title) + '</strong>' : '') +
+            '<div class="alert-body">' + bodyHtml + '</div>';
+
+        el.hidden = false;
+        el.scrollTop = 0;
+
+        const closeBtn = el.querySelector('.alert-close');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', function () {
+                hideAlert(el);
+            });
+        }
+    }
+
+    function showError(message) {
+        hideAlert(formSuccess);
+        renderAlert(
+            formError,
+            '',
+            escapeHtml(message).replace(/\n/g, '<br>')
+        );
+    }
+
     function showSuccess(email) {
-        formError.hidden = true;
-        formSuccess.innerHTML =
-            '<strong>Verification code sent!</strong>' +
+        hideAlert(formError);
+        renderAlert(
+            formSuccess,
+            'Verification code sent!',
             'We sent a six-digit code to <b>' + escapeHtml(email) + '</b>.' +
-            '<br>Redirecting you to the OTP verification page…';
-        formSuccess.hidden = false;
-        formSuccess.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            '<br>Redirecting you to the OTP verification page…'
+        );
         submitBtn.disabled = true;
         submitBtn.textContent = 'REDIRECTING…';
     }
 
     function showRejection(title, reasons) {
-        formSuccess.hidden = true;
+        hideAlert(formSuccess);
 
         const items = (Array.isArray(reasons) ? reasons : [])
             .map(function (reason) { return String(reason).trim(); })
             .filter(Boolean);
 
-        let html = '<strong>' + escapeHtml(title || 'ID Validation Failed') + '</strong>';
+        let body = '';
 
         if (items.length > 0) {
-            html += '<ul class="rejection-list">' +
+            body += '<ul class="rejection-list">' +
                 items.map(function (reason) {
                     return '<li>' + escapeHtml(reason) + '</li>';
                 }).join('') +
                 '</ul>';
         }
 
-        html += '<small>Please correct the item(s) above, then upload clear photos of your CDM ID again.</small>';
+        body += '<small>Please correct the item(s) above, then upload clear photos of your CDM ID again.</small>';
 
-        formError.innerHTML = html;
-        formError.hidden = false;
-        formError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        renderAlert(formError, title || 'ID Validation Failed', body);
     }
 
     function clearMessages() {
-        formError.hidden = true;
-        formSuccess.hidden = true;
+        hideAlert(formError);
+        hideAlert(formSuccess);
     }
 
     /* ---------- loading bar ---------- */
