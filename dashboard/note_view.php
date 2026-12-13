@@ -28,6 +28,10 @@ foreach ($attachments as $a) {
 body{font-family:sans-serif;padding:20px;background:#111;color:#fff;}
 .gallery{position:relative;max-width:600px;margin:20px auto;}
 .gallery img{width:100%;border-radius:12px;}
+.pdf-frame{max-width:820px;margin:16px auto;border:1px solid #2a2a2a;border-radius:12px;overflow:hidden;background:#0a0a0a;}
+.pdf-frame iframe{display:block;width:100%;height:72vh;min-height:420px;border:0;background:#fff;}
+.file-link{margin:10px 0;}
+@media (max-width:600px){.pdf-frame iframe{height:65vh;min-height:320px;}}
 .nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(0,0,0,.6);color:#fff;border:none;padding:10px 14px;font-size:24px;cursor:pointer;border-radius:8px;}
 .prev{left:10px;} .next{right:10px;}
 .thumbs{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
@@ -52,10 +56,37 @@ $backHref = in_array($backInstitute, ['ICS', 'IBE', 'ITE'], true)
 <p>Institute: <?=htmlspecialchars($note['institute'] ?? '')?></p>
 <p>Uploader: <?=htmlspecialchars($note['uploader'] ?? '')?></p>
 <?php
-$ext = strtolower(pathinfo($note['file_path'] ?? '', PATHINFO_EXTENSION));
-$isImageFile = in_array($ext, ['jpg','jpeg','png','gif','webp']);
-if (!empty($note['file_path']) && !$isImageFile): ?>
-<p><a href="<?=htmlspecialchars(ns_media_url($note['file_path']))?>" target="_blank" style="color:#a855f7;">Open File</a></p>
+$filePath = (string) ($note['file_path'] ?? '');
+$fileUrl  = $filePath !== '' ? ns_media_url($filePath) : '';
+$filePathOnly = parse_url($filePath, PHP_URL_PATH);
+$ext = strtolower(pathinfo($filePathOnly ?: $filePath, PATHINFO_EXTENSION));
+$isImageFile = in_array($ext, ['jpg','jpeg','png','gif','webp'], true);
+$isPdfFile = $ext === 'pdf';
+
+// Show the uploaded image itself as the first gallery photo.
+if ($isImageFile && $filePath !== '') {
+    $alreadyListed = false;
+    foreach ($images as $img) {
+        if ((string) ($img['file_path'] ?? '') === $filePath) {
+            $alreadyListed = true;
+            break;
+        }
+    }
+    if (!$alreadyListed) {
+        array_unshift($images, [
+            'file_path' => $filePath,
+            'original_name' => basename($filePathOnly ?: $filePath),
+        ]);
+    }
+}
+?>
+<?php if ($isPdfFile && $fileUrl !== ''): ?>
+<div class="pdf-frame">
+  <iframe src="<?=htmlspecialchars($fileUrl)?>#toolbar=1&amp;view=FitH" title="<?=htmlspecialchars($note['title'])?>" loading="lazy"></iframe>
+</div>
+<p class="file-link"><a href="<?=htmlspecialchars($fileUrl)?>" target="_blank" rel="noopener" style="color:#a855f7;">Open PDF in a new tab</a></p>
+<?php elseif ($filePath !== '' && !$isImageFile): ?>
+<p class="file-link"><a href="<?=htmlspecialchars($fileUrl)?>" target="_blank" rel="noopener" style="color:#a855f7;">Open File</a></p>
 <?php endif; ?>
 
 <?php if (count($images) > 0): ?>
@@ -66,11 +97,13 @@ if (!empty($note['file_path']) && !$isImageFile): ?>
   <button class="nav next" onclick="next()">&#10095;</button>
   <?php endif; ?>
 </div>
+<?php if (count($images) > 1): ?>
 <div class="thumbs" id="thumbs">
   <?php foreach ($images as $i => $img): ?>
   <img src="<?=htmlspecialchars(ns_media_url($img['file_path']))?>" data-idx="<?=$i?>" onclick="show(<?=$i?>)" class="<?=$i===0?'active':''?>">
   <?php endforeach; ?>
 </div>
+<?php endif; ?>
 <script>
 const imgs = <?=json_encode(array_map(function($a){return ns_media_url($a['file_path']);}, $images))?>;
 let idx = 0;
@@ -78,7 +111,7 @@ function show(i){ idx=i; document.getElementById('mainImg').src=imgs[idx]; docum
 function next(){ show((idx+1)%imgs.length); }
 function prev(){ show((idx-1+imgs.length)%imgs.length); }
 </script>
-<?php else: ?>
+<?php elseif (!$isPdfFile): ?>
 <p>No attached photos.</p>
 <?php endif; ?>
 

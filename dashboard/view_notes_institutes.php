@@ -832,12 +832,17 @@ html.light-mode .primary-button, html[data-theme="light"] .primary-button { colo
 ========================================================= */
 
 .note-thumbnail-wrap {
-    display: block;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     margin: -4px -4px 12px;
     border: 1px solid var(--border);
     border-radius: 11px;
     overflow: hidden;
-    background: var(--card);
+    background:
+        radial-gradient(120% 120% at 50% 0%, rgba(168, 85, 247, .12), transparent 62%),
+        var(--card);
     aspect-ratio: 16 / 9;
     text-decoration: none;
 }
@@ -845,28 +850,51 @@ html.light-mode .primary-button, html[data-theme="light"] .primary-button { colo
 .note-thumbnail-wrap img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     display: block;
 }
 
 .note-cover {
+    position: absolute;
+    inset: 0;
     display: flex;
     flex-direction: column;
-    justify-content: flex-end;
-    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
     width: 100%;
     height: 100%;
-    padding: 16px;
+    padding: 14px;
     background:
         linear-gradient(135deg, var(--accent-soft), rgba(139, 92, 246, .06)),
         var(--card);
     color: var(--text);
+    text-align: center;
+}
+
+.note-cover[hidden] {
+    display: none !important;
+}
+
+.note-cover-icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid rgba(168, 85, 247, .28);
+    border-radius: 12px;
+    background: rgba(168, 85, 247, .14);
+    color: var(--accent);
+}
+
+.note-cover-icon svg {
+    width: 24px;
+    height: 24px;
 }
 
 .note-cover-badge {
-    align-self: flex-start;
-    padding: 4px 8px;
-    border-radius: 7px;
+    padding: 3px 8px;
+    border-radius: 6px;
     background: var(--gradient);
     color: #ffffff;
     font-size: 9px;
@@ -876,7 +904,8 @@ html.light-mode .primary-button, html[data-theme="light"] .primary-button { colo
 
 .note-cover-title {
     overflow: hidden;
-    font-size: 12px;
+    max-width: 100%;
+    font-size: 11px;
     font-weight: 800;
     line-height: 1.35;
     display: -webkit-box;
@@ -1493,6 +1522,14 @@ html.light-mode .primary-button, html[data-theme="light"] .primary-button { colo
                             <?php $thumbnailUrl = noteThumbnailUrl($note); ?>
                             <?php if ($thumbnailUrl !== ''): ?>
                                 <span class="note-cover note-cover-fallback" hidden>
+                                    <span class="note-cover-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                            <path d="M14 2v6h6"></path>
+                                            <path d="M8 13h6"></path>
+                                            <path d="M8 17h8"></path>
+                                        </svg>
+                                    </span>
                                     <span class="note-cover-badge"><?= e(noteCoverExt($note)) ?></span>
                                     <span class="note-cover-title"><?= e($note['title']) ?></span>
                                 </span>
@@ -1505,6 +1542,14 @@ html.light-mode .primary-button, html[data-theme="light"] .primary-button { colo
                                 >
                             <?php else: ?>
                                 <span class="note-cover">
+                                    <span class="note-cover-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                            <path d="M14 2v6h6"></path>
+                                            <path d="M8 13h6"></path>
+                                            <path d="M8 17h8"></path>
+                                        </svg>
+                                    </span>
                                     <span class="note-cover-badge"><?= e(noteCoverExt($note)) ?></span>
                                     <span class="note-cover-title"><?= e($note['title']) ?></span>
                                 </span>
