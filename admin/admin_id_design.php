@@ -21,6 +21,18 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
     exit();
 }
 
+$adminName = 'Administrator';
+try {
+    $adminStmt = $conn->prepare('SELECT full_name FROM users WHERE user_id = ? LIMIT 1');
+    $adminStmt->execute([(int) ($_SESSION['user_id'] ?? 0)]);
+    $adminRow = $adminStmt->fetch(PDO::FETCH_ASSOC);
+    if ($adminRow && trim((string) ($adminRow['full_name'] ?? '')) !== '') {
+        $adminName = trim((string) $adminRow['full_name']);
+    }
+} catch (Throwable $e) {
+    // Keep the default administrator name.
+}
+
 $frontTarget = dirname(__DIR__) . '/assets/id-small.jpg';
 $backTarget  = dirname(__DIR__) . '/assets/id2-small.jpg';
 $frontVersion = is_file($frontTarget) ? (string) filemtime($frontTarget) : (string) time();
@@ -243,6 +255,31 @@ function compressImage(string $tmpPath, string $mime): string|false
         .ambient::after{content:'';position:absolute;top:-22%;left:50%;width:min(1100px,120vw);height:640px;transform:translateX(-50%);background:radial-gradient(circle at 28% 38%,rgba(139,92,246,.24),transparent 60%),radial-gradient(circle at 68% 28%,rgba(236,72,153,.18),transparent 58%),radial-gradient(circle at 52% 72%,rgba(59,130,246,.14),transparent 62%);filter:blur(6px)}
         .container{width:calc(100% - 48px);max-width:1200px;margin-inline:auto}
         main{position:relative;z-index:2}
+
+        /* ===== Admin sidebar layout (matches the admin dashboard) ===== */
+        .dashboard-wrapper{display:flex;min-height:100vh}
+        .sidebar{position:fixed;top:0;bottom:0;left:0;width:250px;padding:25px 18px;background:var(--panel-solid);border-right:1px solid var(--line);z-index:100;overflow-y:auto}
+        .logo-section{display:flex;align-items:center;gap:12px;padding:5px 10px 25px;border-bottom:1px solid var(--line);margin-bottom:25px}
+        .logo-text{font-size:21px;font-weight:800;color:var(--text);letter-spacing:-.03em}
+        .admin-label{font-size:13px;font-weight:700;color:var(--text);padding:0 10px 4px;overflow-wrap:anywhere}
+        .admin-role-label{font-size:11px;color:var(--muted);padding:0 10px 18px}
+        .sidebar-menu{display:flex;flex-direction:column;gap:7px}
+        .sidebar-link{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:10px;color:var(--muted-strong);text-decoration:none;font-size:14px;font-weight:600;transition:background .2s ease,color .2s ease}
+        .sidebar-link:hover{background:rgba(168,85,247,.12);color:var(--text)}
+        .sidebar-link.active{background:var(--gradient);color:#ffffff;box-shadow:0 8px 20px rgba(139,92,246,.28)}
+        .sidebar-icon{width:22px;height:22px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+        .sidebar-icon svg{width:19px;height:19px;display:block;stroke:currentColor;fill:none}
+        .main-content{flex:1;margin-left:250px;min-width:0;padding:40px 24px;position:relative;z-index:2}
+        .main-content .container{width:100%;max-width:1100px;margin:0 auto;padding:0}
+        .mobile-header{display:none}
+        @media (max-width:768px){
+            .sidebar{display:none}
+            .main-content{margin-left:0;padding:0}
+            .main-content .container{padding:20px 16px}
+            .mobile-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 18px;background:var(--panel-solid);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:80}
+            .mobile-logo{font-size:18px;font-weight:800;color:var(--text)}
+            .mobile-header .btn{min-height:36px;padding:8px 14px;font-size:.78rem}
+        }
         section[id]{scroll-margin-top:84px}
         .page-header{max-width:720px;margin:0 auto 48px;padding:24px;border-radius:var(--radius);background:var(--panel);border:1px solid var(--line)}
         .page-header h1{margin:0 0 8px;font-size:clamp(1.75rem,3.5vw,2.5rem);font-weight:800;letter-spacing:-.04em;line-height:1.1}
@@ -300,11 +337,117 @@ function compressImage(string $tmpPath, string $mime): string|false
     <a class="skip-link" href="#main">Skip to content</a>
     <div class="ambient" aria-hidden="true"></div>
 
-    <main>
-        <div class="page-header" id="main">
-            <h1>Update CDM ID Reference Images</h1>
-            <p>Upload new front and back reference images for student ID validation. The AI follows whatever is uploaded here, so changes take effect immediately for new registrations.</p>
-        </div>
+    <div class="dashboard-wrapper">
+
+        <!-- ===== ADMIN SIDEBAR ===== -->
+        <aside class="sidebar">
+
+            <div class="logo-section">
+                <img src="../assets/icon-512-maskable.png?v=8" alt="NoteSphere logo" style="width:48px;height:auto;">
+                <div class="logo-text">NoteSphere</div>
+            </div>
+
+            <div class="admin-label"><?= htmlspecialchars($adminName) ?></div>
+            <div class="admin-role-label">Administrator</div>
+
+            <nav class="sidebar-menu" aria-label="Admin navigation">
+
+                <a href="admin_dashboard.php" class="sidebar-link">
+                    <span class="sidebar-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 10.5L12 3l9 7.5"></path>
+                            <path d="M5 9.5V21h14V9.5"></path>
+                            <path d="M9 21v-7h6v7"></path>
+                        </svg>
+                    </span>
+                    <span>Dashboard</span>
+                </a>
+
+                <a href="manage_users.php" class="sidebar-link">
+                    <span class="sidebar-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="9" cy="7" r="4"></circle>
+                            <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                        </svg>
+                    </span>
+                    <span>Manage Users</span>
+                </a>
+
+                <a href="admin_id_design.php" class="sidebar-link active" aria-current="page">
+                    <span class="sidebar-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                            <circle cx="8.5" cy="11" r="2"></circle>
+                            <path d="M5.5 16c0-1.4 1.3-2.5 3-2.5s3 1.1 3 2.5"></path>
+                            <path d="M14 10h4"></path>
+                            <path d="M14 14h4"></path>
+                        </svg>
+                    </span>
+                    <span>ID Reference</span>
+                </a>
+
+                <a href="manage_notes.php" class="sidebar-link">
+                    <span class="sidebar-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 4h16v16H4z"></path>
+                            <path d="M8 8h8"></path>
+                            <path d="M8 12h8"></path>
+                            <path d="M8 16h5"></path>
+                        </svg>
+                    </span>
+                    <span>Manage Notes</span>
+                </a>
+
+                <a href="manage_helpboard.php" class="sidebar-link">
+                    <span class="sidebar-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.8c-.9.8-1.7 1.3-1.7 2.7"></path>
+                            <path d="M12 17h.01"></path>
+                        </svg>
+                    </span>
+                    <span>Helpboard</span>
+                </a>
+
+                <a href="announcement_control.php" class="sidebar-link">
+                    <span class="sidebar-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 10v4a1 1 0 0 0 1 1h2l4 4V5L6 9H4a1 1 0 0 0-1 1z"></path>
+                            <path d="M15 8a5 5 0 0 1 0 8"></path>
+                        </svg>
+                    </span>
+                    <span>Admin Announcement</span>
+                </a>
+
+                <a href="../auth/logout.php" class="sidebar-link">
+                    <span class="sidebar-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M10 17l5-5-5-5"></path>
+                            <path d="M15 12H3"></path>
+                            <path d="M21 3v18"></path>
+                        </svg>
+                    </span>
+                    <span>Logout</span>
+                </a>
+
+            </nav>
+
+        </aside>
+
+        <main class="main-content">
+
+            <div class="mobile-header">
+                <div class="mobile-logo">NoteSphere</div>
+                <a href="admin_dashboard.php" class="btn btn-secondary">Dashboard</a>
+            </div>
+
+            <div class="container">
+                <div class="page-header" id="main">
+                    <h1>Update CDM ID Reference Images</h1>
+                    <p>Upload new front and back reference images for student ID validation. The AI follows whatever is uploaded here, so changes take effect immediately for new registrations.</p>
+                </div>
 
         <?php if ($successMessage): ?>
             <div class="status success"><?= htmlspecialchars($successMessage) ?></div>
@@ -379,15 +522,10 @@ function compressImage(string $tmpPath, string $mime): string|false
                 </div>
             </div>
         </div>
-    </main>
+            </div><!-- /.container -->
+        </main>
 
-    <footer class="site-footer">
-        <div class="container footer-inner">
-            <a class="brand-mini" href="/NoteSphere/website/index.php"><img src="/NoteSphere/assets/icon-512-maskable.png?v=8" alt="" width="30" height="30"><strong>NoteSphere</strong></a>
-            <span>&copy; <?= date('Y') ?> NoteSphere &middot; Colegio de Montalban</span>
-            <a class="footer-link" href="#main">Back to top ↑</a>
-        </div>
-    </footer>
+    </div><!-- /.dashboard-wrapper -->
 
     <script>
         // Preview images before upload
