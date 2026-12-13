@@ -593,16 +593,47 @@ try {
             .point-level { min-width: 0 !important; overflow-wrap: anywhere !important; }
             .point-total { max-width: 100% !important; }
             .medal-road {
+                display: flex !important;
                 flex-wrap: wrap !important;
                 overflow: visible !important;
-                gap: 8px !important;
+                gap: 6px 12px !important;
+                padding-top: 10px !important;
             }
             .medal-item {
-                flex: 1 1 calc(50% - 4px) !important;
+                flex: 0 0 auto !important;
                 min-width: 0 !important;
-                justify-content: center !important;
+                justify-content: flex-start !important;
+                padding: 0 !important;
+                border: 0 !important;
+                border-radius: 0 !important;
+                background: none !important;
+                gap: 4px !important;
+                font-size: .7rem !important;
+                line-height: 1.2 !important;
             }
-            .point-rules,
+            .medal-item svg { width: 13px !important; height: 13px !important; }
+            .medal-item span:not(.medal-min) { font-size: .68rem !important; }
+            .medal-item .medal-min { font-size: .6rem !important; opacity: .65 !important; }
+            .medal-item.is-earned { background: none !important; }
+
+            .point-rules {
+                display: flex !important;
+                flex-wrap: nowrap !important;
+                gap: 5px !important;
+                max-width: 100% !important;
+            }
+            .point-rule {
+                flex: 1 1 0 !important;
+                width: auto !important;
+                min-width: 0 !important;
+                padding: 4px 6px !important;
+                border-radius: 7px !important;
+                font-size: .58rem !important;
+                line-height: 1.35 !important;
+                text-align: center !important;
+                white-space: normal !important;
+                overflow-wrap: break-word !important;
+            }
             .point-recent { max-width: 100% !important; }
         }
         @media (max-width: 480px) {
@@ -611,6 +642,8 @@ try {
                 border-radius: 18px !important;
             }
             .point-head { grid-template-columns: 40px minmax(0, 1fr) !important; }
+            .point-rules { gap: 4px !important; }
+            .point-rule { padding: 4px 4px !important; }
         }
     </style>
     <link rel="stylesheet" href="../assets/back-button.css">
