@@ -255,7 +255,7 @@ unset($_SESSION['help_board_message_type']);
 // =========================================================
 // HELPER FUNCTION
 // =========================================================
-function h(mixed $value): string
+function h($value)
 {
     return htmlspecialchars(
         (string) $value,
@@ -3265,7 +3265,7 @@ if (!empty($questions)) {
     <script src="../assets/dashboard-theme-head.js"></script>
 
     <style>
-        /* Help Board â€” same look as the student home dashboard */
+        /* Help Board — same look as the student home dashboard */
         .hb-ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
         .hb-ambient::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,var(--line) 0 1px,transparent 1px 36px),repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 36px);opacity:.35;mask-image:linear-gradient(to bottom,#000,transparent 85%)}
         .hb-ambient .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;animation:hbFloat 10s ease-in-out infinite}
@@ -3328,6 +3328,269 @@ if (!empty($questions)) {
         .warning-title{color:var(--pink)!important;font-weight:800!important}
         .warning-message,.warning-date{color:var(--muted-strong)!important}
 
+
+        /* =========================================================
+           NOTESPHERE NEON PURPLE THEME
+           Visual-only overrides. Existing PHP, database, forms,
+           moderation, notifications and JavaScript remain unchanged.
+        ========================================================= */
+        :root {
+            --hb-purple: #8b35ff;
+            --hb-purple-bright: #b65cff;
+            --hb-purple-deep: #4210a8;
+            --hb-neon: #39f5b2;
+            --hb-glow: rgba(153, 75, 255, .28);
+        }
+
+        html[data-theme="dark"] body,
+        html:not([data-theme]) body {
+            background:
+                radial-gradient(ellipse at 12% 0%, rgba(93, 25, 190, .22), transparent 38%),
+                radial-gradient(ellipse at 95% 85%, rgba(43, 19, 112, .24), transparent 38%),
+                #09051a !important;
+            color: #f7f2ff !important;
+        }
+        html[data-theme="dark"] {
+            --bg: #09051a;
+            --card: #15102b;
+            --card-hover: #21163c;
+            --border: rgba(171, 111, 255, .24);
+            --border-hover: rgba(190, 133, 255, .55);
+            --text: #f7f2ff;
+            --sub-text: #d5c8ed;
+            --muted: #a99abb;
+            --input-bg: #100b22;
+            --input-border: rgba(171, 111, 255, .3);
+            --button-bg: #211638;
+            --button-hover: #33204f;
+            --green: #a855f7;
+            --green-text: #ffffff;
+            --green-soft: rgba(168, 85, 247, .14);
+        }
+        html[data-theme="light"] {
+            --green: #8738df;
+            --green-text: #ffffff;
+            --green-soft: #f3eaff;
+        }
+
+        .hb-ambient .b1 {
+            background: #8b35ff !important;
+            opacity: .27 !important;
+        }
+        .hb-ambient .b2 {
+            background: #4b20c9 !important;
+            opacity: .22 !important;
+        }
+        .hb-ambient .b3 {
+            background: #c04cff !important;
+            opacity: .17 !important;
+        }
+        .hb-ambient::before {
+            background:
+                repeating-linear-gradient(0deg, rgba(176,119,255,.055) 0 1px, transparent 1px 38px),
+                repeating-linear-gradient(90deg, rgba(176,119,255,.055) 0 1px, transparent 1px 38px) !important;
+        }
+
+        .topbar {
+            background: rgba(13, 8, 31, .88) !important;
+            border-bottom: 1px solid rgba(169, 104, 255, .25) !important;
+            box-shadow: 0 10px 35px rgba(4, 1, 15, .28) !important;
+        }
+        html[data-theme="light"] .topbar {
+            background: rgba(255,255,255,.92) !important;
+            border-bottom-color: rgba(135,56,223,.18) !important;
+        }
+        .brand,
+        .nav-item.active {
+            color: #bd7aff !important;
+        }
+        .nav-item.active::after {
+            background: linear-gradient(90deg, #8b35ff, #d06bff) !important;
+            box-shadow: 0 0 14px rgba(176,92,255,.65) !important;
+        }
+        .back-btn {
+            border: 1px solid rgba(176, 112, 255, .25) !important;
+            background: rgba(137, 56, 223, .13) !important;
+        }
+        .back-btn:hover {
+            background: rgba(137, 56, 223, .28) !important;
+            box-shadow: 0 0 18px rgba(168,85,247,.2);
+        }
+
+        .page-heading::before {
+            color: #d2a8ff !important;
+            border-color: rgba(176,112,255,.32) !important;
+            background: rgba(137,56,223,.12) !important;
+        }
+        .page-heading h1 {
+            background: linear-gradient(100deg, #ffffff 12%, #d8b5ff 58%, #a66aff 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent !important;
+        }
+        html[data-theme="light"] .page-heading h1 {
+            background: linear-gradient(100deg, #281044, #7834c6 72%, #a04cff);
+            -webkit-background-clip: text;
+            background-clip: text;
+        }
+
+        .search-box,
+        .create-card,
+        .warning-card,
+        .post-card,
+        .empty-card {
+            border: 1px solid rgba(171,111,255,.24) !important;
+            border-radius: 18px !important;
+            background:
+                radial-gradient(ellipse at 50% 0%, rgba(137,56,223,.13), transparent 58%),
+                rgba(20, 14, 42, .94) !important;
+            box-shadow: 0 16px 42px rgba(5, 2, 19, .28),
+                        inset 0 1px 0 rgba(255,255,255,.035) !important;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+        }
+        html[data-theme="light"] .search-box,
+        html[data-theme="light"] .create-card,
+        html[data-theme="light"] .warning-card,
+        html[data-theme="light"] .post-card,
+        html[data-theme="light"] .empty-card {
+            background:
+                radial-gradient(ellipse at 50% 0%, rgba(168,85,247,.07), transparent 60%),
+                #ffffff !important;
+            border-color: rgba(135,56,223,.2) !important;
+            box-shadow: 0 12px 32px rgba(69,35,105,.08) !important;
+        }
+        .post-card:hover {
+            border-color: rgba(190,125,255,.62) !important;
+            box-shadow: 0 18px 46px rgba(118,50,210,.2),
+                        0 0 0 1px rgba(190,125,255,.08) !important;
+            transform: translateY(-2px);
+        }
+        .post-title,
+        .post-author,
+        .create-name {
+            color: var(--text) !important;
+        }
+        .post-excerpt,
+        .post-meta,
+        .create-sub {
+            color: var(--muted) !important;
+        }
+
+        .search-input,
+        .create-input,
+        .comment-input {
+            background: rgba(12, 8, 28, .78) !important;
+            border: 1px solid rgba(171,111,255,.27) !important;
+            color: #f7f2ff !important;
+            border-radius: 12px !important;
+        }
+        .search-input:focus,
+        .create-input:focus,
+        .comment-input:focus {
+            border-color: #b46aff !important;
+            box-shadow: 0 0 0 3px rgba(168,85,247,.14) !important;
+        }
+        html[data-theme="light"] .search-input,
+        html[data-theme="light"] .create-input,
+        html[data-theme="light"] .comment-input {
+            background: #fbf9ff !important;
+            color: #241632 !important;
+            border-color: rgba(135,56,223,.23) !important;
+        }
+
+        .search-btn,
+        .post-btn,
+        .comment-btn {
+            background: linear-gradient(115deg, #7024d8, #a344f2 58%, #c05bff) !important;
+            color: #ffffff !important;
+            border: 1px solid rgba(226,194,255,.2) !important;
+            box-shadow: 0 8px 22px rgba(128,48,220,.28) !important;
+        }
+        .search-btn:hover,
+        .post-btn:hover,
+        .comment-btn:hover {
+            filter: brightness(1.12) !important;
+            box-shadow: 0 10px 28px rgba(168,85,247,.4) !important;
+        }
+        .avatar {
+            background: linear-gradient(135deg, #7b2be0, #c05bff) !important;
+            color: #fff !important;
+            box-shadow: 0 0 0 3px rgba(168,85,247,.13);
+        }
+        .create-trigger,
+        .create-trigger-btn {
+            border-color: rgba(171,111,255,.24) !important;
+        }
+        .create-trigger-btn:hover,
+        .create-trigger-btn:focus-visible {
+            border-color: #a855f7 !important;
+            background: rgba(137,56,223,.09) !important;
+        }
+
+        .warning-card {
+            border-color: rgba(245,178,72,.35) !important;
+            background: linear-gradient(135deg, rgba(91,51,15,.24), rgba(20,14,42,.95)) !important;
+        }
+        .warning-title { color: #ffc66d !important; }
+        .warning-message { color: #f3e7d5 !important; }
+        html[data-theme="light"] .warning-card {
+            background: linear-gradient(135deg, #fff8e9, #fffdf8) !important;
+        }
+        html[data-theme="light"] .warning-message { color: #66543b !important; }
+
+        .comments,
+        .comment {
+            border-color: rgba(171,111,255,.18) !important;
+        }
+        .comments-toggle,
+        .hide-btn,
+        .menu-btn,
+        .create-close {
+            color: var(--muted) !important;
+        }
+        .comments-toggle:hover,
+        .hide-btn:hover,
+        .menu-btn:hover,
+        .create-close:hover {
+            color: #c58aff !important;
+        }
+        .accepted-badge,
+        .post-resolved {
+            border-color: rgba(57,245,178,.3) !important;
+            background: rgba(57,245,178,.1) !important;
+            color: #72f2c4 !important;
+        }
+        .post-result-banner {
+            border-color: rgba(168,85,247,.3) !important;
+            background: rgba(137,56,223,.1) !important;
+            color: #d9b8ff !important;
+        }
+        .post-result-banner.error {
+            border-color: rgba(239,68,68,.35) !important;
+            background: rgba(239,68,68,.1) !important;
+            color: #fca5a5 !important;
+        }
+        html[data-theme="light"] .post-result-banner {
+            color: #6730a5 !important;
+            background: #f7f0ff !important;
+        }
+        html[data-theme="light"] .post-result-banner.error {
+            color: #991b1b !important;
+            background: #fef2f2 !important;
+        }
+
+        @media (max-width: 600px) {
+            .search-box, .create-card, .post-card, .warning-card, .empty-card {
+                border-radius: 15px !important;
+            }
+            .page-heading h1 { letter-spacing: -.03em; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .post-card, .search-btn, .post-btn, .comment-btn { transition: none !important; }
+            .post-card:hover { transform: none !important; }
+        }
+
         @media (prefers-reduced-motion:reduce){.hb-ambient .blob{animation:none}}
     </style>
     <link rel="stylesheet" href="../assets/back-button.css">
@@ -3354,7 +3617,7 @@ if (!empty($questions)) {
                 onclick="window.location.href='student_home.php';"
                 title="Back"
             >
-                Ã—
+                ×
             </button>
 
             <div class="brand">
@@ -3619,7 +3882,7 @@ if (!empty($questions)) {
                             class="warning-close"
                             title="Close warning"
                         >
-                            Ã—
+                            ×
                         </button>
 
                     </form>
@@ -3658,7 +3921,7 @@ if (!empty($questions)) {
                         <?php
 
                         echo date(
-                            'M d, Y Â· h:i A',
+                            'M d, Y · h:i A',
                             strtotime(
                                 $warning['created_at']
                             )
@@ -3968,7 +4231,7 @@ if (!empty($questions)) {
                                     <?php
 
                                     echo date(
-                                        'M d, Y Â· h:i A',
+                                        'M d, Y · h:i A',
                                         strtotime(
                                             $question['created_at']
                                         )
@@ -4197,7 +4460,7 @@ if (!empty($questions)) {
                                             <?php
 
                                             echo date(
-                                                'M d, Y Â· h:i A',
+                                                'M d, Y · h:i A',
                                                 strtotime(
                                                     $comment['created_at']
                                                 )
@@ -4281,7 +4544,7 @@ if (!empty($questions)) {
             <div class="empty-card">
 
                 <div class="empty-icon">
-                    ðŸ’¬
+                    💬
                 </div>
 
                 <h3>
@@ -4356,18 +4619,9 @@ if (!empty($questions)) {
         // BACK BUTTON
         // =====================================================
 
-// BACK BUTTON - direct link, not history.back/
-// Clicking Back returns to Student Dashboard
-
-
-
-
-
-
-                window.location.href =
-                    'student_home.php';
-            }
-        }
+// The header back button uses a direct link (onclick) instead of history.back().
+            
+        
 
         // =====================================================
         // POST MENU
