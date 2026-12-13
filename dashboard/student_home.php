@@ -370,11 +370,11 @@ try {
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
             min-width: 0;
-            padding: 16px 8px 14px;
+            padding: 13px 6px 11px;
             border: 1px solid var(--border);
-            border-radius: 16px;
+            border-radius: 13px;
             background:
                 linear-gradient(180deg, rgba(255, 255, 255, .04) 0%, transparent 55%),
                 var(--card-bg);
@@ -410,12 +410,12 @@ try {
         .tier-card.is-current::before { opacity: 1; }
         .tier-card.is-locked { opacity: .62; }
         .tier-level {
-            padding: 3px 9px;
+            padding: 2px 7px;
             border: 1px solid var(--border);
             border-radius: 999px;
             background: rgba(255, 255, 255, .04);
             color: var(--sub-text);
-            font-size: .52rem;
+            font-size: .48rem;
             font-weight: 800;
             letter-spacing: .09em;
             text-transform: uppercase;
@@ -427,32 +427,32 @@ try {
             color: var(--tier-color);
         }
         .tier-medal {
-            width: 56px;
-            height: 56px;
+            width: 40px;
+            height: 40px;
             color: var(--tier-color);
             filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .38));
         }
         .tier-card.is-locked .tier-medal { filter: grayscale(.8) drop-shadow(0 4px 8px rgba(0, 0, 0, .25)); }
         .tier-name {
-            font-size: .64rem;
+            font-size: .56rem;
             font-weight: 800;
             letter-spacing: .04em;
             line-height: 1.3;
             text-transform: uppercase;
             color: var(--text);
-            min-height: 2.7em;
+            min-height: 2.5em;
             display: flex;
             align-items: center;
             justify-content: center;
             overflow-wrap: anywhere;
         }
         .tier-range {
-            padding: 2px 8px;
+            padding: 2px 6px;
             border: 1px solid var(--border);
             border-radius: 999px;
             background: rgba(148, 163, 184, .08);
             color: var(--sub-text);
-            font-size: .52rem;
+            font-size: .48rem;
             font-weight: 800;
             letter-spacing: .01em;
             font-variant-numeric: tabular-nums;
@@ -908,20 +908,12 @@ try {
                         Level <?php echo (int) $pointLevel['level']; ?> · <?php echo ns_home_escape($pointLevel['name']); ?>
                         <span class="point-badge" style="color: <?php echo ns_home_escape($levelMedal['color']); ?>;"><?php echo ns_home_escape($levelMedal['name']); ?></span>
                     </div>
-                    <div class="point-meta">Points from helpful answers and rated notes.</div>
                 </div>
                 <div class="point-total"><?php echo number_format($studentPoints); ?> pts</div>
             </div>
 
             <div class="point-track" aria-hidden="true">
                 <div class="point-fill" style="width: <?php echo (int) $pointLevel['progress']; ?>%;"></div>
-            </div>
-            <div class="point-meta">
-                <?php if ($pointLevel['next'] !== null): ?>
-                    <?php echo number_format($pointLevel['next'] - $studentPoints); ?> pts to Level <?php echo (int) ($pointLevel['level'] + 1); ?> · <?php echo ns_home_escape($pointLevel['next_name']); ?>
-                <?php else: ?>
-                    Highest level reached &mdash; thank you for helping the community.
-                <?php endif; ?>
             </div>
 
             <div class="tier-grid" aria-label="Rank tiers and points needed">
@@ -962,12 +954,6 @@ try {
                         </div>
                     </div>
                 <?php endforeach; ?>
-            </div>
-
-            <div class="point-rules">
-                <span class="point-rule">Helpful answer <b>+10</b></span>
-                <span class="point-rule">Each note rating <b>+15</b></span>
-                <span class="point-rule">Awarded to the note owner</span>
             </div>
 
             <?php if (!empty($recentPoints)): ?>
