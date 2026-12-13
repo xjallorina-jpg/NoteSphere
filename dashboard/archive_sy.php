@@ -1,4 +1,3 @@
-
 <?php
 
 // archive_sy.php

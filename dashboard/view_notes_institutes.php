@@ -1,4 +1,3 @@
-
 <?php
 // =========================================================
 // NoteSphere - Institute Notes
@@ -218,7 +217,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'rate'
         }
     }
 
-    header('Location: ' . $redirect);
+    if (!headers_sent()) {
+        header('Location: ' . $redirect);
+    } else {
+        // Safety net: never leave the student on a blank screen if a stray
+        // newline was echoed before the redirect.
+        echo '<script>window.location.replace(' . json_encode($redirect) . ');</script>';
+    }
+
     exit();
 }
 

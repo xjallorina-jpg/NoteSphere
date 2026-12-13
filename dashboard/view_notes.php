@@ -1,4 +1,3 @@
-
 <?php
 // =========================================================
 // NoteSphere - NoteHub Institute Selection

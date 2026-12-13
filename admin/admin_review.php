@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 require_once('../includes/db_config.php');
 
 if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'admin') {

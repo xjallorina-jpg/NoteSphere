@@ -1,4 +1,3 @@
-
 <?php
 // =========================================================
 // NoteSphere - Admin Help Board Management
