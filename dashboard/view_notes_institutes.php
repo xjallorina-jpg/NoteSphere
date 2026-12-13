@@ -919,6 +919,18 @@ html.light-mode .primary-button, html[data-theme="light"] .primary-button { colo
     -webkit-box-orient: vertical;
 }
 
+.note-pdf-canvas {
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 4px;
+    background: #ffffff;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .18);
+}
+
+.note-pdf-canvas[hidden] {
+    display: none !important;
+}
+
 /* =========================================================
    NOTE CARD HEADER
 ========================================================= */
@@ -1520,6 +1532,10 @@ html.light-mode .primary-button, html[data-theme="light"] .primary-button { colo
                     $previewUrl = 'note_view.php?note_id=' . (int)$note['id'];
                     $isOwnNote = (int)$note['user_id'] === $studentId;
                     $myRating = isset($note['my_rating']) ? (int)$note['my_rating'] : 0;
+                    $fileExtLower = noteFileExt((string)$note['file_path']);
+                    $pdfUrl = ($fileExtLower === 'pdf' && function_exists('ns_media_url'))
+                        ? ns_media_url((string)$note['file_path'], '../')
+                        : '';
                     ?>
 
                     <article class="note-card">
@@ -1559,6 +1575,12 @@ html.light-mode .primary-button, html[data-theme="light"] .primary-button { colo
                                     <span class="note-cover-badge"><?= e(noteCoverExt($note)) ?></span>
                                     <span class="note-cover-title"><?= e($note['title']) ?></span>
                                 </span>
+                                <?php if ($pdfUrl !== ''): ?>
+                                    <canvas class="note-pdf-canvas"
+                                            data-pdf-src="<?= e($pdfUrl) ?>"
+                                            aria-hidden="true"
+                                            hidden></canvas>
+                                <?php endif; ?>
                             <?php endif; ?>
                         </a>
 
@@ -1939,6 +1961,91 @@ document.querySelectorAll('[data-rating-form]').forEach(function (form) {
         });
     });
 });
+
+// =========================================================
+// PDF FIRST-PAGE THUMBNAILS (lazy, rendered with PDF.js)
+// =========================================================
+
+(function () {
+    const canvases = Array.from(document.querySelectorAll('canvas[data-pdf-src]'));
+
+    if (!canvases.length) return;
+
+    let pdfjsPromise = null;
+
+    function loadPdfJs() {
+        if (pdfjsPromise) return pdfjsPromise;
+
+        pdfjsPromise = new Promise(function (resolve, reject) {
+            const script = document.createElement('script');
+            script.src = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+            script.onload = function () {
+                if (!window.pdfjsLib) {
+                    reject(new Error('PDF.js did not load'));
+                    return;
+                }
+                window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+                    'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+                resolve(window.pdfjsLib);
+            };
+            script.onerror = reject;
+            document.head.appendChild(script);
+        });
+
+        return pdfjsPromise;
+    }
+
+    async function renderThumbnail(canvas) {
+        if (canvas.dataset.rendered) return;
+        canvas.dataset.rendered = '1';
+
+        const url = canvas.getAttribute('data-pdf-src');
+        const frame = canvas.parentNode;
+
+        if (!url || !frame) return;
+
+        try {
+            const pdfjs = await loadPdfJs();
+            const pdf = await pdfjs.getDocument({ url: url, disableAutoFetch: true }).promise;
+            const page = await pdf.getPage(1);
+            const base = page.getViewport({ scale: 1 });
+            const ratio = window.devicePixelRatio || 1;
+            const scale = (Math.max(140, frame.clientWidth) / base.width) * ratio;
+            const viewport = page.getViewport({ scale: scale });
+
+            canvas.width = Math.max(1, Math.floor(viewport.width));
+            canvas.height = Math.max(1, Math.floor(viewport.height));
+
+            await page.render({
+                canvasContext: canvas.getContext('2d'),
+                viewport: viewport
+            }).promise;
+
+            canvas.hidden = false;
+
+            const cover = frame.querySelector('.note-cover');
+            if (cover) cover.hidden = true;
+        } catch (error) {
+            canvas.remove();
+        }
+    }
+
+    if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                if (!entry.isIntersecting) return;
+                observer.unobserve(entry.target);
+                renderThumbnail(entry.target);
+            });
+        }, { rootMargin: '200px' });
+
+        canvases.forEach(function (canvas) {
+            observer.observe(canvas);
+        });
+    } else {
+        canvases.forEach(renderThumbnail);
+    }
+})();
 
 <?php if ($flash): ?>
 Swal.fire({
