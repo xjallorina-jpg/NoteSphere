@@ -20,8 +20,8 @@ $csrfToken = $_SESSION['notesphere_upload_csrf'];
 $projectRoot = dirname(__DIR__);
 $uploadDirectory = $projectRoot . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'notes';
 $uploadRelativeDirectory = 'uploads/notes';
-$allowedExtensions = ['pdf','doc','docx','txt','rtf','ppt','pptx','xls','xlsx','csv','jpg','jpeg','png','gif','webp','zip','rar','7z'];
-$imageExtensions = ['jpg','jpeg','png','gif','webp'];
+$allowedExtensions = ['pdf','doc','docx','ppt','jpg','jpeg','png'];
+$imageExtensions = ['jpg','jpeg','png'];
 ns_note_ai_ensure_columns($conn);
 
 $error = ''; $success = ''; $rejectNotice = ''; $activeType = '';
@@ -210,7 +210,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $original=(string)$img['name']; $size=(int)$img['size']; $ext=strtolower(pathinfo($original,PATHINFO_EXTENSION));
                     if ($size<=0) throw new RuntimeException('One of the selected photos is empty.');
                     if ($size > 1024 * 1024 * 1024) throw new RuntimeException('Photo too large. Max 1 GB per file.');
-                    if (!in_array($ext,$imageExtensions,true)) throw new RuntimeException('Only JPG, JPEG, PNG, GIF, and WEBP files are accepted in the photo picker.');
+                    if (!in_array($ext,$imageExtensions,true)) throw new RuntimeException('Only JPG, JPEG, and PNG files are accepted in the photo picker.');
                     $uploadedItems[]=['cloud'=>true,'path'=>$img['path'],'original'=>$original,'size'=>$size,'ext'=>$ext,'mime'=>(string)$img['mime'],'main'=>false]; $totalIncomingBytes += $size;
                 }
                 foreach ($images as $idx=>$img) {
@@ -219,7 +219,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($tmp==='' || !is_uploaded_file($tmp)) throw new RuntimeException('One of the selected photos could not be verified.');
                     if ($size<=0) throw new RuntimeException('One of the selected photos is empty.');
                     if ($size > 1024 * 1024 * 1024) throw new RuntimeException('Photo too large. Max 1 GB per file.');
-                    if (!in_array($ext,$imageExtensions,true)) throw new RuntimeException('Only JPG, JPEG, PNG, GIF, and WEBP files are accepted in the photo picker.');
+                    if (!in_array($ext,$imageExtensions,true)) throw new RuntimeException('Only JPG, JPEG, and PNG files are accepted in the photo picker.');
                     $uploadedItems[]=['cloud'=>false,'tmp'=>$tmp,'original'=>$original,'size'=>$size,'ext'=>$ext,'main'=>false]; $totalIncomingBytes += $size;
                 }
                 ensureStorageAvailable($totalIncomingBytes,$remainingStorageBytes);
@@ -461,26 +461,26 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
      <div class="up-zone" id="upZone" role="button" tabindex="0" aria-label="Choose a main file">
       <div class="up-zone-icon">&#8682;</div>
       <p class="up-zone-title">Drag &amp; drop your file here</p>
-      <p class="up-zone-sub">or choose from your device — documents, images, slides, sheets and more</p>
+      <p class="up-zone-sub">or choose from your device - PDF, Word, PowerPoint, or images</p>
       <div class="up-actions">
        <button type="button" class="up-btn primary" id="browseButton">&#128193; Browse Files</button>
        <button type="button" class="up-btn" id="addPhotosButton">&#128248; Add Photos</button>
        <button type="button" class="up-btn" id="cameraButton">&#128247; Take Photo</button>
       </div>
-      <div class="up-tags"><span class="up-tag">PDF</span><span class="up-tag">DOC / DOCX</span><span class="up-tag">PPT / PPTX</span><span class="up-tag">XLS / CSV</span><span class="up-tag">JPG / PNG</span><span class="up-tag">TXT</span><span class="up-tag">ZIP / RAR</span></div>
+      <div class="up-tags"><span class="up-tag">PDF</span><span class="up-tag">DOC / DOCX</span><span class="up-tag">PPT</span><span class="up-tag">JPG / PNG</span></div>
      </div>
-     <input type="file" id="note_file" name="note_file" accept=".pdf,.doc,.docx,.txt,.rtf,.ppt,.pptx,.xls,.xlsx,.csv,.jpg,.jpeg,.png,.gif,.webp,.zip,.rar,.7z">
+     <input type="file" id="note_file" name="note_file" accept=".pdf,.doc,.docx,.ppt,.jpg,.jpeg,.png">
      <div class="main-file-card" id="mainFileCard">
       <div class="mf-icon" id="mfIcon">&#128196;</div>
       <div class="mf-meta"><p class="mf-name" id="mfName"></p><p class="mf-sub" id="mfSub"></p></div>
       <button type="button" class="mf-remove" id="mfRemove">Remove</button>
      </div>
      <span class="help-text" id="selectedFileName">No main file selected.</span>
-     <input type="file" id="note_images_picker" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden>
-     <input type="file" id="note_camera_picker" accept="image/*" capture="environment" hidden>
-     <input type="file" id="note_images" name="note_images[]" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden>
+     <input type="file" id="note_images_picker" accept="image/jpeg,image/png" multiple hidden>
+     <input type="file" id="note_camera_picker" accept="image/jpeg,image/png" capture="environment" hidden>
+     <input type="file" id="note_images" name="note_images[]" accept="image/jpeg,image/png" multiple hidden>
      <div class="photo-summary" id="photoSummary">No extra photos selected. Use + Add Photos to select several images, or Take Photo to open your device camera when supported.</div><div class="photo-grid" id="photoGrid" aria-live="polite"></div>
-     <span class="up-hint">Maximum 1 GB per file · up to 30 photos per note · JPG, JPEG, PNG, GIF, WEBP for photos. Current PHP upload limit: <?=h($serverUploadLimitText)?>. A card preview/thumbnail is generated automatically; no separate thumbnail upload is needed.</span>
+     <span class="up-hint">Maximum 1 GB per file · up to 30 photos per note · Photos: JPG, JPEG, PNG · Documents: PDF, DOC, DOCX, PPT. Current PHP upload limit: <?=h($serverUploadLimitText)?>. A card preview/thumbnail is generated automatically; no separate thumbnail upload is needed.</span>
     </div></div>
   <div class="form-section <?=$activeType==='created'?'':'hidden'?>" id="createSection"><div class="section-heading"><h2>Write Your Note</h2><p>Enter your lesson, reviewer, summary, or other academic material below.</p></div><div class="field"><label class="field-label" for="content">Note Content <span class="required">*</span></label><textarea class="textarea note-editor" id="content" name="content" placeholder="Start writing your notes here..."><?=h($content)?></textarea><div class="storage-foot"><span>Plain-text notes</span><span id="characterCount">0 characters</span></div><span class="help-text">Your written note will be saved in NoteSphere and a text-file copy will be stored with your note.</span></div></div>
   <div class="form-section"><div class="field-grid"><div class="field full"><label class="field-label" for="title">Note Title <span class="required">*</span></label><input class="input" type="text" id="title" name="title" maxlength="255" placeholder="e.g. Introduction to Programming" value="<?=h($title)?>" required></div><div class="field"><label class="field-label" for="institute">Institute <span class="required">*</span></label><select class="select" id="institute" name="institute" required><option value="">Select Institute</option><option value="ICS" <?=$institute==='ICS'?'selected':''?>>ICS</option><option value="IBE" <?=$institute==='IBE'?'selected':''?>>IBE</option><option value="ITE" <?=$institute==='ITE'?'selected':''?>>ITE</option></select></div><div class="field"><label class="field-label" for="description">Short Description</label><input class="input" type="text" id="description" name="description" maxlength="10000" placeholder="Briefly describe your note" value="<?=h($description)?>"></div></div></div>
