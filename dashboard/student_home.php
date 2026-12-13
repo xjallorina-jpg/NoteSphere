@@ -47,6 +47,16 @@ $medalRoadmap = [
 ];
 $levelMedal = $medalRoadmap[$pointLevel['level'] - 1] ?? $medalRoadmap[0];
 
+// Rank ladder with each tier's point range and medal color.
+$tierRoadmap = ns_points_tiers();
+
+foreach ($tierRoadmap as $tierIndex => &$tier) {
+    $tier['max'] = $tierRoadmap[$tierIndex + 1]['min'] ?? null;
+    $tier['color'] = $medalRoadmap[$tierIndex]['color'] ?? '#a855f7';
+    $tier['medal'] = $medalRoadmap[$tierIndex]['name'] ?? '';
+}
+unset($tier);
+
 // HTML escaping helper.
 if (!function_exists('ns_home_escape')) {
     function ns_home_escape(mixed $value): string {
@@ -345,11 +355,69 @@ try {
         .point-track { height: 6px; margin-top: 12px; border-radius: 99px; background: var(--neon-glow); overflow: hidden; }
         .point-fill { height: 100%; border-radius: 99px; background: linear-gradient(120deg, #8b5cf6 0%, #ec4899 52%, #3b82f6 100%); }
         .point-meta { margin-top: 6px; color: var(--sub-text); font-size: .72rem; }
-        .medal-road { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
-        .medal-item { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; color: var(--sub-text); font-size: .64rem; }
-        .medal-item svg { width: 15px; height: 15px; flex-shrink: 0; }
-        .medal-item.is-earned { color: var(--medal); border-color: var(--medal); background: rgba(255,255,255,.03); }
-        .medal-min { opacity: .8; }
+
+        /* Rank tier grid: one card per level, current tier highlighted. */
+        .tier-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
+            gap: 8px;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border);
+        }
+        .tier-card {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            padding: 12px 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--card-bg);
+            text-align: center;
+            transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+        }
+        .tier-card:hover { transform: translateY(-2px); }
+        .tier-card.is-earned { border-color: var(--tier-color); }
+        .tier-card.is-current {
+            border-color: var(--tier-color);
+            background: linear-gradient(180deg, var(--neon-glow), var(--card-bg));
+            box-shadow: 0 0 0 1px var(--tier-color), 0 10px 24px rgba(0, 0, 0, .22);
+        }
+        .tier-card.is-locked { opacity: .55; }
+        .tier-level {
+            font-size: .55rem;
+            font-weight: 800;
+            letter-spacing: .09em;
+            text-transform: uppercase;
+            color: var(--sub-text);
+        }
+        .tier-medal {
+            width: 42px;
+            height: 42px;
+            color: var(--tier-color);
+            filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .35));
+        }
+        .tier-card.is-locked .tier-medal { filter: grayscale(.75) drop-shadow(0 4px 8px rgba(0, 0, 0, .25)); }
+        .tier-name {
+            font-size: .63rem;
+            font-weight: 800;
+            line-height: 1.25;
+            color: var(--text);
+            min-height: 1.6em;
+        }
+        .tier-range { font-size: .55rem; font-weight: 700; color: var(--sub-text); }
+        .tier-track {
+            width: 100%;
+            height: 4px;
+            margin-top: 3px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, .2);
+            overflow: hidden;
+        }
+        .tier-fill { height: 100%; border-radius: inherit; background: var(--tier-color); transition: width .4s ease; }
+
         .point-rules { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
         .point-rule { padding: 5px 10px; border-radius: 8px; background: var(--neon-glow); color: var(--sub-text); font-size: .68rem; }
         .point-rule b { color: var(--neon); }
@@ -367,10 +435,6 @@ try {
             animation: pointSheen 2.8s linear infinite;
         }
         @keyframes pointSheen { to { transform: translateX(100%); } }
-        .medal-item.is-earned {
-            box-shadow: inset 0 0 0 1px var(--medal), 0 0 14px -4px var(--medal);
-        }
-        .medal-item.is-earned svg { filter: drop-shadow(0 0 5px var(--medal)); }
         @media (prefers-reduced-motion: reduce) {
             .point-fill::after { animation: none; }
         }
@@ -784,19 +848,43 @@ try {
                 <?php endif; ?>
             </div>
 
-            <div class="medal-road" aria-label="Medals and points needed">
-                <?php foreach ($medalRoadmap as $medal): ?>
-                    <?php $earned = $studentPoints >= $medal['min']; ?>
-                    <span class="medal-item <?php echo $earned ? 'is-earned' : ''; ?>" style="--medal: <?php echo ns_home_escape($medal['color']); ?>;">
-                        <svg viewBox="0 0 48 48" aria-hidden="true">
-                            <path d="M16 4l8 16-8 4-6-16z" fill="currentColor" opacity=".65"></path>
-                            <path d="M32 4l-8 16 8 4 6-16z" fill="currentColor" opacity=".65"></path>
-                            <circle cx="24" cy="31" r="13" fill="currentColor" opacity=".16" stroke="currentColor" stroke-width="2"></circle>
-                            <path d="M24 23l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="currentColor"></path>
+            <div class="tier-grid" aria-label="Rank tiers and points needed">
+                <?php foreach ($tierRoadmap as $tier): ?>
+                    <?php
+                    $tierIsCurrent = (int) $tier['level'] === (int) $pointLevel['level'];
+                    $tierIsEarned = $studentPoints >= (int) $tier['min'];
+                    $tierMax = $tier['max'];
+
+                    if ($tierIsCurrent) {
+                        $tierProgress = (int) $pointLevel['progress'];
+                    } elseif ($tierMax === null || $studentPoints >= (int) $tierMax) {
+                        $tierProgress = $tierIsEarned ? 100 : 0;
+                    } else {
+                        $tierProgress = 0;
+                    }
+
+                    $tierRange = $tierMax !== null
+                        ? number_format((int) $tier['min']) . ' – ' . number_format(max((int) $tier['min'], (int) $tierMax - 1))
+                        : number_format((int) $tier['min']) . '+';
+                    ?>
+                    <div class="tier-card <?php echo $tierIsCurrent ? 'is-current' : ($tierIsEarned ? 'is-earned' : 'is-locked'); ?>"
+                         style="--tier-color: <?php echo ns_home_escape($tier['color']); ?>;"
+                         <?php echo $tierIsCurrent ? 'aria-current="true"' : ''; ?>>
+                        <span class="tier-level">Level <?php echo sprintf('%02d', (int) $tier['level']); ?></span>
+
+                        <svg class="tier-medal" viewBox="0 0 100 100" aria-hidden="true">
+                            <polygon points="50,8 86,29 86,71 50,92 14,71 14,29" fill="none" stroke="currentColor" stroke-width="3"></polygon>
+                            <polygon points="50,18 77,34 77,66 50,82 23,66 23,34" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="1.5"></polygon>
+                            <text x="50" y="57" text-anchor="middle" fill="currentColor" font-size="22" font-weight="800">L<?php echo (int) $tier['level']; ?></text>
                         </svg>
-                        <span><?php echo ns_home_escape($medal['name']); ?></span>
-                        <span class="medal-min"><?php echo number_format($medal['min']); ?> pts</span>
-                    </span>
+
+                        <span class="tier-name"><?php echo ns_home_escape($tier['name']); ?></span>
+                        <span class="tier-range"><?php echo $tierRange; ?> pts</span>
+
+                        <div class="tier-track" aria-hidden="true">
+                            <div class="tier-fill" style="width: <?php echo (int) $tierProgress; ?>%"></div>
+                        </div>
+                    </div>
                 <?php endforeach; ?>
             </div>
 

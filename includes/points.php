@@ -97,12 +97,13 @@ if (!function_exists('ns_points_get')) {
     }
 }
 
-if (!function_exists('ns_points_level')) {
-    function ns_points_level(int $points): array
+if (!function_exists('ns_points_tiers')) {
+    /** The rank ladder, lowest first. Thresholds drive every points view. */
+    function ns_points_tiers(): array
     {
         // Bronze 0 → Silver 100 → Gold 300 → Platinum 600 → Diamond 1000,
-        // then the Official Helper recognition at 5000.
-        $tiers = [
+        // then the top recognition at 5000.
+        return [
             ['level' => 1, 'min' => 0,    'name' => 'Student'],
             ['level' => 2, 'min' => 100,  'name' => 'Note Contributor'],
             ['level' => 3, 'min' => 300,  'name' => 'Peer Tutor'],
@@ -110,6 +111,13 @@ if (!function_exists('ns_points_level')) {
             ['level' => 5, 'min' => 1000, 'name' => 'Campus Mentor'],
             ['level' => 6, 'min' => 5000, 'name' => 'NoteSphere Master']
         ];
+    }
+}
+
+if (!function_exists('ns_points_level')) {
+    function ns_points_level(int $points): array
+    {
+        $tiers = ns_points_tiers();
 
         $current = $tiers[0];
         $next = null;
