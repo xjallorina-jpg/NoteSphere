@@ -761,6 +761,7 @@ try {
 $chart_notes_status = ['approved' => 0, 'pending' => 0, 'rejected' => 0];
 $chart_notes_institute = ['ICS' => 0, 'ITE' => 0, 'IBE' => 0];
 $chart_students_institute = ['ICS' => 0, 'ITE' => 0, 'IBE' => 0, 'Unset' => 0];
+$chart_users_role = ['Student' => 0, 'Admin' => 0, 'Other' => 0];
 $chart_help = ['resolved' => 0, 'open' => 0];
 $chart_upload_days = [];
 
@@ -768,12 +769,28 @@ for ($dayOffset = 6; $dayOffset >= 0; $dayOffset--) {
     $chart_upload_days[date('M j', strtotime('-' . $dayOffset . ' day'))] = 0;
 }
 
+$chart_user_days = array_fill_keys(array_keys($chart_upload_days), 0);
+
 try {
     foreach ($conn->query('SELECT status, COUNT(*) AS total FROM notes GROUP BY status')->fetchAll(PDO::FETCH_ASSOC) as $chartRow) {
         $chartKey = strtolower((string) ($chartRow['status'] ?? ''));
 
         if (isset($chart_notes_status[$chartKey])) {
             $chart_notes_status[$chartKey] = (int) $chartRow['total'];
+        }
+    }
+
+    foreach ($conn->query('SELECT LOWER(TRIM(role)) AS role, COUNT(*) AS total FROM users GROUP BY LOWER(TRIM(role))')->fetchAll(PDO::FETCH_ASSOC) as $chartRow) {
+        $chartRole = (string) ($chartRow['role'] ?? '');
+        $chartKey = $chartRole === 'student' ? 'Student' : ($chartRole === 'admin' ? 'Admin' : 'Other');
+        $chart_users_role[$chartKey] += (int) $chartRow['total'];
+    }
+
+    foreach ($conn->query('SELECT DATE(created_at) AS day, COUNT(*) AS total FROM users WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) GROUP BY DATE(created_at)')->fetchAll(PDO::FETCH_ASSOC) as $chartRow) {
+        $chartLabel = date('M j', strtotime((string) $chartRow['day']));
+
+        if (isset($chart_user_days[$chartLabel])) {
+            $chart_user_days[$chartLabel] = (int) $chartRow['total'];
         }
     }
 
@@ -3188,119 +3205,6 @@ if ($clean_admin_name !== '') {
 
         <section class="content">
 
-            <!-- =================================================
-                 STAT CARDS
-            ================================================== -->
-
-            <div class="stats-grid">
-
-                <!-- USERS -->
-
-                <div class="stat-card">
-
-                    <div class="stat-top">
-
-                        <div class="stat-title">
-                            Total Users
-                        </div>
-
-                        <div class="stat-icon">
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
-                                <circle cx="9" cy="7" r="4"></circle>
-                                <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
-                                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-                            </svg>
-                        </div>
-
-                    </div>
-
-                    <div class="stat-number">
-
-                        <?php
-                        echo number_format(
-                            $total_users
-                        );
-                        ?>
-
-                    </div>
-
-
-
-                </div>
-
-                <!-- APPROVED NOTES -->
-
-                <div class="stat-card">
-
-                    <div class="stat-top">
-
-                        <div class="stat-title">
-                            Approved Notes
-                        </div>
-
-                        <div class="stat-icon">
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                <polyline points="14 2 14 8 20 8"></polyline>
-                                <path d="m9 15 2 2 4-4"></path>
-                            </svg>
-                        </div>
-
-                    </div>
-
-                    <div class="stat-number">
-
-                        <?php
-                        echo number_format(
-                            $approved_notes
-                        );
-                        ?>
-
-                    </div>
-
-                    <div class="stat-limit">
-                        Available to users
-                    </div>
-
-                </div>
-
-                <!-- PENDING NOTES -->
-
-                <div class="stat-card">
-
-                    <div class="stat-top">
-
-                        <div class="stat-title">
-                            Pending Notes
-                        </div>
-
-                        <div class="stat-icon">
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                                <circle cx="12" cy="12" r="9"></circle>
-                                <polyline points="12 7 12 12 15 14"></polyline>
-                            </svg>
-                        </div>
-
-                    </div>
-
-                    <div class="stat-number">
-
-                        <?php
-                        echo number_format(
-                            $pending_notes
-                        );
-                        ?>
-
-                    </div>
-
-                    <div class="stat-limit">
-                        Waiting for approval
-                    </div>
-
-                </div>
-
-            </div>
 
             <!-- =================================================
                  DASHBOARD GRID
@@ -3308,21 +3212,21 @@ if ($clean_admin_name !== '') {
 
             <div class="dashboard-grid">
 
-                <!-- WEEKLY UPLOADS -->
+                <!-- WEEKLY ACTIVITY -->
 
                 <div class="card chart-card chart-card-wide">
 
                     <div class="card-header">
                         <div>
-                            <h2>Weekly Uploads</h2>
-                            <p>Notes uploaded in the last 7 days.</p>
+                            <h2>Weekly Activity</h2>
+                            <p>Notes uploaded and new users in the last 7 days.</p>
                         </div>
                         <span class="chart-badge">Last 7 days</span>
                     </div>
 
                     <div class="card-body">
                         <div class="chart-holder">
-                            <canvas id="chartUploads" aria-label="Notes uploaded per day" role="img"></canvas>
+                            <canvas id="chartUploads" aria-label="Notes uploaded and new users per day" role="img"></canvas>
                         </div>
                     </div>
 
@@ -3361,6 +3265,25 @@ if ($clean_admin_name !== '') {
                     <div class="card-body">
                         <div class="chart-holder">
                             <canvas id="chartStudents" aria-label="Students by institute" role="img"></canvas>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- USERS BY ROLE -->
+
+                <div class="card chart-card">
+
+                    <div class="card-header">
+                        <div>
+                            <h2>Users by Role</h2>
+                            <p>Students, admins, and other accounts.</p>
+                        </div>
+                    </div>
+
+                    <div class="card-body">
+                        <div class="chart-holder">
+                            <canvas id="chartUsersRole" aria-label="Users by role" role="img"></canvas>
                         </div>
                     </div>
 
@@ -4252,8 +4175,10 @@ if ('serviceWorker' in navigator) {
 
     var uploadDays = <?php echo json_encode(array_keys($chart_upload_days)); ?>;
     var uploadValues = <?php echo json_encode(array_values($chart_upload_days)); ?>;
+    var userValues = <?php echo json_encode(array_values($chart_user_days)); ?>;
     var notesStatus = <?php echo json_encode(array_values($chart_notes_status)); ?>;
     var studentsInstitute = <?php echo json_encode(array_values($chart_students_institute)); ?>;
+    var usersRole = <?php echo json_encode(array_values($chart_users_role)); ?>;
     var helpResolved = <?php echo (int) $chart_help['resolved']; ?>;
     var helpOpen = <?php echo (int) $chart_help['open']; ?>;
 
@@ -4314,13 +4239,30 @@ if ('serviceWorker' in navigator) {
                     backgroundColor: 'rgba(168, 85, 247, .6)',
                     hoverBackgroundColor: '#a855f7',
                     borderRadius: 8,
-                    maxBarThickness: 38
+                    maxBarThickness: 30
+                }, {
+                    label: 'New users',
+                    data: userValues,
+                    backgroundColor: 'rgba(236, 72, 153, .6)',
+                    hoverBackgroundColor: '#ec4899',
+                    borderRadius: 8,
+                    maxBarThickness: 30
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
+                plugins: {
+                    legend: {
+                        labels: {
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            boxWidth: 7,
+                            boxHeight: 7,
+                            font: { size: 10, weight: '700' }
+                        }
+                    }
+                },
                 scales: {
                     x: { grid: { display: false }, border: { display: false }, ticks: { color: mutedColor } },
                     y: { beginAtZero: true, ticks: { precision: 0, color: mutedColor }, grid: { color: gridColor }, border: { display: false } }
@@ -4331,6 +4273,7 @@ if ('serviceWorker' in navigator) {
 
     doughnut('chartNotesStatus', ['Approved', 'Pending', 'Rejected'], notesStatus);
     doughnut('chartStudents', ['ICS', 'ITE', 'IBE', 'Unset'], studentsInstitute);
+    doughnut('chartUsersRole', ['Students', 'Admins', 'Other'], usersRole);
     doughnut('chartHelp', ['Resolved', 'Open'], [helpResolved, helpOpen]);
 })();
 </script>
