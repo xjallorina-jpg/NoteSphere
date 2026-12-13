@@ -2,9 +2,11 @@
 /**
  * NoteSphere - student points and levels.
  *
- * Points come from two verified actions:
- *   - a peer comment that AI judges helpful on the Help Board (+10)
- *   - a rating on a note the student uploaded (+0/1/3/6/10 depending on stars)
+ * Points come from one verified action:
+ *   - a rating on a note the student uploaded (+15, once per rater)
+ *
+ * The Help Board still uses AI to confirm a helpful answer and resolve the
+ * post, but it no longer awards points.
  *
  * Nothing can be awarded twice: points_history has a unique (user, ref_key).
  */
@@ -347,31 +349,9 @@ if (!function_exists('ns_process_pending_comment_scores')) {
             }
 
             if ($outcome['helpful'] === true) {
-                $awarded = ns_points_award(
-                    $conn,
-                    $commenterId,
-                    10,
-                    'Helpful Help Board answer',
-                    'help_comment',
-                    'help_comment:' . $commentId
-                );
-
-                if ($awarded) {
-                    require_once __DIR__ . '/user_notifications.php';
-
-                    ns_notify_user(
-                        $conn,
-                        $commenterId,
-                        'You earned points!',
-                        'Your answer on the Help Board was marked helpful. +10 points were added to your progress.',
-                        'points',
-                        'help-comment-' . $commentId,
-                        '/NoteSphere/dashboard/student_home.php'
-                    );
-                }
-
                 // One confirmed answer resolves the post. Its comment box
                 // closes for everyone so the discussion does not drift.
+                // No points are awarded on the Help Board.
                 try {
                     $resolve = $conn->prepare(
                         'UPDATE help_questions

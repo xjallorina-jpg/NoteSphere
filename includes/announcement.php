@@ -249,7 +249,7 @@ function ns_announcement_fallback_copy(array $students): string
         : '';
 
     return $lead . $rest
-        . ' Points come from AI-confirmed helpful answers and ratings on your notes.'
+        . ' Points come from ratings on uploaded notes.'
         . ' Keep contributing to climb the ranking.';
 }
 
@@ -286,7 +286,7 @@ function ns_announcement_generate(PDO $conn): array
         . "Use only the facts below. Do not invent names, numbers, prizes, or dates. "
         . "Plain text only, no markdown, no emojis, no quotes.\n\n"
         . "Current top students by points:\n" . implode("\n", $lines) . "\n\n"
-        . "Mention that points come from AI-confirmed helpful answers and note ratings.";
+        . "Mention that points come from ratings on uploaded notes.";
 
     $model = trim((string) ns_env('GEMINI_MODEL', 'gemini-3.5-flash-lite'));
     if ($model === '') {

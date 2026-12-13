@@ -289,9 +289,9 @@
                 <p>
                     The dashboard shows your <strong>Your Progress</strong> card: your current rank,
                     total points, and the six tiers from <strong>Student</strong> to
-                    <strong>NoteSphere Master</strong>. Points come from helpful Help Board answers
-                    (<strong>+10</strong>) and ratings on the notes you uploaded (<strong>+15</strong> per rating,
-                    awarded to the note owner). Recent points appear as chips on the card.
+                    <strong>NoteSphere Master</strong>. Points come from ratings on the notes you
+                    uploaded (<strong>+15</strong> per rating, awarded to the note owner).
+                    Recent points appear as chips on the card.
                 </p>
             </section>
 
@@ -321,8 +321,8 @@
                 <h3><span class="sg-num">4</span> Help Board (Q&amp;A)</h3>
                 <p>
                     Ask academic questions and reply in the comments. When the AI judges a reply
-                    as the <strong>helpful answer</strong>, the post is marked resolved, the comment
-                    box closes, and the helper earns <strong>+10 points</strong>.
+                    as the <strong>helpful answer</strong>, the post is marked resolved and the
+                    comment box closes. The Help Board does not award points.
                     Check <strong>Help History</strong> for your previous posts.
                 </p>
             </section>

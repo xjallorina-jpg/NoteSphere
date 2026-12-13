@@ -4437,7 +4437,7 @@ if (!empty($questions)) {
 
                                             <?php if ($is_accepted_answer): ?>
 
-                                                <span class="accepted-badge">✓ Accepted answer · +10 pts</span>
+                                                <span class="accepted-badge">✓ Accepted answer</span>
 
                                             <?php endif; ?>
 

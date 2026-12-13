@@ -889,7 +889,7 @@ try {
 
     <div class="section-header">
         <h2>Your Progress</h2>
-        <p>Points from helpful answers and ratings on your uploaded notes.</p>
+        <p>Points from ratings on your uploaded notes.</p>
     </div>
 
     <div class="prof-grid" style="margin-bottom:28px;">
