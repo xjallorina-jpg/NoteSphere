@@ -104,11 +104,11 @@ if (!function_exists('ns_points_level')) {
         // then the Official Helper recognition at 5000.
         $tiers = [
             ['level' => 1, 'min' => 0,    'name' => 'Student'],
-            ['level' => 2, 'min' => 100,  'name' => 'Contributor'],
-            ['level' => 3, 'min' => 300,  'name' => 'Peer Helper'],
-            ['level' => 4, 'min' => 600,  'name' => 'Trusted Contributor'],
-            ['level' => 5, 'min' => 1000, 'name' => 'NoteSphere Mentor'],
-            ['level' => 6, 'min' => 5000, 'name' => 'Official Helper']
+            ['level' => 2, 'min' => 100,  'name' => 'Note Contributor'],
+            ['level' => 3, 'min' => 300,  'name' => 'Peer Tutor'],
+            ['level' => 4, 'min' => 600,  'name' => 'Study Leader'],
+            ['level' => 5, 'min' => 1000, 'name' => 'Campus Mentor'],
+            ['level' => 6, 'min' => 5000, 'name' => 'NoteSphere Master']
         ];
 
         $current = $tiers[0];

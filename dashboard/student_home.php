@@ -356,6 +356,25 @@ try {
         .point-recent { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
         .point-chip { padding: 4px 9px; border: 1px solid var(--border); border-radius: 999px; color: var(--sub-text); font-size: .66rem; }
 
+        /* Progress polish: animated shine on the bar, glow on earned medals. */
+        .point-fill { position: relative; overflow: hidden; transition: width .6s ease; }
+        .point-fill::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(110deg, transparent 25%, rgba(255,255,255,.45) 50%, transparent 75%);
+            transform: translateX(-100%);
+            animation: pointSheen 2.8s linear infinite;
+        }
+        @keyframes pointSheen { to { transform: translateX(100%); } }
+        .medal-item.is-earned {
+            box-shadow: inset 0 0 0 1px var(--medal), 0 0 14px -4px var(--medal);
+        }
+        .medal-item.is-earned svg { filter: drop-shadow(0 0 5px var(--medal)); }
+        @media (prefers-reduced-motion: reduce) {
+            .point-fill::after { animation: none; }
+        }
+
         .prof-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; width: 100%; }
         .prof-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; padding: 24px; text-decoration: none; color: var(--text); transition: all 0.2s ease; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; position: relative; opacity: 1 !important; visibility: visible !important; }
         .prof-card:hover { border-color: var(--neon); transform: translateY(-3px); box-shadow: 0 10px 25px var(--neon-glow); }
