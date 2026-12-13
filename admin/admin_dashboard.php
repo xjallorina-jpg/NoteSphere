@@ -4213,9 +4213,54 @@ if ('serviceWorker' in navigator) {
     Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif";
     Chart.defaults.font.size = 10;
 
-    // Print the total in the middle of every doughnut.
+    // Print totals in the middle of doughnuts and counts on bars/slices.
     Chart.register({
-        id: 'centerTotal',
+        id: 'valueLabels',
+        afterDatasetsDraw: function (chart) {
+            var ctx = chart.ctx;
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = "800 9px 'Plus Jakarta Sans', system-ui, sans-serif";
+
+            if (chart.config.type === 'bar') {
+                chart.data.datasets.forEach(function (dataset, datasetIndex) {
+                    var barMeta = chart.getDatasetMeta(datasetIndex);
+
+                    barMeta.data.forEach(function (element, index) {
+                        var value = Number(dataset.data[index]) || 0;
+                        if (!value) return;
+
+                        ctx.fillStyle = element.options.backgroundColor || '#a855f7';
+                        ctx.fillText(String(value), element.x, element.y - 8);
+                    });
+                });
+            }
+
+            if (chart.config.type === 'doughnut') {
+                var meta = chart.getDatasetMeta(0);
+                var values = chart.data.datasets[0].data || [];
+                var total = values.reduce(function (sum, value) { return sum + (Number(value) || 0); }, 0);
+
+                meta.data.forEach(function (element, index) {
+                    var value = Number(values[index]) || 0;
+                    if (!value || !total) return;
+
+                    var share = value / total;
+                    if (share < 0.09) return; // too thin for a readable label
+
+                    var angle = (element.startAngle + element.endAngle) / 2;
+                    var radius = (element.innerRadius + element.outerRadius) / 2;
+                    var x = element.x + Math.cos(angle) * radius;
+                    var y = element.y + Math.sin(angle) * radius;
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillText(String(value), x, y);
+                });
+            }
+
+            ctx.restore();
+        },
         afterDraw: function (chart) {
             if (chart.config.type !== 'doughnut') return;
 
@@ -4248,7 +4293,9 @@ if ('serviceWorker' in navigator) {
         new Chart(node, {
             type: 'doughnut',
             data: {
-                labels: labels,
+                labels: labels.map(function (label, index) {
+                    return label + ' · ' + (Number(values[index]) || 0);
+                }),
                 datasets: [{
                     data: values,
                     backgroundColor: palette,
