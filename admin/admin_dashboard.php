@@ -755,6 +755,61 @@ try {
 }
 
 // =========================================================
+// CHART DATA
+// =========================================================
+
+$chart_notes_status = ['approved' => 0, 'pending' => 0, 'rejected' => 0];
+$chart_notes_institute = ['ICS' => 0, 'ITE' => 0, 'IBE' => 0];
+$chart_students_institute = ['ICS' => 0, 'ITE' => 0, 'IBE' => 0, 'Unset' => 0];
+$chart_help = ['resolved' => 0, 'open' => 0];
+$chart_upload_days = [];
+
+for ($dayOffset = 6; $dayOffset >= 0; $dayOffset--) {
+    $chart_upload_days[date('M j', strtotime('-' . $dayOffset . ' day'))] = 0;
+}
+
+try {
+    foreach ($conn->query('SELECT status, COUNT(*) AS total FROM notes GROUP BY status')->fetchAll(PDO::FETCH_ASSOC) as $chartRow) {
+        $chartKey = strtolower((string) ($chartRow['status'] ?? ''));
+
+        if (isset($chart_notes_status[$chartKey])) {
+            $chart_notes_status[$chartKey] = (int) $chartRow['total'];
+        }
+    }
+
+    foreach ($conn->query("SELECT UPPER(TRIM(institute)) AS inst, COUNT(*) AS total FROM notes WHERE status = 'approved' GROUP BY UPPER(TRIM(institute))")->fetchAll(PDO::FETCH_ASSOC) as $chartRow) {
+        $chartKey = (string) ($chartRow['inst'] ?? '');
+
+        if (isset($chart_notes_institute[$chartKey])) {
+            $chart_notes_institute[$chartKey] += (int) $chartRow['total'];
+        }
+    }
+
+    foreach ($conn->query("SELECT UPPER(TRIM(institute)) AS inst, COUNT(*) AS total FROM users WHERE role = 'student' GROUP BY UPPER(TRIM(institute))")->fetchAll(PDO::FETCH_ASSOC) as $chartRow) {
+        $chartKey = (string) ($chartRow['inst'] ?? '');
+
+        if (!isset($chart_students_institute[$chartKey])) {
+            $chartKey = 'Unset';
+        }
+
+        $chart_students_institute[$chartKey] += (int) $chartRow['total'];
+    }
+
+    foreach ($conn->query('SELECT DATE(created_at) AS day, COUNT(*) AS total FROM notes WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) GROUP BY DATE(created_at)')->fetchAll(PDO::FETCH_ASSOC) as $chartRow) {
+        $chartLabel = date('M j', strtotime((string) $chartRow['day']));
+
+        if (isset($chart_upload_days[$chartLabel])) {
+            $chart_upload_days[$chartLabel] = (int) $chartRow['total'];
+        }
+    }
+
+    $chart_help['resolved'] = (int) $conn->query('SELECT COUNT(*) FROM help_questions WHERE helpful_comment_id IS NOT NULL')->fetchColumn();
+    $chart_help['open'] = (int) $conn->query('SELECT COUNT(*) FROM help_questions WHERE helpful_comment_id IS NULL')->fetchColumn();
+} catch (Throwable $chartError) {
+    error_log('NoteSphere admin chart data: ' . $chartError->getMessage());
+}
+
+// =========================================================
 // STORAGE SCANNING
 // =========================================================
 
@@ -2036,6 +2091,36 @@ if ($clean_admin_name !== '') {
         }
 
         /* =====================================================
+           CHARTS
+        ====================================================== */
+
+        .chart-card-wide {
+            grid-column: 1 / -1;
+        }
+
+        .chart-holder {
+            position: relative;
+            width: 100%;
+            height: 235px;
+        }
+
+        .chart-badge {
+            padding: 3px 9px;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            color: var(--muted);
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        @media (max-width: 520px) {
+            .chart-holder { height: 195px; }
+        }
+
+        /* =====================================================
            STORAGE
         ====================================================== */
 
@@ -3223,6 +3308,83 @@ if ($clean_admin_name !== '') {
 
             <div class="dashboard-grid">
 
+                <!-- WEEKLY UPLOADS -->
+
+                <div class="card chart-card chart-card-wide">
+
+                    <div class="card-header">
+                        <div>
+                            <h2>Weekly Uploads</h2>
+                            <p>Notes uploaded in the last 7 days.</p>
+                        </div>
+                        <span class="chart-badge">Last 7 days</span>
+                    </div>
+
+                    <div class="card-body">
+                        <div class="chart-holder">
+                            <canvas id="chartUploads" aria-label="Notes uploaded per day" role="img"></canvas>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- NOTES BY STATUS -->
+
+                <div class="card chart-card">
+
+                    <div class="card-header">
+                        <div>
+                            <h2>Notes by Status</h2>
+                            <p>Approved, pending, and rejected uploads.</p>
+                        </div>
+                    </div>
+
+                    <div class="card-body">
+                        <div class="chart-holder">
+                            <canvas id="chartNotesStatus" aria-label="Notes by status" role="img"></canvas>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- STUDENTS BY INSTITUTE -->
+
+                <div class="card chart-card">
+
+                    <div class="card-header">
+                        <div>
+                            <h2>Students by Institute</h2>
+                            <p>ICS, ITE, IBE, and students without one.</p>
+                        </div>
+                    </div>
+
+                    <div class="card-body">
+                        <div class="chart-holder">
+                            <canvas id="chartStudents" aria-label="Students by institute" role="img"></canvas>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- HELP BOARD -->
+
+                <div class="card chart-card">
+
+                    <div class="card-header">
+                        <div>
+                            <h2>Help Board</h2>
+                            <p>Resolved questions versus ones still open.</p>
+                        </div>
+                    </div>
+
+                    <div class="card-body">
+                        <div class="chart-holder">
+                            <canvas id="chartHelp" aria-label="Help Board questions" role="img"></canvas>
+                        </div>
+                    </div>
+
+                </div>
+
                 <!-- LOGIN ACCESS CONTROL -->
 
                 <div class="card security-alert-card">
@@ -3984,7 +4146,6 @@ if ($clean_admin_name !== '') {
         if (helpEl) {
             helpEl.textContent = String(parseInt(counts.help, 10) || 0);
         }
-        }
         if (reviewEl) {
             reviewEl.textContent = String(parseInt(counts.review, 10) || 0);
         }
@@ -4082,6 +4243,96 @@ if ('serviceWorker' in navigator) {
         });
     });
 }
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+    if (!window.Chart) return;
+
+    var uploadDays = <?php echo json_encode(array_keys($chart_upload_days)); ?>;
+    var uploadValues = <?php echo json_encode(array_values($chart_upload_days)); ?>;
+    var notesStatus = <?php echo json_encode(array_values($chart_notes_status)); ?>;
+    var studentsInstitute = <?php echo json_encode(array_values($chart_students_institute)); ?>;
+    var helpResolved = <?php echo (int) $chart_help['resolved']; ?>;
+    var helpOpen = <?php echo (int) $chart_help['open']; ?>;
+
+    var rootStyles = getComputedStyle(document.documentElement);
+    var mutedColor = (rootStyles.getPropertyValue('--muted') || '').trim() || '#6b7280';
+    var gridColor = 'rgba(148, 163, 184, .16)';
+    var palette = ['#a855f7', '#ec4899', '#3b82f6', '#f5c542', '#22c55e', '#67e8f9'];
+
+    Chart.defaults.color = mutedColor;
+    Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif";
+    Chart.defaults.font.size = 10;
+
+    function doughnut(id, labels, values) {
+        var node = document.getElementById(id);
+        if (!node) return;
+
+        new Chart(node, {
+            type: 'doughnut',
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: values,
+                    backgroundColor: palette,
+                    borderWidth: 0,
+                    hoverOffset: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '64%',
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            boxWidth: 7,
+                            boxHeight: 7,
+                            padding: 12,
+                            font: { size: 10, weight: '700' }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    var uploadsCanvas = document.getElementById('chartUploads');
+    if (uploadsCanvas) {
+        new Chart(uploadsCanvas, {
+            type: 'bar',
+            data: {
+                labels: uploadDays,
+                datasets: [{
+                    label: 'Notes uploaded',
+                    data: uploadValues,
+                    backgroundColor: 'rgba(168, 85, 247, .6)',
+                    hoverBackgroundColor: '#a855f7',
+                    borderRadius: 8,
+                    maxBarThickness: 38
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { display: false }, border: { display: false }, ticks: { color: mutedColor } },
+                    y: { beginAtZero: true, ticks: { precision: 0, color: mutedColor }, grid: { color: gridColor }, border: { display: false } }
+                }
+            }
+        });
+    }
+
+    doughnut('chartNotesStatus', ['Approved', 'Pending', 'Rejected'], notesStatus);
+    doughnut('chartStudents', ['ICS', 'ITE', 'IBE', 'Unset'], studentsInstitute);
+    doughnut('chartHelp', ['Resolved', 'Open'], [helpResolved, helpOpen]);
+})();
 </script>
 
 <?php include __DIR__ . '/admin_guide.php'; ?>
