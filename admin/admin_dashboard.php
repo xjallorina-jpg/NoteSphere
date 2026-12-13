@@ -2799,6 +2799,37 @@ if ($clean_admin_name !== '') {
 
             </a>
 
+            <!-- ID REFERENCE -->
+
+            <a
+                href="admin_id_design.php"
+                class="sidebar-link"
+            >
+
+                <span class="sidebar-icon">
+
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                        <circle cx="8.5" cy="11" r="2"></circle>
+                        <path d="M5.5 16c0-1.4 1.3-2.5 3-2.5s3 1.1 3 2.5"></path>
+                        <path d="M14 10h4"></path>
+                        <path d="M14 14h4"></path>
+                    </svg>
+
+                </span>
+
+                <span>
+                    ID Reference
+                </span>
+
+            </a>
+
             <!-- MANAGE NOTES -->
 
             <a

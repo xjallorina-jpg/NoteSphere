@@ -13,88 +13,124 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '../includes/db_config.php';
-require_once __DIR__ . '../includes/signup_settings.php';
+require_once __DIR__ . '/../includes/db_config.php';
 
-$conn = null;
-try {
-    $conn = new PDO(
-        'mysql:host=' . (string) ns_env('DB_HOST', 'localhost') . '
-        dbname=' . (string) ns_env('DB_NAME', '1notesphere_db') . ';
-        charset=utf8mb4',
-        (string) ns_env('DB_USER', ns_env('DB_USERNAME', 'root')),
-        (string) ns_env('DB_PASSWORD', ns_env('DB_PASSWORD', '')),
-        [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        ]
-    );
-} catch (PDOException $e) {
-    die('Database connection failed: ' . $e->getMessage());
+/** @var PDO $conn */
+if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
+    header('Location: ../auth/login.php');
+    exit();
 }
 
-// Handle form submission
+$frontTarget = dirname(__DIR__) . '/assets/id-small.jpg';
+$backTarget  = dirname(__DIR__) . '/assets/id2-small.jpg';
+$frontVersion = is_file($frontTarget) ? (string) filemtime($frontTarget) : (string) time();
+$backVersion  = is_file($backTarget) ? (string) filemtime($backTarget) : (string) time();
+
 $successMessage = '';
 $errorMessage = '';
 
+/** Detect the real MIME type of an uploaded image. */
+function adminIdDesignMime(string $tmpPath): string
+{
+    if (function_exists('finfo_open')) {
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        if ($finfo !== false) {
+            $mime = (string) finfo_file($finfo, $tmpPath);
+            finfo_close($finfo);
+            return $mime;
+        }
+    }
+
+    return '';
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_id_design'])) {
-    // Handle front image upload
-    $frontTarget = __DIR__ . '/../assets/id-small.jpg';
-    $backTarget = __DIR__ . '/../assets/id2-small.jpg';
+    $messages = [];
+    $errors = [];
+    $uploadedAny = false;
 
-    // Upload front ID image
-    if (isset($_FILES['id_front_ref']) && $_FILES['id_front_ref']['error'] === UPLOAD_ERR_OK) {
-        $frontTmp = $_FILES['id_front_ref']['tmp_name'];
-        $frontSize = $_FILES['id_front_ref']['size'];
-        $frontMime = $_FILES['id_front_ref']['type'];
+    $uploads = [
+        'front' => ['field' => 'id_front_ref', 'target' => $frontTarget, 'label' => 'Front'],
+        'back'  => ['field' => 'id_back_ref',  'target' => $backTarget,  'label' => 'Back'],
+    ];
 
-        // Validate file
-        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
-        if (!in_array($frontMime, $allowedMimes, true)) {
-            $errorMessage = 'Front reference image must be JPG, PNG, or WEBP.';
-        } elseif ($frontSize < 1000 || $frontSize > 8 * 1024 * 1024) {
-            $errorMessage = 'Front reference image must be between 1 KB and 8 MB.';
-        } else {
-            // Compress and save
-            $frontImg = compressImage($frontTmp, $frontMime);
-            if ($frontImg !== false) {
-                file_put_contents($frontTarget, $frontImg);
-                $successMessage = 'Front reference image updated successfully.';
-            } else {
-                $errorMessage = 'Failed to process front reference image.';
-            }
+    foreach ($uploads as $upload) {
+        $field = $upload['field'];
+
+        if (!isset($_FILES[$field]) || !is_array($_FILES[$field])) {
+            continue;
         }
+
+        $errorCode = (int) ($_FILES[$field]['error'] ?? UPLOAD_ERR_NO_FILE);
+
+        if ($errorCode === UPLOAD_ERR_NO_FILE) {
+            continue;
+        }
+
+        $uploadedAny = true;
+        $label = $upload['label'];
+
+        if ($errorCode !== UPLOAD_ERR_OK) {
+            $errors[] = $label . ' reference image could not be uploaded (error ' . $errorCode . ').';
+            continue;
+        }
+
+        $tmp = (string) ($_FILES[$field]['tmp_name'] ?? '');
+        $size = (int) ($_FILES[$field]['size'] ?? 0);
+
+        if ($tmp === '' || !is_uploaded_file($tmp) || !is_file($tmp)) {
+            $errors[] = $label . ' reference image could not be read.';
+            continue;
+        }
+
+        if ($size < 1000 || $size > 8 * 1024 * 1024) {
+            $errors[] = $label . ' reference image must be between 1 KB and 8 MB.';
+            continue;
+        }
+
+        $mime = adminIdDesignMime($tmp);
+
+        if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            $errors[] = $label . ' reference image must be JPG, PNG, or WEBP.';
+            continue;
+        }
+
+        $imageData = compressImage($tmp, $mime);
+
+        if ($imageData === false || $imageData === '') {
+            $errors[] = $label . ' reference image could not be processed.';
+            continue;
+        }
+
+        if (file_put_contents($upload['target'], $imageData) === false) {
+            $errors[] = $label . ' reference image could not be saved.';
+            continue;
+        }
+
+        $messages[] = $label . ' reference image updated.';
     }
 
-    // Upload back ID image
-    if (isset($_FILES['id_back_ref']) && $_FILES['id_back_ref']['error'] === UPLOAD_ERR_OK) {
-        $backTmp = $_FILES['id_back_ref']['tmp_name'];
-        $backSize = $_FILES['id_back_ref']['size'];
-        $backMime = $_FILES['id_back_ref']['type'];
-
-        // Validate file
-        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
-        if (!in_array($backMime, $allowedMimes, true)) {
-            $errorMessage .= ($errorMessage ? ' <br> ' : '') . 'Back reference image must be JPG, PNG, or WEBP.';
-        } elseif ($backSize < 1000 || $backSize > 8 * 1024 * 1024) {
-            $errorMessage .= ($errorMessage ? ' <br> ' : '') . 'Back reference image must be between 1 KB and 8 MB.';
-        } else {
-            // Compress and save
-            $backImg = compressImage($backTmp, $backMime);
-            if ($backImg !== false) {
-                file_put_contents($backTarget, $backImg);
-                $successMessage .= ($successMessage ? ' <br> ' : '') . 'Back reference image updated successfully.';
-            } else {
-                $errorMessage .= ($errorMessage ? ' <br> ' : '') . 'Failed to process back reference image.';
-            }
-        }
+    if (!$uploadedAny) {
+        $errors[] = 'Choose at least one reference image to update.';
     }
+
+    if ($messages !== []) {
+        $successMessage = implode(' ', $messages);
+    }
+
+    if ($errors !== []) {
+        $errorMessage = implode(' ', $errors);
+    }
+
+    // Refresh cache-busting versions after any successful write.
+    $frontVersion = is_file($frontTarget) ? (string) filemtime($frontTarget) : $frontVersion;
+    $backVersion  = is_file($backTarget) ? (string) filemtime($backTarget) : $backVersion;
 }
 
 /**
  * Compress an image file to JPEG format.
  */
-function compressImage(string $tmpPath, string $mime): ?string
+function compressImage(string $tmpPath, string $mime): string|false
 {
     // Supported source MIME types
     $supported = ['image/jpeg', 'image/png', 'image/webp'];
@@ -246,7 +282,7 @@ function compressImage(string $tmpPath, string $mime): ?string
     <main>
         <div class="page-header" id="main">
             <h1>Update CDM ID Reference Images</h1>
-            <p>Upload new front and back reference images for student ID validation. These are compared against submitted IDs during registration.</p>
+            <p>Upload new front and back reference images for student ID validation. The AI follows whatever is uploaded here, so changes take effect immediately for new registrations.</p>
         </div>
 
         <?php if ($successMessage): ?>
@@ -263,21 +299,21 @@ function compressImage(string $tmpPath, string $mime): ?string
             <form method="POST" enctype="multipart/form-data">
                 <div class="form-grid">
                     <div class="form-group">
-                        <label>Front ID Reference Image</label>
-                        <input type="file" name="id_front_ref" accept="image/jpeg,image/png,image/webp" required>
+                        <label for="id_front_ref">Front ID Reference Image</label>
+                        <input type="file" id="id_front_ref" name="id_front_ref" accept="image/jpeg,image/png,image/webp">
                         <div class="preview-area" id="frontPreview">
                             <span>No preview available</span>
                         </div>
-                        <small class="hint">Max 8 MB. JPG, PNG, or WEBP. Current reference used for validation.</small>
+                        <small class="hint">Leave blank to keep the current front reference. Max 8 MB. JPG, PNG, or WEBP.</small>
                     </div>
 
                     <div class="form-group">
-                        <label>Back ID Reference Image</label>
-                        <input type="file" name="id_back_ref" accept="image/jpeg,image/png,image/webp" required>
+                        <label for="id_back_ref">Back ID Reference Image</label>
+                        <input type="file" id="id_back_ref" name="id_back_ref" accept="image/jpeg,image/png,image/webp">
                         <div class="preview-area" id="backPreview">
                             <span>No preview available</span>
                         </div>
-                        <small class="hint">Max 8 MB. JPG, PNG, or WEBP. Current reference used for validation.</small>
+                        <small class="hint">Leave blank to keep the current back reference. Max 8 MB. JPG, PNG, or WEBP.</small>
                     </div>
                 </div>
 
@@ -295,11 +331,11 @@ function compressImage(string $tmpPath, string $mime): ?string
             <p>These images are used by the AI to validate student IDs during registration.</p>
             <div class="gallery">
                 <div class="gallery-item">
-                    <img src="/NoteSphere/assets/id-small.jpg" alt="Front ID reference">
+                    <img src="../assets/id-small.jpg?v=<?= htmlspecialchars($frontVersion) ?>" alt="Front ID reference">
                     <div class="action">Front - id-small.jpg</div>
                 </div>
                 <div class="gallery-item">
-                    <img src="/NoteSphere/assets/id2-small.jpg" alt="Back ID reference">
+                    <img src="../assets/id2-small.jpg?v=<?= htmlspecialchars($backVersion) ?>" alt="Back ID reference">
                     <div class="action">Back - id2-small.jpg</div>
                 </div>
             </div>
@@ -316,9 +352,14 @@ function compressImage(string $tmpPath, string $mime): ?string
 
     <script>
         // Preview images before upload
+        const previewMap = {
+            id_front_ref: 'frontPreview',
+            id_back_ref: 'backPreview'
+        };
+
         document.querySelectorAll('input[type=file]').forEach(function(input) {
             input.addEventListener('change', function() {
-                const preview = document.querySelector('#' + this.id + 'Preview');
+                const preview = document.getElementById(previewMap[this.id]);
                 const file = this.files[0];
                 if (!file) {
                     if (preview) preview.innerHTML = '<span>No preview available</span>';

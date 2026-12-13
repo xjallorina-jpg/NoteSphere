@@ -212,6 +212,7 @@ $ogDescription = 'NoteSphere — one academic workspace for shared class notes, 
 
         @media (max-width:940px){
             .nav-toggle{display:inline-flex}
+            .nav-actions .nav-auth-register{display:none}
             .nav{position:absolute;top:100%;left:16px;right:16px;display:none;flex-direction:column;align-items:stretch;gap:2px;padding:12px;border:1px solid var(--line);border-radius:18px;background:var(--panel-solid);box-shadow:var(--shadow)}
             .nav.is-open{display:flex}
             .nav a{padding:12px 14px;font-size:.9rem}
@@ -234,8 +235,8 @@ $ogDescription = 'NoteSphere — one academic workspace for shared class notes, 
             .install-card{padding:24px 18px}
         }
         @media (max-width:560px){
-            .nav-actions .nav-auth-login{display:none}
             .nav .nav-mobile-auth{display:none}
+            .nav-actions .nav-auth-login{display:inline-flex;min-height:38px;padding:0 14px;font-size:.78rem}
         }
         @media (prefers-reduced-motion:reduce){
             html{scroll-behavior:auto}

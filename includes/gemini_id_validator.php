@@ -45,7 +45,8 @@ function ns_gemini_id_prompt(array $submittedDetails): string
 
     return
         'You are validating a Colegio de Montalban (CDM) student ID for registration. ' .
-        'Image 1 is the official FRONT reference example. Image 2 is the official BACK reference example. ' .
+        'Image 1 is the current official FRONT reference and Image 2 is the current official BACK reference. ' .
+        'The reference images are the source of truth: follow their design, layout, text, logo, president name, and president signature, even if the official design changes over time. ' .
         'Image 3 is the submitted FRONT. Image 4 is the submitted BACK. ' .
         'Decide whether BOTH submitted images are clear, genuine CDM student ID photos matching the official references. ' .
         'Reject random photos, pictures of other documents, other schools\' IDs, incomplete cards, obviously edited IDs, ' .
@@ -63,7 +64,7 @@ function ns_gemini_id_prompt(array $submittedDetails): string
         'BACK checks: ' .
         '(1) overall back design/layout matches the reference; ' .
         '(2) school-year table, student details/terms and conditions are present when shown in the reference; ' .
-        '(3) printed CDM President name DR. JOY U. MERCADO is shown, with title CDM President when shown; ' .
+        '(3) printed CDM President name matches the name shown on the official BACK reference (currently DR. JOY U. MERCADO), with title CDM President when shown; ' .
         '(4) CDM President signature is present on the president signature line; ' .
         '(5) printed president name and actual president signature are consistent with the official back reference; ' .
         '(6) school name, logo, or branding on the back must not conflict with CDM when shown. ' .

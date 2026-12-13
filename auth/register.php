@@ -58,8 +58,7 @@ require_once __DIR__ . '/../includes/PHPMailer-master/PHPMailer-master/src/SMTP.
 
 $error = '';
 
-$firstName = '';
-$lastName = '';
+$fullName = '';
 $institute = '';
 $email = '';
 
@@ -101,7 +100,7 @@ function registerIsAjax(): bool
         || (string) ($_POST['ajax'] ?? '') === '1';
 }
 
-function registerRespondJson(bool $ok, string $message = ''): void
+function registerRespondJson(bool $ok, string $message = '', array $extra = []): void
 {
     while (ob_get_level() > 0) {
         ob_end_clean();
@@ -109,7 +108,7 @@ function registerRespondJson(bool $ok, string $message = ''): void
 
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode(
-        ['ok' => $ok, 'message' => $message],
+        array_merge($extra, ['ok' => $ok, 'message' => $message]),
         JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP
     );
 
@@ -156,21 +155,21 @@ function registerPasswordProblems(string $password): array
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    $firstName = postValue('first_name');
-    $lastName = postValue('last_name');
-    $fullName = trim($firstName . ' ' . $lastName);
+    $fullName = trim((string) preg_replace('/\s+/', ' ', postValue('full_name')));
     $email = strtolower(postValue('email'));
     $institute = strtoupper(postValue('institute'));
 
     $password = (string) ($_POST['password'] ?? '');
     $confirmPassword = (string) ($_POST['confirm_password'] ?? '');
 
+    $idFailureReasons = [];
+    $idFailureTitle = '';
+
     try {
 
         /* 1. REQUIRED FIELDS */
         if (
-            $firstName === '' ||
-            $lastName === '' ||
+            $fullName === '' ||
             $institute === '' ||
             $email === '' ||
             $password === '' ||
@@ -180,12 +179,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         /* 2. NAME */
+        if (textLength($fullName) < 3) {
+            throw new RuntimeException('Please enter your full name exactly as printed on your CDM ID.');
+        }
+
         if (textLength($fullName) > 150) {
             throw new RuntimeException('Full name must not exceed 150 characters.');
         }
 
         if (preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $fullName)) {
             throw new RuntimeException('Please enter a valid full name.');
+        }
+
+        if (!preg_match("/^[\p{L}\p{M}.' -]+$/u", $fullName)) {
+            throw new RuntimeException('Full name may only contain letters, spaces, periods, hyphens, and apostrophes.');
+        }
+
+        $nameParts = preg_split('/\s+/', $fullName, -1, PREG_SPLIT_NO_EMPTY);
+        if (!is_array($nameParts) || count($nameParts) < 2) {
+            throw new RuntimeException('Please enter your complete full name (first name and last name) as printed on your CDM ID.');
         }
 
         /* 3. EMAIL */
@@ -298,8 +310,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         /* 7. AI ID CHECK (slow profile for better analysis with slow data) */
         $submittedDetails = [
             'full_name' => $fullName,
-            'first_name' => $firstName,
-            'last_name' => $lastName,
             'institute' => $institute
         ];
 
@@ -353,6 +363,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $idStatusMsg = $idStatus === 'invalid'
                 ? 'Your CDM ID was not accepted.'
                 : 'We could not verify your CDM ID.';
+
+            $idFailureReasons = $idReasons;
+            $idFailureTitle = $idStatus === 'invalid'
+                ? 'Your CDM ID was not accepted'
+                : 'We could not verify your CDM ID';
 
             $idMessage = $idStatusMsg . ' ' . implode(' | ', $idReasons);
 
@@ -506,7 +521,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && registerIsAjax()) {
-    registerRespondJson(false, $error !== '' ? $error : 'Registration failed.');
+    registerRespondJson(false, $error !== '' ? $error : 'Registration failed.', [
+        'title' => $idFailureTitle,
+        'reasons' => $idFailureReasons
+    ]);
 }
 ?>
 <!DOCTYPE html>
@@ -842,6 +860,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && registerIsAjax()) {
             border: 1px solid rgba(251, 113, 133, .45);
             background: rgba(251, 113, 133, .12);
             color: #ffd5dd;
+            text-align: left;
+        }
+
+        .form-message.error strong {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 15px;
+            color: #fecdd3;
+        }
+
+        .form-message.error .rejection-list {
+            margin: 8px 0 6px;
+            padding-left: 20px;
+        }
+
+        .form-message.error .rejection-list li {
+            margin: 4px 0;
+            line-height: 1.5;
+        }
+
+        .form-message.error small {
+            color: #fecdd3;
+            opacity: .85;
         }
 
         .form-message.success {
@@ -925,20 +966,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && registerIsAjax()) {
         <h2 class="section-title">Personal Information</h2>
 
         <div class="form-grid">
-            <div class="field">
-                <label for="first_name">First Name</label>
-                <input type="text" id="first_name" name="first_name" maxlength="80"
-                       placeholder="Enter your first name"
-                       value="<?= safeOutput($firstName) ?>"
-                       autocomplete="given-name" required>
-            </div>
-
-            <div class="field">
-                <label for="last_name">Last Name</label>
-                <input type="text" id="last_name" name="last_name" maxlength="80"
-                       placeholder="Enter your last name"
-                       value="<?= safeOutput($lastName) ?>"
-                       autocomplete="family-name" required>
+            <div class="field full">
+                <label for="full_name">Full Name (as printed on your CDM ID)</label>
+                <input type="text" id="full_name" name="full_name" maxlength="150"
+                       placeholder="e.g. Juan Dela Cruz"
+                       value="<?= safeOutput($fullName) ?>"
+                       autocomplete="name" required>
+                <p class="hint">Type your complete name exactly as it appears on your CDM ID. The AI will compare it to the printed name on the ID.</p>
             </div>
 
             <div class="field">
@@ -1001,7 +1035,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && registerIsAjax()) {
 
         <div class="verify-note">
             <strong>AI verification required.</strong>
-            We check both sides against an official CDM ID reference. If anything does not match, the reason appears here on the registration page.
+            We compare both sides against the official CDM ID reference (front design/format, school logo, printed student name and institute, plus the CDM President name and signature on the back). If anything does not match, the exact reason is shown here on this page.
         </div>
 
         <h2 class="section-title">Account Security</h2>
@@ -1093,6 +1127,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && registerIsAjax()) {
         formSuccess.scrollIntoView({ behavior: 'smooth', block: 'center' });
         submitBtn.disabled = true;
         submitBtn.textContent = 'REDIRECTING…';
+    }
+
+    function showRejection(title, reasons) {
+        formSuccess.hidden = true;
+
+        const items = (Array.isArray(reasons) ? reasons : [])
+            .map(function (reason) { return String(reason).trim(); })
+            .filter(Boolean);
+
+        let html = '<strong>' + escapeHtml(title || 'ID Validation Failed') + '</strong>';
+
+        if (items.length > 0) {
+            html += '<ul class="rejection-list">' +
+                items.map(function (reason) {
+                    return '<li>' + escapeHtml(reason) + '</li>';
+                }).join('') +
+                '</ul>';
+        }
+
+        html += '<small>Please correct the item(s) above, then upload clear photos of your CDM ID again.</small>';
+
+        formError.innerHTML = html;
+        formError.hidden = false;
+        formError.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
     function clearMessages() {
@@ -1281,16 +1339,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && registerIsAjax()) {
         event.preventDefault();
         clearMessages();
 
-        const firstName = document.getElementById('first_name').value.trim();
-        const lastName = document.getElementById('last_name').value.trim();
+        const fullName = document.getElementById('full_name').value.trim();
         const institute = document.getElementById('institute').value;
         const email = document.getElementById('email').value.trim();
         const idFront = document.getElementById('id_front');
         const idBack = document.getElementById('id_back');
         const password = passwordInput.value;
 
-        if (!firstName || !lastName) {
-            showError('Please enter both your first name and last name.');
+        if (!fullName || fullName.split(/\s+/).filter(Boolean).length < 2) {
+            showError('Please enter your complete full name (first name and last name) as printed on your CDM ID.');
             return;
         }
         if (!institute) {
@@ -1345,39 +1402,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && registerIsAjax()) {
             hideLoading();
 
             if (!response.ok || !result.ok) {
-                // Show specific AI validation reasons in a nice alert
                 const errorMessage = result.message || 'Registration failed. Please try again.';
-                // Parse the error message to extract validation reasons
-                if (errorMessage.includes('CDM ID was not accepted') || errorMessage.includes('could not verify')) {
-                    // Extract reasons from the message (format: "Reason1 | Reason2 | Reason3")
-                    const reasons = errorMessage.split(' | ').filter(r => r.trim());
-                    if (reasons.length > 0) {
-                        // Show specific reasons in a formatted alert
-                        const reasonText = reasons.map((r, i) => `${i + 1}. ${r}`).join('\n');
-                        // Use the existing showError mechanism but with detailed info
-                        showError(errorMessage);
-                        // Add additional display of reasons
-                        const existingError = document.getElementById('formError');
-                        if (existingError) {
-                            existingError.innerHTML = `
-                                <strong>ID Validation Failed</strong><br>
-                                ${reasonText}<br>
-                                <small>Please correct the issues above and try again.</small>
-                            `;
-                        }
-                    } else {
-                        showError(errorMessage);
-                    }
+                const reasons = Array.isArray(result.reasons) ? result.reasons : [];
+
+                if (reasons.length > 0) {
+                    showRejection(
+                        result.title || 'ID Validation Failed',
+                        reasons
+                    );
                 } else {
-                    showError(result.message || 'Registration failed. Please try again.');
+                    showError(errorMessage);
                 }
+
                 return;
             }
 
             showSuccess(email);
             window.setTimeout(function () {
                 window.location.replace('verify_otp.php');
-            }, 600);
+            }, 1200);
 
         } catch (error) {
             hideLoading();
