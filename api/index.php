@@ -28,8 +28,17 @@ if ($requested === '') {
 $requested = str_replace('\\', '/', $requested);
 $requested = ltrim($requested, '/');
 
-if ($requested === '' || substr($requested, -1) === '/') {
+if ($requested === '') {
     $requested = 'website/index.php';
+} elseif (substr($requested, -1) === '/') {
+    // Functionality: serve a directory's index.php when it exists (for example
+    // /api/), and keep the existing website fallback for bare folders.
+    $directoryIndex = $root . DIRECTORY_SEPARATOR
+        . str_replace('/', DIRECTORY_SEPARATOR, $requested) . 'index.php';
+
+    $requested = is_file($directoryIndex)
+        ? $requested . 'index.php'
+        : 'website/index.php';
 }
 
 // Block source folders that should never be executed directly.
@@ -45,8 +54,8 @@ $blockedPrefixes = [
 
 foreach ($blockedPrefixes as $prefix) {
     if (stripos($requested, $prefix) === 0) {
-        http_response_code(404);
-        exit('Not found.');
+        require $root . DIRECTORY_SEPARATOR . '404.php';
+        exit;
     }
 }
 
@@ -75,8 +84,8 @@ if (
     || !is_file($fullPath)
     || strtolower(pathinfo($fullPath, PATHINFO_EXTENSION)) !== 'php'
 ) {
-    http_response_code(404);
-    exit('Page not found.');
+    require $root . DIRECTORY_SEPARATOR . '404.php';
+    exit;
 }
 
 // Rebuild the original query string (Vercel preserves the caller's params).
@@ -98,6 +107,13 @@ $_SERVER['DOCUMENT_ROOT'] = $rootReal;
 $_SERVER['SERVER_NAME'] = $_SERVER['SERVER_NAME'] ?? ($_SERVER['HTTP_HOST'] ?? 'localhost');
 $_SERVER['SERVER_PORT'] = $_SERVER['SERVER_PORT'] ?? '443';
 $_SERVER['HTTPS'] = 'on';
+
+// Reliability: health.php must answer with JSON even if the database is down,
+// so tell the shared bootstrap before it runs (it may already be defined when
+// health.php is executed directly on XAMPP).
+if (strtolower(ltrim($requested, '/')) === 'health.php' && !defined('NS_HEALTH_REQUEST')) {
+    define('NS_HEALTH_REQUEST', true);
+}
 
 // Connect to Aiven and start the database-backed session before the page runs.
 require_once $root . DIRECTORY_SEPARATOR . 'includes' . DIRECTORY_SEPARATOR . 'bootstrap.php';

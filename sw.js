@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'notesphere-v10';
+const CACHE_NAME = 'notesphere-v11';
 const RUNTIME_CACHE = 'notesphere-runtime-v2';
 
 // Derive the base from where sw.js is served so subfolders and custom domains work too.
@@ -17,7 +17,8 @@ const STATIC_ASSETS = [
     BASE + 'assets/nav-theme.css',
     BASE + 'assets/back-button.css',
     BASE + 'assets/display-settings-head.js',
-    BASE + 'assets/offline-guard.js'
+    BASE + 'assets/offline-guard.js',
+    BASE + 'assets/compat.js'
 ];
 
 const STATIC_URLS = STATIC_ASSETS.map((path) => new URL(path, self.location.origin).href);

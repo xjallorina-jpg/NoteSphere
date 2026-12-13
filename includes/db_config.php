@@ -19,7 +19,32 @@
  */
 
 require_once __DIR__ . '/env.php';
+
+/*
+ * Shared quality layer (all additive):
+ *   compatibility -> PHP/extension fallbacks
+ *   reliability   -> request id, logging, retry, maintenance, health
+ *   security      -> response headers, CSRF, rate limiting
+ *   performance   -> cache helpers, slow-query instrumentation
+ *   validation    -> JSON/redirect/input helpers
+ */
+require_once __DIR__ . '/compatibility.php';
+require_once __DIR__ . '/reliability.php';
+require_once __DIR__ . '/security.php';
+require_once __DIR__ . '/performance.php';
+require_once __DIR__ . '/validation.php';
 require_once __DIR__ . '/no_white_screen.php';
+
+// Security: safe headers before any page output.
+ns_send_security_headers();
+
+// Reliability: traceable request id (also sent as X-Request-ID).
+ns_request_id();
+
+// Reliability: optional maintenance mode (off unless MAINTENANCE_MODE=1).
+if (ns_maintenance_active()) {
+    ns_maintenance_page();
+}
 
 /**
  * Storage policy
@@ -110,7 +135,20 @@ if (!defined('NOTESPHERE_DB_CONFIG_LOADED')) {
     }
 
     try {
-        $conn = new PDO($dsn, $username, $password, $options);
+        // Reliability: retry transient connection failures with backoff.
+        $conn = ns_retry(
+            static function () use ($dsn, $username, $password, $options): PDO {
+                return new PDO($dsn, $username, $password, $options);
+            },
+            max(1, ns_env_int('DB_RETRY_ATTEMPTS', 2)),
+            150,
+            static function (Throwable $connectionError, int $attempt): void {
+                ns_log('database', 'Connection attempt failed', [
+                    'attempt' => $attempt,
+                    'error' => $connectionError->getMessage(),
+                ]);
+            }
+        );
 
         // Keep MySQL and PHP in the same timezone (the original XAMPP dump
         // uses +08:00).
@@ -123,8 +161,28 @@ if (!defined('NOTESPHERE_DB_CONFIG_LOADED')) {
 
         // Backwards-compatible alias used by many older pages.
         $pdo = $conn;
+
+        // Performance: log prepared statements slower than DB_SLOW_LOG_MS.
+        ns_enable_query_instrumentation($conn);
     } catch (PDOException $e) {
         error_log('NoteSphere database connection failed: ' . $e->getMessage());
+        ns_log('database', 'Database connection failed', ['error' => $e->getMessage()]);
+
+        // Reliability: health.php must still answer with JSON, not a page.
+        if (defined('NS_HEALTH_REQUEST')) {
+            if (!headers_sent()) {
+                http_response_code(503);
+                header('Content-Type: application/json; charset=utf-8');
+                header('Cache-Control: no-store');
+            }
+
+            echo json_encode([
+                'status' => 'degraded',
+                'ok' => false,
+                'checks' => ['database' => ['ok' => false]],
+            ]);
+            exit;
+        }
 
         http_response_code(500);
 
@@ -145,4 +203,7 @@ if (!defined('NOTESPHERE_DB_CONFIG_LOADED')) {
 
     // Shared upload/storage helpers (Cloudinary + local fallback).
     require_once __DIR__ . '/cloudinary.php';
+
+    // Security: throttle repeated POSTs on authentication pages (fail-open).
+    ns_apply_auth_rate_limit($conn);
 }

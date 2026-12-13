@@ -6,6 +6,7 @@ node_modules/
 vendor/
 push-server/
 database/*.sql
+assets/*.sql
 *.log
 .env
 .env.local

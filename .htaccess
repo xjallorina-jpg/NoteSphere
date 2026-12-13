@@ -1,0 +1,96 @@
+# ---------------------------------------------------------------------------
+# NoteSphere - Apache hardening, caching and compression
+# ---------------------------------------------------------------------------
+# Quality models: SECURITY + PERFORMANCE EFFICIENCY + COMPATIBILITY
+#
+# Every block is wrapped in <IfModule> so the site keeps working when a module
+# is missing. On Vercel this file is ignored (the PHP front controller and
+# .vercelignore handle the same protections).
+# ---------------------------------------------------------------------------
+
+# Do not show a directory listing when an index file is missing.
+<IfModule mod_autoindex.c>
+    IndexIgnore *
+</IfModule>
+
+# ---------------------------------------------------------------------------
+# 1. Block sensitive files (database dumps, env files, logs, keys, scripts)
+# ---------------------------------------------------------------------------
+<IfModule mod_authz_core.c>
+    <FilesMatch "(^\.env|\.env\..*|\.sql$|\.log$|\.pem$|\.ini$|\.bak$|\.old$|\.sh$|\.bat$)">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+    <FilesMatch "(^\.env|\.env\..*|\.sql$|\.log$|\.pem$|\.ini$|\.bak$|\.old$|\.sh$|\.bat$)">
+        Order allow,deny
+        Deny from all
+    </FilesMatch>
+</IfModule>
+
+# ---------------------------------------------------------------------------
+# 2. Never execute or expose source folders / uploaded scripts
+# ---------------------------------------------------------------------------
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Source and runtime folders are only used through PHP includes.
+    RewriteRule ^(?:includes|database|sql|push-server|storage)/(?:.*)$ - [F,L,NC]
+
+    # Uploaded files may be viewed/downloaded, but never executed as PHP.
+    RewriteRule ^uploads/.*\.(?:php|phtml|phar|php[0-9])$ - [F,L,NC]
+
+    # Version-control data must never be served.
+    RewriteRule ^\.git(?:/|$) - [F,L,NC]
+</IfModule>
+
+# ---------------------------------------------------------------------------
+# 3. Security headers for static files (PHP pages add their own at runtime)
+# ---------------------------------------------------------------------------
+<IfModule mod_headers.c>
+    Header always unset X-Powered-By
+    # setifempty keeps PHP's own (single) header when the page already sent it.
+    Header setifempty X-Content-Type-Options "nosniff"
+    Header setifempty X-Frame-Options "SAMEORIGIN"
+    Header setifempty Referrer-Policy "strict-origin-when-cross-origin"
+    Header setifempty Permissions-Policy "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=()"
+
+    # Cache static assets even when mod_expires is not enabled.
+    <FilesMatch "\.(css|js)$">
+        Header set Cache-Control "public, max-age=86400"
+    </FilesMatch>
+    <FilesMatch "\.(png|jpe?g|gif|svg|webp|ico|woff2?)$">
+        Header set Cache-Control "public, max-age=2592000"
+    </FilesMatch>
+</IfModule>
+
+# ---------------------------------------------------------------------------
+# 4. Compression (text responses only)
+# ---------------------------------------------------------------------------
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml text/javascript
+    AddOutputFilterByType DEFLATE application/javascript application/json application/xml
+    AddOutputFilterByType DEFLATE application/rss+xml image/svg+xml
+</IfModule>
+
+# ---------------------------------------------------------------------------
+# 5. Browser caching for static assets only (HTML/PHP stay uncached)
+# ---------------------------------------------------------------------------
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresDefault "access plus 0 seconds"
+
+    ExpiresByType image/png "access plus 30 days"
+    ExpiresByType image/jpeg "access plus 30 days"
+    ExpiresByType image/gif "access plus 30 days"
+    ExpiresByType image/webp "access plus 30 days"
+    ExpiresByType image/svg+xml "access plus 30 days"
+    ExpiresByType image/x-icon "access plus 30 days"
+    ExpiresByType font/woff "access plus 30 days"
+    ExpiresByType font/woff2 "access plus 30 days"
+
+    # Bump the ?v= query string when JS/CSS changes (kept short on purpose).
+    ExpiresByType text/css "access plus 1 day"
+    ExpiresByType application/javascript "access plus 1 day"
+    ExpiresByType text/javascript "access plus 1 day"
+</IfModule>

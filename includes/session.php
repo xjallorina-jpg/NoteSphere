@@ -165,6 +165,14 @@ if (!defined('NOTESPHERE_SESSION_LOADED')) {
      */
     function ns_start_session(PDO $pdo): void
     {
+        // Security hardening: cookie-only sessions with strict id validation.
+        // These settings are additive and keep the existing behaviour.
+        @ini_set('session.use_strict_mode', '1');
+        @ini_set('session.use_only_cookies', '1');
+        @ini_set('session.cookie_httponly', '1');
+        @ini_set('session.sid_length', '48');
+        @ini_set('session.sid_bits_per_character', '6');
+
         $useDb = ns_env_bool('DB_SESSIONS', ns_is_vercel());
         $preserved = [];
 
