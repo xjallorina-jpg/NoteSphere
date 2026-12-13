@@ -1,0 +1,336 @@
+<?php
+/**
+ * Admin - Update CDM ID Reference Images
+ *
+ * Allows administrators to upload new front and back reference images
+ * for the CDM student ID validation. These images are used by the
+ * Gemini AI to compare against submitted student IDs during registration.
+ *
+ * Reference images stored as:
+ *   assets/id-small.jpg   (front reference)
+ *   assets/id2-small.jpg  (back reference)
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '../includes/db_config.php';
+require_once __DIR__ . '../includes/signup_settings.php';
+
+$conn = null;
+try {
+    $conn = new PDO(
+        'mysql:host=' . (string) ns_env('DB_HOST', 'localhost') . '
+        dbname=' . (string) ns_env('DB_NAME', '1notesphere_db') . ';
+        charset=utf8mb4',
+        (string) ns_env('DB_USER', ns_env('DB_USERNAME', 'root')),
+        (string) ns_env('DB_PASSWORD', ns_env('DB_PASSWORD', '')),
+        [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ]
+    );
+} catch (PDOException $e) {
+    die('Database connection failed: ' . $e->getMessage());
+}
+
+// Handle form submission
+$successMessage = '';
+$errorMessage = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_id_design'])) {
+    // Handle front image upload
+    $frontTarget = __DIR__ . '/../assets/id-small.jpg';
+    $backTarget = __DIR__ . '/../assets/id2-small.jpg';
+
+    // Upload front ID image
+    if (isset($_FILES['id_front_ref']) && $_FILES['id_front_ref']['error'] === UPLOAD_ERR_OK) {
+        $frontTmp = $_FILES['id_front_ref']['tmp_name'];
+        $frontSize = $_FILES['id_front_ref']['size'];
+        $frontMime = $_FILES['id_front_ref']['type'];
+
+        // Validate file
+        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+        if (!in_array($frontMime, $allowedMimes, true)) {
+            $errorMessage = 'Front reference image must be JPG, PNG, or WEBP.';
+        } elseif ($frontSize < 1000 || $frontSize > 8 * 1024 * 1024) {
+            $errorMessage = 'Front reference image must be between 1 KB and 8 MB.';
+        } else {
+            // Compress and save
+            $frontImg = compressImage($frontTmp, $frontMime);
+            if ($frontImg !== false) {
+                file_put_contents($frontTarget, $frontImg);
+                $successMessage = 'Front reference image updated successfully.';
+            } else {
+                $errorMessage = 'Failed to process front reference image.';
+            }
+        }
+    }
+
+    // Upload back ID image
+    if (isset($_FILES['id_back_ref']) && $_FILES['id_back_ref']['error'] === UPLOAD_ERR_OK) {
+        $backTmp = $_FILES['id_back_ref']['tmp_name'];
+        $backSize = $_FILES['id_back_ref']['size'];
+        $backMime = $_FILES['id_back_ref']['type'];
+
+        // Validate file
+        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+        if (!in_array($backMime, $allowedMimes, true)) {
+            $errorMessage .= ($errorMessage ? ' <br> ' : '') . 'Back reference image must be JPG, PNG, or WEBP.';
+        } elseif ($backSize < 1000 || $backSize > 8 * 1024 * 1024) {
+            $errorMessage .= ($errorMessage ? ' <br> ' : '') . 'Back reference image must be between 1 KB and 8 MB.';
+        } else {
+            // Compress and save
+            $backImg = compressImage($backTmp, $backMime);
+            if ($backImg !== false) {
+                file_put_contents($backTarget, $backImg);
+                $successMessage .= ($successMessage ? ' <br> ' : '') . 'Back reference image updated successfully.';
+            } else {
+                $errorMessage .= ($errorMessage ? ' <br> ' : '') . 'Failed to process back reference image.';
+            }
+        }
+    }
+}
+
+/**
+ * Compress an image file to JPEG format.
+ */
+function compressImage(string $tmpPath, string $mime): ?string
+{
+    // Supported source MIME types
+    $supported = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!in_array($mime, $supported, true)) {
+        return false;
+    }
+
+    // Create image from source
+    $imageFunc = match (str_replace('image/', '', $mime)) {
+        'jpeg' => 'imagecreatefromjpeg',
+        'png' => 'imagecreatefrompng',
+        'webp' => 'imagecreatefromwebp',
+        default => null
+    };
+
+    if ($imageFunc === null || !function_exists($imageFunc)) {
+        return false;
+    }
+
+    $src = $imageFunc($tmpPath);
+    if ($src === false) {
+        return false;
+    }
+
+    // Get original dimensions
+    $origW = imagesx($src);
+    $origH = imagesy($src);
+
+    // Resize to max 900px while maintaining aspect ratio (matching validator)
+    $maxSide = 900;
+    $scale = min(1, $maxSide / max($origW, $origH));
+    $newW = max(1, round($origW * $scale));
+    $newH = max(1, round($origH * $scale));
+
+    $dst = imagecreatetruecolor($newW, $newH);
+    // Copy and resize with good quality
+    imagecopyresampled($dst, $src, 0, 0, 0, 0, $newW, $newH, $origW, $origH);
+
+    // Output as JPEG with quality 85
+    ob_start();
+    $result = imagejpeg($dst, null, 85);
+    if ($result === false) {
+        ob_end_clean();
+        imagedestroy($src);
+        imagedestroy($dst);
+        return false;
+    }
+    $content = ob_get_clean();
+
+    imagedestroy($src);
+    imagedestroy($dst);
+
+    return $content;
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0b0718">
+    <title>Admin - Update CDM ID Reference Images | NoteSphere</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <title>NoteSphere | Admin</title>
+    <style>
+        :root {
+            --bg:#0b0718; --bg-soft:#130d28; --panel:rgba(255,255,255,.045);
+            --panel-solid:#1a1233; --text:#faf7ff; --muted:#b9aed6; --muted-strong:#e4d9f7;
+            --line:rgba(168,85,247,.22); --line-strong:rgba(236,72,153,.34);
+            --gradient:linear-gradient(120deg,#8b5cf6 0%,#ec4899 52%,#3b82f6 100%);
+            --primary:#8b5cf6; --accent:#a855f7;
+            --radius:18px; --radius-sm:12px;
+        }
+        [data-theme="light"] {
+            --bg:#f8f5ff; --bg-soft:#f1ebfb; --panel:#ffffff;
+            --panel-solid:#ffffff; --text:#1b1533; --muted:#66617f; --muted-strong:#453e63;
+            --line:rgba(124,58,237,.14); --line-strong:rgba(124,58,237,.24);
+            --grid:rgba(124,58,237,.05); --glow:rgba(124,58,237,.16);
+            --pink:#db2777; --violet:#7c3aed; --blue:#2563eb;
+            --primary:#7c3aed; --accent:#7c3aed;
+            --gradient:linear-gradient(120deg,#7c3aed 0%,#db2777 52%,#2563eb 100%);
+            --shadow:0 10px 28px rgba(76,29,149,.10);
+        }
+        [data-theme="dark"] {
+            --bg:#0b0718; --bg-soft:#130d28; --panel:rgba(255,255,255,.045);
+            --panel-solid:#1a1233; --text:#faf7ff; --muted:#b9aed6; --muted-strong:#e4d9f7;
+            --line:rgba(168,85,247,.22); --line-strong:rgba(236,72,153,.34);
+            --grid:rgba(183,148,244,.055);
+            --pink:#ec4899; --violet:#8b5cf6; --blue:#3b82f6;
+            --primary:#8b5cf6; --accent:#a855f7;
+            --gradient:linear-gradient(120deg,#8b5cf6 0%,#ec4899 52%,#3b82f6 100%);
+            --shadow:0 12px 32px rgba(5,2,16,.42);
+        }
+        *{box-sizing:border-box;margin:0;padding:0}
+        html{scroll-behavior:smooth}
+        body{min-height:100vh;background:var(--bg);color:var(--text);font-family:'Plus Jakarta Sans',system-ui,sans-serif;line-height:1.6;overflow-x:hidden;position:relative;transition:background .3s ease,color .3s ease}
+        ::selection{background:rgba(236,72,153,.38);color:#ffffff}
+        a{color:inherit}
+        :focus-visible{outline:2px solid var(--violet);outline-offset:3px;border-radius:6px}
+        .skip-link{position:fixed;top:-60px;left:16px;z-index:100;padding:10px 16px;border-radius:10px;background:var(--panel-solid);color:var(--text);font-size:.85rem;font-weight:700;text-decoration:none;transition:top .2s ease}
+        .skip-link:focus{top:12px}
+        .ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+        .ambient::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,var(--grid) 0 1px,transparent 1px 36px),repeating-linear-gradient(90deg,var(--grid) 0 1px,transparent 1px 36px);mask-image:linear-gradient(to bottom,#000,transparent 85%)}
+        .ambient::after{content:'';position:absolute;top:-22%;left:50%;width:min(1100px,120vw);height:640px;transform:translateX(-50%);background:radial-gradient(circle at 28% 38%,rgba(139,92,246,.24),transparent 60%),radial-gradient(circle at 68% 28%,rgba(236,72,153,.18),transparent 58%),radial-gradient(circle at 52% 72%,rgba(59,130,246,.14),transparent 62%);filter:blur(6px)}
+        .container{width:calc(100% - 48px);max-width:1200px;margin-inline:auto}
+        main{position:relative;z-index:2}
+        section[id]{scroll-margin-top:84px}
+        .page-header{max-width:720px;margin:0 auto 48px;padding:24px;border-radius:var(--radius);background:var(--panel);border:1px solid var(--line)}
+        .page-header h1{margin:0 0 8px;font-size:clamp(1.75rem,3.5vw,2.5rem);font-weight:800;letter-spacing:-.04em;line-height:1.1}
+        .page-header p{margin:0;color:var(--muted);font-size:.92rem}
+        .card{margin:0 0 24px;padding:24px;border-radius:var(--radius);background:var(--panel);border:1px solid var(--line)}
+        .card h2{margin:0 0 16px;font-size:1.25rem;font-weight:700;letter-spacing:-.02em;line-height:1.3}
+        .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:0 0 24px}
+        .form-group{margin:0}
+        .form-group label{display:block;margin-bottom:8px;font-size:.85rem;font-weight:600;color:var(--muted-strong)}
+        .form-group input[type=file]{padding:12px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--panel-solid);color:var(--text);font-size:.85rem}
+        .form-group input[type=file]:hover{border-color:var(--accent)}
+        .preview-area{border:1px dashed var(--line);border-radius:var(--radius);padding:32px;text-align:center;background:var(--panel-solid);min-height:200px;display:flex;align-items:center;justify-content:center}
+        .preview-area img{max-width:100%;max-height:300px;object-fit:contain;background:var(--bg);width:auto}
+        .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 24px;border:none;border-radius:var(--radius);font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:.87rem;font-weight:700;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease,background .2s ease,filter .2s ease}
+        .btn-primary{background:var(--gradient);color:#ffffff;box-shadow:0 8px 25px var(--glow)}
+        .btn-primary:hover{filter:brightness(1.1)}
+        .btn-secondary{background:var(--panel);color:var(--text);border:1px solid var(--line)}
+        .btn-secondary:hover{border-color:var(--accent)}
+        .status{padding:12px;border-radius:var(--radius);margin:16px 0;font-size:.87rem}
+        .status.success{background:rgba(34,197,94,.12);color:#d6ffe4;border:1px solid rgba(34,197,94,.45)}
+        .status.error{background:rgba(251,113,133,.12);color:#ffd5dd;border:1px solid rgba(251,113,133,.45)}
+        .currently-used{margin-top:24px;padding:16px;border-radius:var(--radius);background:var(--panel-solid);border:1px solid var(--line)}
+        .currently-used h3{margin:0 0 12px;font-size:1rem;font-weight:700;color:var(--accent)}
+        .gallery{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+        .gallery-item{position:relative;border-radius:var(--radius);overflow:hidden}
+        .gallery-item img{width:100%;height:180px;object-fit:cover}
+        .gallery-item .action{position:absolute;bottom:0;left:0;width:100%;padding:8px;background:rgba(0,0,0,.6);color:#fff;font-size:.75rem}
+        @media (max-width:940px){
+            .form-grid{grid-template-columns:1fr}
+        }
+        @media (max-width:560px){
+            .container{padding:0 16px}
+            .page-header{padding:16px}
+        }
+    </style>
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="ambient" aria-hidden="true"></div>
+
+    <main>
+        <div class="page-header" id="main">
+            <h1>Update CDM ID Reference Images</h1>
+            <p>Upload new front and back reference images for student ID validation. These are compared against submitted IDs during registration.</p>
+        </div>
+
+        <?php if ($successMessage): ?>
+            <div class="status success"><?= htmlspecialchars($successMessage) ?></div>
+        <?php endif; ?>
+
+        <?php if ($errorMessage): ?>
+            <div class="status error"><?= htmlspecialchars($errorMessage) ?></div>
+        <?php endif; ?>
+
+        <div class="card">
+            <h2>Upload New Reference Images</h2>
+
+            <form method="POST" enctype="multipart/form-data">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Front ID Reference Image</label>
+                        <input type="file" name="id_front_ref" accept="image/jpeg,image/png,image/webp" required>
+                        <div class="preview-area" id="frontPreview">
+                            <span>No preview available</span>
+                        </div>
+                        <small class="hint">Max 8 MB. JPG, PNG, or WEBP. Current reference used for validation.</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Back ID Reference Image</label>
+                        <input type="file" name="id_back_ref" accept="image/jpeg,image/png,image/webp" required>
+                        <div class="preview-area" id="backPreview">
+                            <span>No preview available</span>
+                        </div>
+                        <small class="hint">Max 8 MB. JPG, PNG, or WEBP. Current reference used for validation.</small>
+                    </div>
+                </div>
+
+                <div style="margin-top:32px">
+                    <button type="submit" name="update_id_design" class="btn btn-primary">
+                        Update ID Reference Images
+                    </button>
+                    <a href="../website/index.php" class="btn btn-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+
+        <div class="card currently-used">
+            <h3>Currently Used Reference Images</h3>
+            <p>These images are used by the AI to validate student IDs during registration.</p>
+            <div class="gallery">
+                <div class="gallery-item">
+                    <img src="/NoteSphere/assets/id-small.jpg" alt="Front ID reference">
+                    <div class="action">Front - id-small.jpg</div>
+                </div>
+                <div class="gallery-item">
+                    <img src="/NoteSphere/assets/id2-small.jpg" alt="Back ID reference">
+                    <div class="action">Back - id2-small.jpg</div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <a class="brand-mini" href="/NoteSphere/website/index.php"><img src="/NoteSphere/assets/icon-512-maskable.png?v=8" alt="" width="30" height="30"><strong>NoteSphere</strong></a>
+            <span>&copy; <?= date('Y') ?> NoteSphere &middot; Colegio de Montalban</span>
+            <a class="footer-link" href="#main">Back to top ↑</a>
+        </div>
+    </footer>
+
+    <script>
+        // Preview images before upload
+        document.querySelectorAll('input[type=file]').forEach(function(input) {
+            input.addEventListener('change', function() {
+                const preview = document.querySelector('#' + this.id + 'Preview');
+                const file = this.files[0];
+                if (!file) {
+                    if (preview) preview.innerHTML = '<span>No preview available</span>';
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    if (preview) preview.innerHTML = '<img src="' + e.target.result + '" alt="Preview">';
+                };
+                reader.readAsDataURL(file);
+            });
+        });
+    </script>
+</body>
+</html>

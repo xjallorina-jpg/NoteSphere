@@ -124,11 +124,14 @@ function ns_gemini_id_reasons(array $result): array
 function ns_gemini_id_timeouts(string $networkProfile): array
 {
     switch (strtolower(trim($networkProfile))) {
+        case 'very slow':
+            return ['connect' => 15, 'total' => 45];
+
         case 'slow':
-            return ['connect' => 5, 'total' => 30];
+            return ['connect' => 10, 'total' => 30];
 
         case 'fast':
-            return ['connect' => 2, 'total' => 12];
+            return ['connect' => 5, 'total' => 15];
 
         case 'offline':
             return ['connect' => 1, 'total' => 1];

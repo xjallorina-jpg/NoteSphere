@@ -295,7 +295,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $uploadedMimes[$side] = $mime;
         }
 
-        /* 7. AI ID CHECK (single fast pass) */
+        /* 7. AI ID CHECK (fast pass with configurable profile, with improved error feedback) */
         $submittedDetails = [
             'full_name' => $fullName,
             'first_name' => $firstName,
@@ -303,6 +303,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'institute' => $institute
         ];
 
+        // Use 'fast' profile by default for best user experience on normal connections.
+        // Admin can change the network profile to 'slow' or 'very slow' in the ns_gemini_id_validate
+        // call if the school experiences consistently slow internet connections.
+        // The validator now supports 'very slow' profile (15s connect / 45s total) for poor signals.
         $idValidation = ns_gemini_id_validate(
             $uploadedIds['front'],
             $uploadedIds['back'],
@@ -339,16 +343,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($idReasons === []) {
                 $idReasons[] = $idStatus === 'invalid'
-                    ? 'The ID did not match the official CDM ID requirements.'
-                    : 'AI validation could not complete. Please check your connection and try again.';
+                    ? 'Your CDM ID did not match the official requirements. Please check that both sides are clear and complete.'
+                    : 'AI validation could not complete. This may be due to a slow internet connection. Please check your signal and try again.';
             }
 
             $idReasons = array_values(array_unique($idReasons));
 
-            $idMessage = $idStatus === 'invalid'
-                ? 'Your CDM ID was not accepted. Please correct the following and try again:'
-                : 'We could not verify your CDM ID. Please return to registration and try again. Reason:';
-            $idMessage .= "\n- " . implode("\n- ", $idReasons);
+            $idStatusMsg = $idStatus === 'invalid'
+                ? 'Your CDM ID was not accepted.'
+                : 'We could not verify your CDM ID.';
+
+            $idMessage = $idStatusMsg . ' ' . implode(' | ', $idReasons);
 
             registerLog('ID verification ' . $idStatus . ': ' . implode(' | ', $idReasons));
             registerRemoveUploadedIds($uploadedIds);
