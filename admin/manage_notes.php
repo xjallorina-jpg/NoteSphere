@@ -1573,6 +1573,36 @@ $page_title = 'Manage Notes';
                 3px;
         }
 
+        .ai-live-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            margin-top: 9px;
+            padding: 4px 10px;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            background: rgba(168, 85, 247, .10);
+            color: var(--primary-light, #a855f7);
+            font-size: 9.5px;
+            font-weight: 800;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+        }
+
+        .ai-live-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #22c55e;
+            box-shadow: 0 0 8px #22c55e;
+            animation: aiPulse 2s infinite;
+        }
+
+        @keyframes aiPulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: .45; transform: scale(.85); }
+        }
+
 
         .table-wrapper {
 
@@ -3155,6 +3185,11 @@ $page_title = 'Manage Notes';
 
                         </div>
 
+                        <span class="ai-live-chip" title="AI reads new uploads automatically while this page is open">
+                            <span class="ai-live-dot" aria-hidden="true"></span>
+                            AI Review Live<?= (int) $pending_notes > 0 ? ' · ' . (int) $pending_notes . ' pending' : '' ?>
+                        </span>
+
                     </div>
 
                 </div>
@@ -4069,7 +4104,7 @@ $page_title = 'Manage Notes';
             start();
 
             // Stay live: pick up notes uploaded after this page was opened.
-            window.setInterval(start, 45000);
+            window.setInterval(start, 20000);
             document.addEventListener('visibilitychange', function () {
                 if (!document.hidden) start();
             });
