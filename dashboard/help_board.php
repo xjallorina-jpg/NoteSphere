@@ -175,7 +175,7 @@ $is_banned = false;
 $my_profile_pic = '';
 
 if (!function_exists('ns_hb_avatar_url')) {
-    function ns_hb_avatar_url($value): string
+    function ns_hb_avatar_url(mixed $value): string
     {
         $value = trim((string) $value);
         if ($value === '' || $value === 'profile') return '';
@@ -255,7 +255,7 @@ unset($_SESSION['help_board_message_type']);
 // =========================================================
 // HELPER FUNCTION
 // =========================================================
-function h($value)
+function h(mixed $value): string
 {
     return htmlspecialchars(
         (string) $value,
