@@ -314,7 +314,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $uploadedMimes['front'],
             $uploadedMimes['back'],
             $submittedDetails,
-            'slow'
+            'very slow'
         );
 
         if (($idValidation['status'] ?? '') !== 'valid') {
@@ -1359,7 +1359,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && registerIsAjax()) {
             hideLoading();
 
             if (!response.ok || !result.ok) {
-                showError(result.message || 'Registration failed. Please try again.');
+                // Show specific AI validation reasons in a nice alert
+                const errorMessage = result.message || 'Registration failed. Please try again.';
+                // Parse the error message to extract validation reasons
+                if (errorMessage.includes('CDM ID was not accepted') || errorMessage.includes('could not verify')) {
+                    // Extract reasons from the message (format: "Reason1 | Reason2 | Reason3")
+                    const reasons = errorMessage.split(' | ').filter(r => r.trim());
+                    if (reasons.length > 0) {
+                        // Show specific reasons in a formatted alert
+                        const reasonText = reasons.map((r, i) => `${i + 1}. ${r}`).join('\n');
+                        // Use the existing showError mechanism but with detailed info
+                        showError(errorMessage);
+                        // Add additional display of reasons
+                        const existingError = document.getElementById('formError');
+                        if (existingError) {
+                            existingError.innerHTML = `
+                                <strong>ID Validation Failed</strong><br>
+                                ${reasonText}<br>
+                                <small>Please correct the issues above and try again.</small>
+                            `;
+                        }
+                    } else {
+                        showError(errorMessage);
+                    }
+                } else {
+                    showError(result.message || 'Registration failed. Please try again.');
+                }
                 return;
             }
 
@@ -1370,11 +1395,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && registerIsAjax()) {
 
         } catch (error) {
             hideLoading();
-            showError(
-                error && error.message
-                    ? error.message
-                    : 'We could not complete registration. Please check your connection and try again.'
-            );
+            // Show the error message which includes AI validation reasons
+            const errorMsg = error && error.message ? error.message : 'We could not complete registration. Please check your connection and try again.';
+            showError(errorMsg);
         }
     });
 
