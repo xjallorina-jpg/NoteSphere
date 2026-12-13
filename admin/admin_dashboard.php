@@ -1777,7 +1777,12 @@ if ($clean_admin_name !== '') {
             background: rgba(168, 85, 247, 0.10);
             display: grid;
             place-items: center;
-            font-size: 16px;
+            color: var(--primary, #a855f7);
+        }
+
+        .approval-item-icon svg {
+            width: 17px;
+            height: 17px;
         }
 
         .approval-item-copy {
@@ -3167,7 +3172,7 @@ if ($clean_admin_name !== '') {
                             href="manage_notes.php?filter=pending"
                             class="approval-item"
                         >
-                            <span class="approval-item-icon">ðŸ“</span>
+                            <span class="approval-item-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M8 13h8"></path><path d="M8 17h5"></path></svg></span>
                             <span class="approval-item-copy">
                                 <strong>Shared notes</strong>
                                 <small>Waiting for your approval</small>
@@ -3181,7 +3186,9 @@ if ($clean_admin_name !== '') {
                             href="manage_helpboard.php?status=pending"
                             class="approval-item"
                         >
-                            <span class="approval-item-icon">ðŸ’¬</span>
+                            <span class="approval-item-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><path d="M8 9h8"></path><path d="M8 13h5"></path></svg>
+                            </span>
                             <span class="approval-item-copy">
                                 <strong>Helpboard posts</strong>
                                 <small>New student questions</small>
@@ -3443,7 +3450,7 @@ if ($clean_admin_name !== '') {
                 class="modal-close"
                 id="closeStorageModal"
             >
-                Ã—
+                &times;
             </button>
 
         </div>
