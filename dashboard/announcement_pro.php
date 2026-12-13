@@ -25,6 +25,25 @@ function ns_announcement_pro_escape(mixed $value): string
     return htmlspecialchars((string) ($value ?? ''), ENT_QUOTES, 'UTF-8');
 }
 
+/** First letters of a student's name, for the ranking avatar. */
+function ns_announcement_pro_initials(string $name): string
+{
+    $parts = preg_split('/\s+/', trim($name)) ?: [];
+    $initials = '';
+
+    foreach (array_slice($parts, 0, 2) as $part) {
+        if ($part === '') {
+            continue;
+        }
+
+        $initials .= function_exists('mb_substr')
+            ? mb_strtoupper(mb_substr($part, 0, 1, 'UTF-8'), 'UTF-8')
+            : strtoupper(substr($part, 0, 1));
+    }
+
+    return $initials !== '' ? $initials : 'S';
+}
+
 $settings = ns_announcement_get($conn);
 $isLive = ns_announcement_is_live($settings);
 $students = ns_announcement_top_students($conn, 10);
@@ -60,6 +79,12 @@ $medals = [
     6 => ['Official Helper', '#f0abfc']
 ];
 
+$podiumColors = [
+    1 => '#f5c542',
+    2 => '#cbd5e1',
+    3 => '#d97706'
+];
+
 $refreshLabels = [
     'manual' => 'Updated manually by the administrator',
     'daily' => 'Refreshes every day',
@@ -69,12 +94,15 @@ $refreshLabels = [
 $publishAtRaw = trim((string) ($settings['publish_at'] ?? ''));
 $publishAtTimestamp = $publishAtRaw !== '' ? strtotime($publishAtRaw) : false;
 $publishAtLabel = $publishAtTimestamp !== false
-    ? date('M d, Y Â· h:i A', $publishAtTimestamp)
+    ? date('M d, Y g:i A', $publishAtTimestamp)
     : 'No schedule set';
 
 $statusLabel = $isLive
     ? 'Live for students'
     : ($publishAtRaw !== '' ? 'Not published yet' : 'Not published');
+
+$podium = array_slice($students, 0, 3);
+$ranked = array_slice($students, 3);
 
 $escape = 'ns_announcement_pro_escape';
 ?>
@@ -105,8 +133,10 @@ $escape = 'ns_announcement_pro_escape';
         svg{display:block;flex-shrink:0}
         ::selection{background:var(--accent-soft);color:var(--text)}
         :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-        .wrap{max-width:1120px;margin:0 auto}
-        .top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:28px}
+        .wrap{max-width:1180px;margin:0 auto}
+
+        /* ---------- Top bar ---------- */
+        .top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}
         .back{
             width:42px;height:42px;display:grid;place-items:center;
             border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--muted-strong);
@@ -117,7 +147,6 @@ $escape = 'ns_announcement_pro_escape';
         .brand{display:flex;align-items:center;gap:9px;color:var(--accent);font-size:.94rem;font-weight:800;letter-spacing:-.02em}
         .brand-mark{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:var(--accent-soft);color:var(--accent)}
         .brand-mark svg{width:18px;height:18px;stroke:currentColor;stroke-width:2;fill:none}
-        .eyebrow{display:inline-flex;align-items:center;margin-bottom:14px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted-strong);font-size:.67rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:var(--bg-soft)}
         .status{
             display:inline-flex;align-items:center;gap:8px;min-height:30px;padding:5px 11px;
             border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.7rem;font-weight:800;
@@ -125,72 +154,196 @@ $escape = 'ns_announcement_pro_escape';
         .status::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--muted);box-shadow:0 0 0 3px var(--accent-soft)}
         .status.live{color:var(--accent);border-color:var(--line-strong);background:var(--accent-soft)}
         .status.live::before{background:var(--accent)}
-        .hero-card,.panel{
-            border:1px solid var(--line);border-radius:20px;background:var(--card);box-shadow:var(--shadow);
-        }
-        .hero-card{padding:clamp(28px,4vw,46px);margin-bottom:24px;overflow:hidden;position:relative;background:linear-gradient(180deg, rgba(168,85,247,.08), transparent 38%), var(--card)}
-        .hero-card::after{
-            content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--gradient);pointer-events:none;
-        }
-        .hero-layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(240px,.75fr);gap:clamp(24px,4vw,48px);align-items:end}
-        h1{max-width:22ch;font-size:clamp(1.8rem,4vw,3rem);font-weight:800;letter-spacing:-.04em;line-height:1.08;margin-bottom:14px;text-wrap:balance}
 
-        .lead{max-width:65ch;color:var(--muted-strong);font-size:.96rem;line-height:1.75}
-        .announcement-preview{padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--bg-soft)}
-        .announcement-preview h2{font-size:.78rem;font-weight:800;color:var(--muted-strong);margin-bottom:8px}
-        .announcement-preview p{color:var(--muted);font-size:.76rem;line-height:1.6;overflow-wrap:anywhere}
-        .announcement-preview .schedule{margin-top:12px;color:var(--accent);font-size:.7rem;font-weight:800}
-        .announcement{margin-top:24px;padding:18px 20px;border:1px solid var(--line);border-radius:14px;background:var(--accent-soft);white-space:pre-line;font-size:.92rem;line-height:1.8;max-width:75ch;overflow-wrap:anywhere}
-        .refresh{margin-top:12px;color:var(--muted);font-size:.76rem}
+        /* ---------- Hero ---------- */
+        .hero-card{
+            position:relative;overflow:hidden;margin-bottom:20px;padding:clamp(24px,4vw,40px);
+            border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);
+            background:
+                radial-gradient(120% 150% at 0% 0%, var(--accent-soft), transparent 55%),
+                var(--card);
+        }
+        .hero-card::after{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--gradient);pointer-events:none}
+        .hero-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(250px,.65fr);gap:clamp(20px,4vw,40px);align-items:center}
+        .eyebrow{
+            display:inline-flex;align-items:center;gap:6px;margin-bottom:12px;padding:5px 10px;
+            border:1px solid var(--line);border-radius:999px;background:var(--bg-soft);
+            color:var(--muted-strong);font-size:.67rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+        }
+        h1{max-width:22ch;font-size:clamp(1.7rem,3.6vw,2.6rem);font-weight:800;letter-spacing:-.04em;line-height:1.08;margin-bottom:12px;text-wrap:balance}
+        .lead{max-width:65ch;color:var(--muted-strong);font-size:.94rem;line-height:1.75}
+        .refresh{margin-top:10px;color:var(--muted);font-size:.76rem}
+
+        .live-card{padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--bg-soft)}
+        .live-pill{
+            display:inline-flex;align-items:center;gap:7px;margin-bottom:10px;padding:4px 11px;
+            border:1px solid var(--line-strong);border-radius:999px;background:var(--accent-soft);
+            color:var(--accent);font-size:.63rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
+        }
+        .live-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:pulse 2s infinite}
+        @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.85)}}
+        .live-card h2{font-size:.78rem;font-weight:800;color:var(--muted-strong);margin-bottom:6px}
+        .live-card p{color:var(--muted);font-size:.76rem;line-height:1.6;overflow-wrap:anywhere}
+        .live-card .schedule{margin-top:10px;color:var(--accent);font-size:.7rem;font-weight:800}
+
+        .announcement-banner{
+            margin-top:20px;padding:15px 18px;
+            border:1px solid var(--line-strong);border-left:4px solid var(--accent);border-radius:14px;
+            background:linear-gradient(90deg,var(--accent-soft) 0%,transparent 62%),var(--bg-soft);
+            font-size:.92rem;line-height:1.8;white-space:pre-line;overflow-wrap:anywhere;
+        }
+        .announcement-banner .announcement-label{
+            display:flex;align-items:center;gap:7px;margin-bottom:6px;
+            color:var(--accent);font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+        }
+        .announcement-banner p{color:var(--text)}
+
+        /* ---------- Main grid ---------- */
+        .main-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px;align-items:start}
+        .panel{
+            border:1px solid var(--line);border-radius:20px;background:var(--card);
+            box-shadow:var(--shadow);padding:22px;
+        }
+        .panel-head{margin-bottom:16px}
+        .panel-head h2{font-size:1.08rem;font-weight:800;letter-spacing:-.02em;margin-bottom:3px;text-wrap:balance}
+        .panel-head p{color:var(--muted);font-size:.78rem;max-width:65ch}
+
+        /* ---------- Podium ---------- */
+        .podium-stage{display:grid;grid-template-columns:1fr 1.12fr 1fr;gap:12px;align-items:end;margin-bottom:18px;padding-top:6px}
+        .podium-slot{display:flex;flex-direction:column;align-items:center;text-align:center;position:relative;transition:transform .25s ease}
+        .podium-slot:hover{transform:translateY(-4px)}
+        .slot-2{order:1}
+        .slot-1{order:2}
+        .slot-3{order:3}
+        .podium-badge-tag{
+            margin-bottom:10px;padding:3px 11px;border:1px solid var(--line);border-radius:999px;
+            background:var(--bg-soft);color:var(--muted-strong);font-size:.65rem;font-weight:800;
+            letter-spacing:.06em;text-transform:uppercase;
+        }
+        .slot-1 .podium-badge-tag{color:#f5c542;border-color:rgba(245,158,11,.55);background:rgba(245,158,11,.14);box-shadow:0 0 16px rgba(245,158,11,.22)}
+        .slot-2 .podium-badge-tag{color:var(--text);border-color:var(--line-strong)}
+        .slot-3 .podium-badge-tag{color:#fdba74;border-color:rgba(217,119,6,.4)}
+        .podium-medal{width:56px;height:56px;margin-bottom:-12px;z-index:2;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))}
+        .slot-1 .podium-medal{width:72px;height:72px}
+        .slot-2 .podium-medal{color:#cbd5e1}
+        .slot-3 .podium-medal{color:#d97706}
+        .slot-1 .podium-medal{color:#f5c542}
+        .pedestal-box{
+            width:100%;position:relative;overflow:hidden;
+            padding:24px 12px 14px;border:1px solid var(--line);border-radius:14px;
+            background:linear-gradient(180deg,var(--bg-soft) 0%,var(--card) 100%);
+        }
+        .pedestal-box::before{
+            content:"";position:absolute;top:0;left:0;right:0;height:5px;
+            background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent);
+        }
+        .slot-1 .pedestal-box{
+            padding-top:28px;padding-bottom:18px;
+            border-color:rgba(245,158,11,.45);
+            background:linear-gradient(180deg,rgba(245,158,11,.13) 0%,var(--card) 100%);
+            box-shadow:0 12px 30px rgba(245,158,11,.12);
+        }
+        .slot-1 .pedestal-box::before{background:linear-gradient(90deg,transparent,rgba(251,191,36,.55),transparent)}
+        .podium-name{font-size:.92rem;font-weight:800;color:var(--text);margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+        .podium-tier{font-size:.7rem;color:var(--muted);margin-bottom:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .podium-pts{
+            display:inline-block;margin-bottom:10px;padding:3px 11px;border-radius:999px;
+            font-size:.74rem;font-weight:800;font-variant-numeric:tabular-nums;
+        }
+        .pts-active{color:var(--accent);background:var(--accent-soft);border:1px solid var(--line-strong);box-shadow:0 0 12px var(--accent-soft)}
+        .pts-zero{color:var(--muted);background:var(--bg-soft);border:1px solid var(--line)}
+        .mini-xp-bar{width:100%;height:5px;border-radius:999px;background:rgba(148,163,184,.18);overflow:hidden}
+        .mini-xp-fill{height:100%;border-radius:999px;background:var(--gradient);box-shadow:0 0 8px var(--accent-soft);transition:width .5s ease}
+
+        /* ---------- Ranked rows ---------- */
+        .rank-table{display:flex;flex-direction:column;gap:8px}
+        .rank-row{
+            display:grid;grid-template-columns:34px 34px minmax(0,1fr) minmax(80px,130px) 64px;
+            align-items:center;gap:12px;padding:10px 12px;
+            border:1px solid var(--line);border-radius:12px;background:var(--bg-soft);
+            transition:background .18s ease-out,border-color .18s ease-out;
+        }
+        .rank-row:hover{background:var(--accent-soft);border-color:var(--line-strong)}
+        .rank-index{text-align:center;color:var(--muted-strong);font-size:.8rem;font-weight:800;font-variant-numeric:tabular-nums}
+        .avatar-badge{
+            width:34px;height:34px;display:grid;place-items:center;border-radius:50%;
+            border:1px solid var(--line);background:var(--accent-soft);
+            color:var(--accent);font-size:.72rem;font-weight:800;
+        }
+        .user-details{min-width:0}
+        .user-details .name{font-size:.88rem;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .user-details .sub{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.7rem;font-weight:700}
+        .medal-dot{width:7px;height:7px;border-radius:50%;background:var(--medal-color);flex-shrink:0;box-shadow:0 0 6px var(--medal-color)}
+        .row-progress{height:5px;border-radius:999px;background:rgba(148,163,184,.18);overflow:hidden}
+        .row-progress-fill{height:100%;border-radius:999px;background:var(--gradient)}
+        .row-pts-pill{
+            text-align:center;padding:3px 8px;border:1px solid var(--line-strong);border-radius:999px;
+            background:var(--accent-soft);color:var(--accent);font-size:.72rem;font-weight:800;
+            font-variant-numeric:tabular-nums;white-space:nowrap;
+        }
         .empty{padding:30px 24px;border:1px dashed var(--line-strong);border-radius:14px;color:var(--muted);text-align:center;font-size:.86rem}
         .empty strong{display:block;color:var(--muted-strong);margin-bottom:4px}
-        .panel{padding:24px 24px 22px}
-        .mobile-tabs{display:none}
-        .panel-head{margin-bottom:18px}
-        .panel-head h2{font-size:1.08rem;font-weight:800;letter-spacing:-.02em;margin-bottom:4px;text-wrap:balance}
-        .panel-head p{color:var(--muted);font-size:.78rem;max-width:65ch}
-        .list{display:grid;gap:9px}
-        .row{box-shadow:0 1px 0 rgba(255,255,255,.02) inset;
-            display:flex;align-items:center;gap:12px;min-width:0;padding:12px 14px;
-            border:1px solid var(--line);border-radius:13px;background:var(--bg-soft);
+
+        /* ---------- Top notes ---------- */
+        .note-list{display:grid;gap:8px}
+        .note-link{
+            display:flex;align-items:center;gap:11px;min-width:0;padding:11px 12px;
+            border:1px solid var(--line);border-radius:12px;background:var(--bg-soft);
             transition:border-color .18s ease-out,background .18s ease-out;
         }
-        .row:hover{border-color:var(--line-strong);background:var(--accent-soft)}
-        .rank,.note-rank{
-            width:34px;height:34px;flex-shrink:0;display:grid;place-items:center;border-radius:10px;
-            background:var(--accent-soft);color:var(--accent);font-size:.76rem;font-weight:800;font-variant-numeric:tabular-nums;
-        }
-        .who{flex:1;min-width:0}
-        .name{font-weight:800;font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .level{margin-top:3px;color:var(--muted);font-size:.7rem;font-weight:700;display:flex;align-items:center;gap:7px}
-        .medal-dot{width:8px;height:8px;border-radius:50%;background:var(--medal-color);flex-shrink:0}
-        .points{color:var(--accent);font-weight:800;font-size:.82rem;white-space:nowrap;font-variant-numeric:tabular-nums}
-        .note-link{box-shadow:0 1px 0 rgba(255,255,255,.02) inset;
-            display:flex;align-items:center;gap:12px;min-width:0;padding:12px 14px;
-            border:1px solid var(--line);border-radius:13px;background:var(--bg-soft);transition:border-color .18s ease-out,background .18s ease-out;
-        }
         .note-link:hover{border-color:var(--line-strong);background:var(--accent-soft)}
-        .note-rank svg{width:17px;height:17px;fill:currentColor;stroke:none}
-        .note-title{flex:1;min-width:0;font-weight:800;font-size:.86rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .note-meta{color:var(--muted);font-size:.68rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:11ch}
-        .note-score{color:var(--accent);font-size:.76rem;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
-        .note-score small{display:block;color:var(--muted);font-weight:700;margin-top:2px}
-        .full-panel{margin-top:24px}
-        @media(max-width:900px){.hero-layout{grid-template-columns:1fr}}
-        @media(max-width:560px){
-            body{padding:16px 12px 38px}.top{margin-bottom:16px;gap:10px}.hero-card{padding:20px 16px}.panel{padding:16px}
-            .hero-layout{gap:16px}.lead{font-size:.88rem}
-            .mobile-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}
-            .mobile-tab{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg-soft);color:var(--muted);font:800 .74rem inherit;cursor:pointer}
-            .mobile-tab.is-active{background:var(--accent-soft);color:var(--accent);border-color:var(--line-strong)}
-            .mobile-panel[hidden]{display:none !important}
-            .hero-card::after{height:3px}.announcement{padding:14px;font-size:.86rem}.row,.note-link{padding:11px 12px;gap:9px}
-            .note-meta{display:none}.note-score{font-size:.72rem}.level{font-size:.66rem}.name{font-size:.84rem}.note-title{font-size:.82rem}
-            .points{font-size:.76rem}.status{font-size:.64rem}.brand{font-size:.86rem}.brand-mark{width:31px;height:31px}
-            .announcement-preview p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+        .note-rank{
+            width:32px;height:32px;flex-shrink:0;display:grid;place-items:center;border-radius:10px;
+            background:var(--accent-soft);color:var(--accent);
         }
-        @media(max-width:390px){.status{max-width:120px;justify-content:center}.note-score small{display:none}}
-        @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important}}
+        .note-rank svg{width:16px;height:16px;fill:currentColor;stroke:none}
+        .note-title{flex:1;min-width:0;font-weight:800;font-size:.84rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .note-meta{color:var(--muted);font-size:.66rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:10ch}
+        .note-score{color:var(--accent);font-size:.74rem;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+        .note-score small{display:block;color:var(--muted);font-weight:700;margin-top:2px}
+
+        /* ---------- Mobile ---------- */
+        .mobile-tabs{display:none}
+        .mobile-tab{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg-soft);color:var(--muted);font:800 .74rem inherit;cursor:pointer}
+        .mobile-tab.is-active{background:var(--accent-soft);color:var(--accent);border-color:var(--line-strong)}
+
+        @media(max-width:960px){
+            .main-grid{grid-template-columns:1fr}
+            .hero-layout{grid-template-columns:1fr}
+        }
+        @media(max-width:640px){
+            .podium-stage{grid-template-columns:1fr;align-items:stretch}
+            .slot-1,.slot-2,.slot-3{order:0}
+            .podium-slot{flex-direction:column}
+        }
+        @media(max-width:560px){
+            body{padding:16px 12px 38px}
+            .top{margin-bottom:16px;gap:10px}
+            .hero-card{padding:20px 16px;border-radius:18px}
+            .panel{padding:16px;border-radius:16px}
+            .lead{font-size:.88rem}
+            .mobile-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+            .mobile-panel[hidden]{display:none !important}
+            .rank-row{grid-template-columns:28px 32px minmax(0,1fr) 58px;gap:9px;padding:9px 10px}
+            .row-progress{display:none}
+            .user-details .name{font-size:.84rem}
+            .user-details .sub{font-size:.66rem}
+            .row-pts-pill{font-size:.68rem}
+            .note-meta{display:none}
+            .note-score{font-size:.7rem}
+            .podium-name{font-size:.86rem}
+            .brand{font-size:.86rem}
+            .brand-mark{width:31px;height:31px}
+            .status{font-size:.64rem}
+        }
+        @media(max-width:390px){
+            .status{max-width:120px;justify-content:center}
+            .note-score small{display:none}
+        }
+        @media(prefers-reduced-motion:reduce){
+            *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important}
+            .point-fill::after{animation:none}
+        }
     </style>
     <link rel="stylesheet" href="../assets/dashboard-theme.css">
     <link rel="stylesheet" href="../assets/nav-theme.css">
@@ -221,15 +374,14 @@ $escape = 'ns_announcement_pro_escape';
                     <p class="lead">Recognizing student contributions, helpful answers, and top-rated study materials across the community.</p>
 
                     <?php if ($isLive): ?>
-                        <p class="refresh">
-                            <?= $escape($refreshLabels[$settings['refresh_mode']] ?? 'Updated by the administrator') ?>
-                        </p>
+                        <p class="refresh"><?= $escape($refreshLabels[$settings['refresh_mode']] ?? 'Updated by the administrator') ?></p>
                     <?php else: ?>
                         <p class="refresh">This announcement will appear here once it is published by the administrator.</p>
                     <?php endif; ?>
                 </div>
 
-                <div class="announcement-preview">
+                <aside class="live-card" aria-label="Latest update">
+                    <span class="live-pill"><span class="live-dot" aria-hidden="true"></span> Live update</span>
                     <h2>Latest Update</h2>
                     <?php if ($isLive): ?>
                         <p><?= $escape($announcementText !== '' ? $announcementText : 'The announcement is live. Current rankings are shown below.') ?></p>
@@ -237,11 +389,17 @@ $escape = 'ns_announcement_pro_escape';
                         <p>The announcement has not been published yet.</p>
                         <p class="schedule">Schedule: <?= $escape($publishAtLabel) ?></p>
                     <?php endif; ?>
-                </div>
+                </aside>
             </div>
 
             <?php if ($isLive && $announcementText !== ''): ?>
-                <div class="announcement"><?= $escape($announcementText) ?></div>
+                <div class="announcement-banner">
+                    <span class="announcement-label">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l4 4V6L6 10H4a1 1 0 0 0-1 1z"></path><path d="M15 8a4 4 0 0 1 0 8"></path></svg>
+                        Admin announcement
+                    </span>
+                    <p><?= $escape($announcementText) ?></p>
+                </div>
             <?php endif; ?>
         </section>
 
@@ -249,58 +407,105 @@ $escape = 'ns_announcement_pro_escape';
             <button type="button" class="mobile-tab is-active" data-target="rankingPanel">Ranking</button>
             <button type="button" class="mobile-tab" data-target="notesPanel">Top Notes</button>
         </div>
-        <div class="list" aria-label="Student ranking">
-            <?php if (!empty($students)): ?>
-                <?php foreach ($students as $index => $student): ?>
-                    <?php
-                    $points = (int) ($student['points'] ?? 0);
-                    $level = ns_points_level($points);
-                    $medal = $medals[$level['level']] ?? $medals[1];
-                    ?>
-                    <div class="row">
-                        <span class="rank">#<?= (int) ($index + 1) ?></span>
-                        <div class="who">
-                            <div class="name" title="<?= $escape($student['full_name'] ?? 'Student') ?>"><?= $escape($student['full_name'] ?? 'Student') ?></div>
-                            <div class="level">
-                                <span class="medal-dot" style="--medal-color: <?= $escape($medal[1]) ?>;" aria-hidden="true"></span>
-                                Level <?= (int) $level['level'] ?> · <?= $escape($level['name']) ?> · <?= $escape($medal[0]) ?>
+
+        <div class="main-grid">
+            <section class="panel mobile-panel" id="rankingPanel" aria-labelledby="rankingTitle">
+                <div class="panel-head">
+                    <h2 id="rankingTitle">Student Ranking</h2>
+                    <p>Live ranking from confirmed points. Zero-point students are included.</p>
+                </div>
+
+                <?php if (!empty($students)): ?>
+                    <div class="podium-stage" aria-label="Top three students">
+                        <?php foreach ($podium as $index => $student): ?>
+                            <?php
+                            $place = $index + 1;
+                            $points = (int) ($student['points'] ?? 0);
+                            $level = ns_points_level($points);
+                            $medal = $medals[$level['level']] ?? $medals[1];
+                            ?>
+                            <div class="podium-slot slot-<?= $place ?>">
+                                <span class="podium-badge-tag">#<?= $place ?></span>
+
+                                <svg class="podium-medal" viewBox="0 0 48 48" aria-hidden="true" style="color: <?= $escape($podiumColors[$place]) ?>;">
+                                    <path d="M16 4l8 16-8 4-6-16z" fill="currentColor" opacity=".65"></path>
+                                    <path d="M32 4l-8 16 8 4 6-16z" fill="currentColor" opacity=".65"></path>
+                                    <circle cx="24" cy="31" r="13" fill="currentColor" opacity=".16" stroke="currentColor" stroke-width="2"></circle>
+                                    <path d="M24 23l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="currentColor"></path>
+                                </svg>
+
+                                <div class="pedestal-box">
+                                    <div class="podium-name" title="<?= $escape($student['full_name'] ?? 'Student') ?>"><?= $escape($student['full_name'] ?? 'Student') ?></div>
+                                    <div class="podium-tier">Level <?= (int) $level['level'] ?> · <?= $escape($level['name']) ?></div>
+                                    <span class="podium-pts <?= $points > 0 ? 'pts-active' : 'pts-zero' ?>"><?= number_format($points) ?> pts</span>
+                                    <div class="mini-xp-bar" aria-hidden="true">
+                                        <div class="mini-xp-fill" style="width: <?= (int) $level['progress'] ?>%"></div>
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                        <span class="points"><?= number_format($points) ?> pts</span>
+                        <?php endforeach; ?>
                     </div>
-                <?php endforeach; ?>
-            <?php else: ?>
-                <div class="empty"><strong>No students yet.</strong>Rankings will appear as students earn points.</div>
-            <?php endif; ?>
-        </div>
-        </section>
 
-        <section class="panel full-panel mobile-panel" id="notesPanel" aria-labelledby="topRatedNotesTitle" hidden>
-            <div class="panel-head">
-                <h2 id="topRatedNotesTitle">Top-Rated Notes</h2>
-                <p>Approved study materials with the highest student ratings.</p>
-            </div>
-
-            <div class="list">
-                <?php if (!empty($topNotes)): ?>
-                    <?php foreach ($topNotes as $note): ?>
-                        <a class="note-link" href="note_view.php?note_id=<?= (int) $note['id'] ?>">
-                            <span class="note-rank" aria-hidden="true">
-                                <svg viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3L5.8 21l1.2-6.8-5-4.9 6.9-1z"></path></svg>
-                            </span>
-                            <span class="note-title" title="<?= $escape($note['title'] ?? '') ?>"><?= $escape($note['title'] ?? '') ?></span>
-                            <span class="note-meta"><?= $escape($note['institute'] ?: 'General') ?></span>
-                            <span class="note-score">
-                                <?= number_format((float) $note['average_rating'], 1) ?> / 5
-                                <small>(<?= (int) $note['rating_count'] ?>)</small>
-                            </span>
-                        </a>
-                    <?php endforeach; ?>
+                    <?php if (!empty($ranked)): ?>
+                        <div class="rank-table" aria-label="Rank 4 and below">
+                            <?php foreach ($ranked as $index => $student): ?>
+                                <?php
+                                $place = $index + 4;
+                                $points = (int) ($student['points'] ?? 0);
+                                $level = ns_points_level($points);
+                                $medal = $medals[$level['level']] ?? $medals[1];
+                                $name = (string) ($student['full_name'] ?? 'Student');
+                                ?>
+                                <div class="rank-row">
+                                    <span class="rank-index">#<?= $place ?></span>
+                                    <span class="avatar-badge" aria-hidden="true"><?= $escape(ns_announcement_pro_initials($name)) ?></span>
+                                    <div class="user-details">
+                                        <div class="name" title="<?= $escape($name) ?>"><?= $escape($name) ?></div>
+                                        <div class="sub">
+                                            <span class="medal-dot" style="--medal-color: <?= $escape($medal[1]) ?>;" aria-hidden="true"></span>
+                                            Level <?= (int) $level['level'] ?> · <?= $escape($level['name']) ?> · <?= $escape($medal[0]) ?>
+                                        </div>
+                                    </div>
+                                    <div class="row-progress" aria-hidden="true">
+                                        <div class="row-progress-fill" style="width: <?= (int) $level['progress'] ?>%"></div>
+                                    </div>
+                                    <span class="row-pts-pill"><?= number_format($points) ?> pts</span>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
                 <?php else: ?>
-                    <div class="empty"><strong>No rated notes yet.</strong>Highly rated approved notes will appear here.</div>
+                    <div class="empty"><strong>No students yet.</strong>Rankings will appear as students earn points.</div>
                 <?php endif; ?>
-            </div>
-        </section>
+            </section>
+
+            <section class="panel mobile-panel" id="notesPanel" aria-labelledby="topRatedNotesTitle">
+                <div class="panel-head">
+                    <h2 id="topRatedNotesTitle">Top-Rated Notes</h2>
+                    <p>Approved study materials with the highest student ratings.</p>
+                </div>
+
+                <div class="note-list">
+                    <?php if (!empty($topNotes)): ?>
+                        <?php foreach ($topNotes as $note): ?>
+                            <a class="note-link" href="note_view.php?note_id=<?= (int) $note['id'] ?>">
+                                <span class="note-rank" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3L5.8 21l1.2-6.8-5-4.9 6.9-1z"></path></svg>
+                                </span>
+                                <span class="note-title" title="<?= $escape($note['title'] ?? '') ?>"><?= $escape($note['title'] ?? '') ?></span>
+                                <span class="note-meta"><?= $escape($note['institute'] ?: 'General') ?></span>
+                                <span class="note-score">
+                                    <?= number_format((float) $note['average_rating'], 1) ?> / 5
+                                    <small>(<?= (int) $note['rating_count'] ?>)</small>
+                                </span>
+                            </a>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <div class="empty"><strong>No rated notes yet.</strong>Highly rated approved notes will appear here.</div>
+                    <?php endif; ?>
+                </div>
+            </section>
+        </div>
     </div>
     <script src="../assets/dashboard-theme-body.js" defer></script>
     <script>
