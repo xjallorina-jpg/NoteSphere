@@ -4009,20 +4009,54 @@ $page_title = 'Manage Notes';
 <?php include __DIR__ . '/admin_notification_bell.php'; ?>
     <script>
         // Auto-review pending notes in Manage Notes (admin-side AI assist).
+        // Runs the queue oldest-first until nothing more can be processed.
         window.addEventListener('load', function () {
             var hasPending = <?php echo ((int)$pending_notes > 0) ? 'true' : 'false'; ?>;
             if (!hasPending) return;
-            fetch('../api/review_pending_notes.php', {
-                method: 'GET',
-                credentials: 'same-origin',
-                cache: 'no-store',
-                headers: { 'Accept': 'application/json' }
-            }).then(function (r) { return r.ok ? r.json() : null; })
-              .then(function (data) {
-                  if (data && data.approved > 0) {
-                      window.setTimeout(function () { window.location.reload(); }, 300);
-                  }
-              }).catch(function () {});
+
+            var changed = false;
+            var rounds = 0;
+            var lastRemaining = null;
+
+            function finish() {
+                if (changed) {
+                    window.setTimeout(function () { window.location.reload(); }, 300);
+                }
+            }
+
+            function reviewNext() {
+                if (rounds >= 25) { finish(); return; }
+                rounds++;
+
+                fetch('../api/review_pending_notes.php', {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                    headers: { 'Accept': 'application/json' }
+                }).then(function (r) { return r.ok ? r.json() : null; })
+                  .then(function (data) {
+                      if (!data || !data.ok) { finish(); return; }
+
+                      if ((data.approved || 0) + (data.rejected || 0) > 0) {
+                          changed = true;
+                      }
+
+                      var remaining = Number(data.remaining || 0);
+                      var advanced = lastRemaining === null || remaining < lastRemaining;
+                      lastRemaining = remaining;
+
+                      // Continue only while the queue is shrinking; a note the
+                      // AI cannot decide stays for the admin instead of looping.
+                      if (remaining > 0 && advanced) {
+                          window.setTimeout(reviewNext, 350);
+                      } else {
+                          finish();
+                      }
+                  })
+                  .catch(finish);
+            }
+
+            reviewNext();
         });
     </script>
 </body>

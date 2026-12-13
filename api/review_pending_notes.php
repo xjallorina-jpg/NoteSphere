@@ -27,6 +27,7 @@ $approved = 0;
 $rejected = 0;
 $pending = 0;
 
+// Oldest uploads are checked first; a new upload simply joins the end.
 try {
     $stmt = $conn->prepare(
         "SELECT id, user_id, title, description, content, institute, file_path, note_type
@@ -71,7 +72,8 @@ foreach ($notes as $note) {
         // attachment table may be unavailable; main file is enough
     }
 
-    $review = ns_ai_review_note($title, $description, $institute, $content, $files, 2);
+    // Read the note (text + images + PDF/Office) with enough time for the AI.
+    $review = ns_ai_review_note($title, $description, $institute, $content, $files, 10);
     $status = (string) ($review['status'] ?? 'pending');
     $reason = trim((string) ($review['reason'] ?? ''));
     $detected = strtoupper(trim((string) ($review['institute'] ?? '')));
@@ -93,14 +95,32 @@ foreach ($notes as $note) {
             'notesphere-note-approved-' . $noteId
         );
     } elseif ($status === 'rejected') {
-        // Keep rejection as a suggestion for admin by default? User asked to auto-approve when correct.
-        // To stay safe, store AI result but leave publication pending for admin decision.
-        ns_note_ai_save_review($conn, $noteId, $review, 'pending');
-        $pending++;
+        // The AI read the note and decided it is not academic: reject it now.
+        ns_note_ai_save_review($conn, $noteId, $review, 'rejected');
+        $rejected++;
+
+        ns_notify_user(
+            $conn,
+            $ownerId,
+            'Note Not Approved',
+            'Your note "' . $title . '" was not approved by AI review'
+                . ($reason !== '' ? ': ' . $reason : '.'),
+            'note_rejected',
+            'notesphere-note-rejected-' . $noteId
+        );
     } else {
+        // Unclear, unreadable, or AI unavailable: an admin decides.
         ns_note_ai_save_review($conn, $noteId, $review, 'pending');
         $pending++;
     }
+}
+
+try {
+    $remaining = (int) $conn->query(
+        "SELECT COUNT(*) FROM notes WHERE status = 'pending'"
+    )->fetchColumn();
+} catch (Throwable $e) {
+    $remaining = 0;
 }
 
 echo json_encode([
@@ -108,5 +128,6 @@ echo json_encode([
     'reviewed' => $reviewed,
     'approved' => $approved,
     'rejected' => $rejected,
-    'pending' => $pending
+    'pending' => $pending,
+    'remaining' => $remaining
 ]);
