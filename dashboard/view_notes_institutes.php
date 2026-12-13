@@ -7,6 +7,7 @@
 session_name('NOTESPHERESESSID');
 session_start();
 require_once __DIR__ . '/../includes/db_config.php';
+require_once __DIR__ . '/../includes/points.php';
 
 if (!isset($_SESSION['user_id'], $_SESSION['role']) || $_SESSION['role'] !== 'student') {
     header('Location: ../auth/login.php');
@@ -282,6 +283,12 @@ if (!empty($_SESSION['notesphere_flash'])) {
 $notes = [];
 $history = [];
 $noteCount = 0;
+$historyPointsByNote = [];
+$historyPoints = 0;
+$historyLevel = ns_points_level(0);
+$historyRatingTotal = 0;
+$historyPointTotal = 0;
+$historyFreshRatings = 0;
 
 if ($selectedInstitute !== '') {
     try {
@@ -345,20 +352,73 @@ if ($selectedInstitute !== '') {
 
         $historyStmt = $conn->prepare(
             "SELECT
-                id,
-                title,
-                description,
-                institute,
-                status,
-                created_at
-             FROM notes
-             WHERE user_id = ?
-               AND institute = ?
-             ORDER BY created_at DESC"
+                n.id,
+                n.title,
+                n.description,
+                n.institute,
+                n.status,
+                n.created_at,
+                COALESCE(r.rating_count, 0) AS rating_count,
+                COALESCE(r.average_rating, 0) AS average_rating,
+                r.last_rated_at
+             FROM notes n
+             LEFT JOIN (
+                SELECT note_id,
+                       COUNT(*) AS rating_count,
+                       AVG(rating) AS average_rating,
+                       MAX(created_at) AS last_rated_at
+                FROM note_ratings
+                GROUP BY note_id
+             ) r ON r.note_id = n.id
+             WHERE n.user_id = ?
+               AND n.institute = ?
+             ORDER BY n.created_at DESC"
         );
 
         $historyStmt->execute([$studentId, $selectedInstitute]);
         $history = $historyStmt->fetchAll();
+
+        // Points earned per uploaded note (one entry per rater in the ledger).
+        $historyPointsByNote = [];
+        try {
+            $pointsStmt = $conn->prepare(
+                "SELECT ref_key, points
+                 FROM points_history
+                 WHERE user_id = ? AND ref_type = 'note_rating'"
+            );
+            $pointsStmt->execute([$studentId]);
+
+            foreach ($pointsStmt->fetchAll() as $ledgerRow) {
+                $parts = explode(':', (string) $ledgerRow['ref_key']);
+
+                if (count($parts) === 3 && $parts[0] === 'note_rating') {
+                    $ledgerNoteId = (int) $parts[1];
+                    $historyPointsByNote[$ledgerNoteId] =
+                        ($historyPointsByNote[$ledgerNoteId] ?? 0) + (int) $ledgerRow['points'];
+                }
+            }
+        } catch (Throwable $ledgerError) {
+            // The ledger may not exist yet; history still renders.
+        }
+
+        require_once __DIR__ . '/../includes/points.php';
+        $historyPoints = ns_points_get($conn, $studentId);
+        $historyLevel = ns_points_level($historyPoints);
+        $historyRatingTotal = 0;
+        $historyPointTotal = 0;
+        $historyFreshRatings = 0;
+
+        foreach ($history as $historyRow) {
+            $historyRatingTotal += (int) $historyRow['rating_count'];
+            $historyPointTotal += $historyPointsByNote[(int) $historyRow['id']] ?? 0;
+
+            if (
+                !empty($historyRow['last_rated_at'])
+                && strtotime((string) $historyRow['last_rated_at']) >= time() - (7 * 86400)
+            ) {
+                $historyFreshRatings++;
+            }
+        }
 
     } catch (PDOException $exception) {
         error_log('NoteSphere notes loading error: ' . $exception->getMessage());
@@ -1149,29 +1209,265 @@ html.light-mode .primary-button, html[data-theme="light"] .primary-button { colo
 
 .history-list { display: grid; gap: 9px; }
 
-.history-item {
+.tab-dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    margin-left: 5px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #a855f7, #6366f1);
+    color: #ffffff;
+    font-size: 8.5px;
+    font-weight: 800;
+    line-height: 1;
+    box-shadow: 0 0 10px rgba(168, 85, 247, .45);
+}
+
+/* ---------- Creator dashboard (upload history) ---------- */
+
+.history-hero {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 13px;
+    gap: 16px;
+    margin-bottom: 11px;
+    padding: 16px;
     border: 1px solid var(--border);
-    border-radius: 11px;
-    background: var(--card);
+    border-radius: 16px;
+    background:
+        radial-gradient(120% 150% at 0% 0%, var(--accent-soft), transparent 55%),
+        var(--card);
+    overflow: hidden;
 }
 
-.history-item h3 {
-    margin: 0 0 5px;
+.history-hero::after {
+    content: "";
+    position: absolute;
+    right: -50px;
+    bottom: -70px;
+    width: 170px;
+    height: 170px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--accent-soft), transparent 70%);
+    pointer-events: none;
+}
+
+.history-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+    color: var(--accent);
+    font-size: 8.5px;
+    font-weight: 800;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+}
+
+.history-eyebrow svg { width: 12px; height: 12px; }
+
+.history-hero h2 { margin: 0 0 4px; font-size: 16px; letter-spacing: -.01em; }
+.history-hero p { margin: 0; color: var(--muted); font-size: 10.5px; line-height: 1.6; }
+
+.history-level {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 auto;
+    min-width: 168px;
+    text-align: right;
+}
+
+.history-level strong { display: block; font-size: 11.5px; }
+.history-level span { color: var(--muted); font-size: 9px; }
+
+.history-level-track {
+    margin-top: 7px;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, .20);
+    overflow: hidden;
+}
+
+.history-level-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #a855f7, #6366f1);
+    box-shadow: 0 0 12px rgba(168, 85, 247, .55);
+    transition: width .5s ease;
+}
+
+.history-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px;
+    margin-bottom: 11px;
+}
+
+.hist-stat {
+    position: relative;
+    padding: 11px 13px 11px 15px;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    background: var(--card);
+    overflow: hidden;
+}
+
+.hist-stat::before {
+    content: "";
+    position: absolute;
+    inset: 10px auto 10px 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: linear-gradient(180deg, #a855f7, #6366f1);
+}
+
+.hist-stat .hist-label {
+    display: block;
+    color: var(--muted);
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+}
+
+.hist-stat strong {
+    display: block;
+    margin-top: 3px;
+    font-size: 18px;
+    line-height: 1.1;
+    letter-spacing: -.03em;
+}
+
+.hist-stat .hist-sub { display: block; margin-top: 2px; color: var(--muted); font-size: 8.5px; }
+
+.history-item {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 13px 14px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--card);
+    transition: border-color .2s, transform .2s, box-shadow .2s;
+}
+
+.history-item:hover {
+    border-color: var(--accent);
+    transform: translateY(-1px);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .12);
+}
+
+.history-item.is-rated { border-color: rgba(168, 85, 247, .34); }
+
+.history-item.is-rated::before {
+    content: "";
+    position: absolute;
+    inset: 12px auto 12px 0;
+    width: 2px;
+    border-radius: 0 2px 2px 0;
+    background: linear-gradient(180deg, #a855f7, #6366f1);
+}
+
+.history-title-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.history-title-row h3 {
+    margin: 0;
     font-size: 11.5px;
-    line-height: 1.6;
+    line-height: 1.55;
     overflow-wrap: anywhere;
 }
 
-.history-item p {
-    margin: 0;
+.history-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 3px;
     color: var(--muted);
-    font-size: 10px;
-    line-height: 1.7;
+    font-size: 9px;
+    line-height: 1.5;
+}
+
+.history-new {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, .14);
+    color: #10b981;
+    font-size: 7.5px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.history-new::before {
+    content: "";
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 6px currentColor;
+}
+
+.history-rating {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 7px;
+    padding-top: 9px;
+    border-top: 1px dashed var(--border);
+}
+
+.history-rating-left { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-width: 0; }
+
+.history-stars {
+    color: #f5b301;
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    line-height: 1;
+}
+
+.history-rating-note { color: var(--muted); font-size: 9px; }
+
+.history-points {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border: 1px solid rgba(168, 85, 247, .28);
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 9px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.history-points svg { width: 10px; height: 10px; }
+
+.history-points.is-empty {
+    border-color: var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-weight: 600;
 }
 
 .status {
@@ -1510,6 +1806,9 @@ html.light-mode .primary-button, html[data-theme="light"] .primary-button { colo
             <a class="tab <?= $tab === 'history' ? 'active' : '' ?>"
                href="?institute=<?= e($selectedInstitute) ?>&amp;tab=history">
                 My Upload History
+                <?php if ($historyFreshRatings > 0): ?>
+                    <span class="tab-dot" aria-label="<?= (int) $historyFreshRatings ?> note(s) with new ratings"><?= (int) $historyFreshRatings ?></span>
+                <?php endif; ?>
             </a>
         </nav>
 
@@ -1743,13 +2042,52 @@ html.light-mode .primary-button, html[data-theme="light"] .primary-button { colo
 
         <?php else: ?>
 
-            <div class="section-heading">
+            <div class="history-hero">
                 <div>
+                    <span class="history-eyebrow">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"></path>
+                        </svg>
+                        Creator Dashboard
+                    </span>
                     <h2>My Upload History</h2>
                     <p>
-                        Your submissions for <?= e($selectedInstitute) ?>,
-                        including their approval status.
+                        Your submissions for <?= e($selectedInstitute) ?> &mdash;
+                        approval status, peer ratings, and points earned.
                     </p>
+                </div>
+
+                <div class="history-level">
+                    <strong>Level <?= (int) $historyLevel['level'] ?> &middot; <?= e($historyLevel['name']) ?></strong>
+                    <span>
+                        <?= number_format($historyPoints) ?> pts
+                        <?php if ($historyLevel['next'] !== null): ?>
+                            &middot; <?= number_format($historyLevel['next'] - $historyPoints) ?> to <?= e($historyLevel['next_name']) ?>
+                        <?php else: ?>
+                            &middot; highest level
+                        <?php endif; ?>
+                    </span>
+                    <div class="history-level-track" aria-hidden="true">
+                        <span class="history-level-fill" style="width: <?= (int) $historyLevel['progress'] ?>%"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="history-stats">
+                <div class="hist-stat">
+                    <span class="hist-label">Uploads</span>
+                    <strong><?= count($history) ?></strong>
+                    <span class="hist-sub">in <?= e($selectedInstitute) ?></span>
+                </div>
+                <div class="hist-stat">
+                    <span class="hist-label">Ratings</span>
+                    <strong><?= (int) $historyRatingTotal ?></strong>
+                    <span class="hist-sub">from peers</span>
+                </div>
+                <div class="hist-stat">
+                    <span class="hist-label">Points</span>
+                    <strong><?= number_format($historyPointTotal) ?></strong>
+                    <span class="hist-sub">earned from ratings</span>
                 </div>
             </div>
 
@@ -1762,19 +2100,67 @@ html.light-mode .primary-button, html[data-theme="light"] .primary-button { colo
             <?php else: ?>
 
                 <?php foreach ($history as $item): ?>
-                    <div class="history-item">
+                    <?php
+                    $itemId = (int) $item['id'];
+                    $itemRatingCount = (int) $item['rating_count'];
+                    $itemAverage = (float) $item['average_rating'];
+                    $itemRounded = (int) round($itemAverage);
+                    $itemPoints = (int) ($historyPointsByNote[$itemId] ?? 0);
+                    $itemLastRated = !empty($item['last_rated_at'])
+                        ? strtotime((string) $item['last_rated_at'])
+                        : false;
+                    $itemIsFresh = $itemLastRated !== false
+                        && $itemLastRated >= time() - (7 * 86400);
+                    ?>
+                    <div class="history-item <?= $itemRatingCount > 0 ? 'is-rated' : '' ?>">
                         <div>
-                            <h3><?= e($item['title']) ?></h3>
-                            <p>
-                                Submitted
-                                <?= e(date('M d, Y · h:i A', strtotime($item['created_at']))) ?>
-                                · <?= e($item['institute']) ?>
-                            </p>
+                            <div class="history-title-row">
+                                <h3><?= e($item['title']) ?></h3>
+
+                                <?php if ($itemIsFresh): ?>
+                                    <span class="history-new">New rating</span>
+                                <?php endif; ?>
+                            </div>
+
+                            <div class="history-meta">
+                                <span><?= e(date('M d, Y', strtotime($item['created_at']))) ?></span>
+                                <span>&middot;</span>
+                                <span><?= e($item['institute']) ?></span>
+                                <?php if ($itemLastRated !== false): ?>
+                                    <span>&middot;</span>
+                                    <span>last rated <?= e(date('M d', $itemLastRated)) ?></span>
+                                <?php endif; ?>
+                            </div>
                         </div>
 
                         <span class="status <?= e(notesphere_status_class($item['status'])) ?>">
                             <?= e($item['status']) ?>
                         </span>
+
+                        <div class="history-rating">
+                            <div class="history-rating-left">
+                                <?php if ($itemRatingCount > 0): ?>
+                                    <span class="history-stars" aria-hidden="true">
+                                        <?php for ($star = 1; $star <= 5; $star++): ?>
+                                            <?= $star <= $itemRounded ? '★' : '☆' ?>
+                                        <?php endfor; ?>
+                                    </span>
+                                    <span class="history-rating-note">
+                                        <?= e(number_format($itemAverage, 1)) ?>/5 &middot;
+                                        <?= $itemRatingCount ?> rating<?= $itemRatingCount === 1 ? '' : 's' ?>
+                                    </span>
+                                <?php else: ?>
+                                    <span class="history-rating-note">No ratings yet &mdash; share your note to get feedback.</span>
+                                <?php endif; ?>
+                            </div>
+
+                            <span class="history-points <?= $itemPoints > 0 ? '' : 'is-empty' ?>">
+                                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path d="M13 2L4.5 13.5H11L10 22l9-12h-6.5z"></path>
+                                </svg>
+                                +<?= number_format($itemPoints) ?> pts
+                            </span>
+                        </div>
                     </div>
                 <?php endforeach; ?>
 
