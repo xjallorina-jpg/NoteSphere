@@ -485,9 +485,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $moderation = ns_ai_moderate_content('question', $title, $details, '', 4);
 
         if ($moderation['approve'] === false) {
+            $moderationReason = trim((string) ($moderation['reason'] ?? ''));
+
             $_SESSION['help_board_message'] =
-                'This Help Board is for academic and school-related questions only. '
-                . 'Please rewrite your post so it is about your lessons, schoolwork, or campus concerns.';
+                'Your post was rejected because it does not look academic or school-related.'
+                . ($moderationReason !== '' ? ' AI reason: ' . $moderationReason : '')
+                . ' Please rewrite it so it is about your lessons, schoolwork, or campus concerns.';
             $_SESSION['help_board_message_type'] = 'error';
             header('Location: help_board.php?open=1');
             exit();
