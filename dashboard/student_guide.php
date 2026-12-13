@@ -197,6 +197,38 @@
         outline-offset: 3px;
     }
 
+    .sg-fab {
+        position: fixed;
+        right: calc(16px + env(safe-area-inset-right, 0px));
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        z-index: 1040;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border: 1px solid rgba(168, 85, 247, .45);
+        border-radius: 50%;
+        background: linear-gradient(135deg, #a855f7, #6366f1);
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 18px;
+        font-weight: 800;
+        line-height: 1;
+        cursor: pointer;
+        box-shadow: 0 10px 26px rgba(168, 85, 247, .38), 0 2px 8px rgba(0, 0, 0, .25);
+        transition: transform .2s, box-shadow .2s;
+    }
+
+    .sg-fab:hover {
+        transform: translateY(-2px) scale(1.04);
+        box-shadow: 0 14px 30px rgba(168, 85, 247, .50);
+    }
+
+    .sg-fab:focus-visible {
+        outline: 3px solid rgba(168, 85, 247, .55);
+        outline-offset: 3px;
+    }
+
     @media (max-width: 768px) {
         .sg-overlay { padding: 10px; }
         .sg-modal { max-height: 92vh; border-radius: 18px; }
@@ -204,8 +236,18 @@
         .sg-head h2 { font-size: 19px; }
         .sg-body { padding: 6px 18px 18px; }
         .sg-foot { padding: 12px 18px; }
+        .sg-fab { width: 40px; height: 40px; font-size: 16px; }
     }
 </style>
+
+<button
+    type="button"
+    class="sg-fab"
+    id="sgGuideOpen"
+    aria-label="Open student guide"
+    aria-haspopup="dialog"
+    title="Student Guide"
+><span aria-hidden="true">?</span></button>
 
 <div
     class="sg-overlay"
@@ -309,6 +351,7 @@
 (function () {
     var overlay = document.getElementById('sgGuideOverlay');
     var closeBtn = document.getElementById('sgGuideClose');
+    var openBtn = document.getElementById('sgGuideOpen');
 
     if (!overlay || !closeBtn) {
         return;
@@ -335,9 +378,17 @@
 
     function closeGuide() {
         overlay.hidden = true;
+
+        if (openBtn) {
+            openBtn.focus();
+        }
     }
 
     applyGuideTheme();
+
+    if (openBtn) {
+        openBtn.addEventListener('click', window.openStudentGuide);
+    }
 
     closeBtn.addEventListener('click', closeGuide);
 
