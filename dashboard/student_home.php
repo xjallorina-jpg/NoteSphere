@@ -346,12 +346,12 @@ try {
 
         .point-card { grid-column: 1 / -1; padding: 18px 20px !important; }
         .point-head { display: flex; align-items: center; gap: 14px; }
-        .point-medal { width: 44px; height: 44px; flex-shrink: 0; display: grid; place-items: center; }
-        .point-medal svg { width: 42px; height: 42px; }
+        .point-medal { width: 52px; height: 52px; flex-shrink: 0; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; background: var(--neon-glow); }
+        .point-medal svg { width: 40px; height: 40px; }
         .point-copy { flex: 1; min-width: 0; }
         .point-level { font-size: 1rem; font-weight: 800; letter-spacing: -.02em; }
         .point-badge { display: inline-block; margin-left: 6px; padding: 2px 8px; border: 1px solid currentColor; border-radius: 999px; font-size: .6rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; vertical-align: middle; }
-        .point-total { color: var(--neon); font-weight: 800; font-size: 1.15rem; white-space: nowrap; }
+        .point-total { padding: 4px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--neon-glow); color: var(--neon); font-weight: 800; font-size: 1.05rem; white-space: nowrap; }
         .point-track { height: 6px; margin-top: 12px; border-radius: 99px; background: var(--neon-glow); overflow: hidden; }
         .point-fill { height: 100%; border-radius: 99px; background: linear-gradient(120deg, #8b5cf6 0%, #ec4899 52%, #3b82f6 100%); }
         .point-meta { margin-top: 6px; color: var(--sub-text); font-size: .72rem; }
@@ -360,9 +360,9 @@ try {
         .tier-grid {
             display: grid;
             grid-template-columns: repeat(6, minmax(0, 1fr));
-            gap: 8px;
-            margin-top: 14px;
-            padding-top: 14px;
+            gap: 10px;
+            margin-top: 16px;
+            padding-top: 16px;
             border-top: 1px solid var(--border);
         }
         .tier-card {
@@ -370,13 +370,13 @@ try {
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 7px;
+            gap: 8px;
             min-width: 0;
-            padding: 14px 7px 12px;
+            padding: 16px 8px 14px;
             border: 1px solid var(--border);
-            border-radius: 14px;
+            border-radius: 16px;
             background:
-                linear-gradient(180deg, rgba(255, 255, 255, .035) 0%, transparent 60%),
+                linear-gradient(180deg, rgba(255, 255, 255, .04) 0%, transparent 55%),
                 var(--card-bg);
             text-align: center;
             overflow: hidden;
@@ -410,45 +410,49 @@ try {
         .tier-card.is-current::before { opacity: 1; }
         .tier-card.is-locked { opacity: .62; }
         .tier-level {
-            padding: 2px 8px;
+            padding: 3px 9px;
             border: 1px solid var(--border);
             border-radius: 999px;
             background: rgba(255, 255, 255, .04);
             color: var(--sub-text);
-            font-size: .5rem;
+            font-size: .52rem;
             font-weight: 800;
             letter-spacing: .09em;
             text-transform: uppercase;
             line-height: 1.5;
             white-space: nowrap;
         }
+        .tier-card.is-current .tier-level {
+            border-color: var(--tier-color);
+            color: var(--tier-color);
+        }
         .tier-medal {
-            width: 46px;
-            height: 46px;
+            width: 56px;
+            height: 56px;
             color: var(--tier-color);
             filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .38));
         }
         .tier-card.is-locked .tier-medal { filter: grayscale(.8) drop-shadow(0 4px 8px rgba(0, 0, 0, .25)); }
         .tier-name {
-            font-size: .6rem;
+            font-size: .64rem;
             font-weight: 800;
             letter-spacing: .04em;
             line-height: 1.3;
             text-transform: uppercase;
             color: var(--text);
-            min-height: 2.6em;
+            min-height: 2.7em;
             display: flex;
             align-items: center;
             justify-content: center;
             overflow-wrap: anywhere;
         }
         .tier-range {
-            padding: 2px 7px;
+            padding: 2px 8px;
             border: 1px solid var(--border);
             border-radius: 999px;
             background: rgba(148, 163, 184, .08);
             color: var(--sub-text);
-            font-size: .5rem;
+            font-size: .52rem;
             font-weight: 800;
             letter-spacing: .01em;
             font-variant-numeric: tabular-nums;
