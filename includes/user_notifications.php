@@ -40,6 +40,21 @@ if (!function_exists('ns_notify_user')) {
             return;
         }
 
+        $pushUrl = ns_push_server_url('notify');
+
+        // A localhost push server cannot be reached from Vercel; skip the
+        // attempt instead of waiting on a connection that will fail.
+        if (
+            $pushUrl === ''
+            || (
+                function_exists('ns_is_vercel')
+                && ns_is_vercel()
+                && preg_match('~^https?://(?:127\.0\.0\.1|localhost)(?::\d+)?(?:/|$)~i', $pushUrl) === 1
+            )
+        ) {
+            return;
+        }
+
         try {
             $payload = json_encode([
                 'title' => $title,
@@ -51,7 +66,7 @@ if (!function_exists('ns_notify_user')) {
                 'user_ids' => [$userId]
             ]);
 
-            $ch = curl_init(ns_push_server_url('notify'));
+            $ch = curl_init($pushUrl);
             if ($ch !== false) {
                 curl_setopt_array($ch, [
                     CURLOPT_POST => true,
