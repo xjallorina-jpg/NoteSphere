@@ -1,4 +1,24 @@
 <?php
+// Signed-in users skip the public site and go straight to their workspace.
+// The session is only loaded when a session cookie is actually present, so
+// anonymous visitors keep the fast, database-free landing page.
+if (!empty($_COOKIE['NOTESPHERESESSID'])) {
+    require_once __DIR__ . '/../includes/db_config.php';
+
+    if (isset($_SESSION['user_id'], $_SESSION['role'])) {
+        $nsRole = (string) $_SESSION['role'];
+
+        header(
+            'Location: ' . ($nsRole === 'admin'
+                ? '../admin/admin_landing.php'
+                : '../dashboard/student_home.php'),
+            true,
+            302
+        );
+        exit;
+    }
+}
+
 // Derive the app base from the current URL so the site also works when
 // deployed at the domain root instead of a /NoteSphere subfolder.
 $scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
