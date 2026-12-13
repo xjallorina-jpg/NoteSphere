@@ -236,6 +236,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['security_action'])) {
 $login_lock_active = false;
 $login_lock_reason = '';
 $security_blocked_ips = [];
+$security_notice_messages = [
+    'login_locked' => 'Login is now closed. Students will see the lock message on the sign-in page.',
+    'login_unlocked' => 'Login is open again.',
+    'ip_blocked' => 'The network was blocked.',
+    'ip_unblocked' => 'The network was unblocked.',
+    'alert_deleted' => 'The security alert was deleted.',
+    'security_action_error' => 'The security action could not be completed.'
+];
+$securityNoticeText = $security_notice_messages[(string) ($_GET['security_notice'] ?? '')] ?? '';
 try {
     $lockStateStmt = $conn->query("SELECT login_locked, lock_reason FROM login_security_control WHERE id = 1 LIMIT 1");
     $lockState = $lockStateStmt->fetch(PDO::FETCH_ASSOC);
@@ -1987,6 +1996,7 @@ if ($clean_admin_name !== '') {
         .security-blocked-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 0; border-bottom:1px solid var(--border); }
         .security-blocked-row strong { display:block; color:var(--text); font-size:11px; }
         .security-blocked-row small { display:block; color:var(--muted); font-size:9px; margin-top:3px; overflow-wrap:anywhere; }
+        .security-notice { margin-bottom:10px; padding:8px 10px; border-radius:8px; border:1px solid rgba(16,185,129,.35); background:rgba(16,185,129,.08); color:var(--text); font-size:11px; font-weight:700; line-height:1.5; }
         @media (max-width: 520px) { .login-lock-panel { align-items:stretch; flex-direction:column; } .security-lock-button { width:100%; } }
 
         .card-header {
@@ -3213,6 +3223,63 @@ if ($clean_admin_name !== '') {
 
             <div class="dashboard-grid">
 
+                <!-- LOGIN ACCESS CONTROL -->
+
+                <div class="card security-alert-card">
+
+                    <div class="card-header">
+
+                        <div class="security-alert-heading">
+
+                            <span class="security-alert-symbol" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                            </span>
+
+                            <div>
+                                <h2>Login Access</h2>
+                                <p>Close sign-in during suspicious attempts. Admin accounts can still enter.</p>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    <div class="card-body">
+
+                        <?php if ($securityNoticeText !== ''): ?>
+                            <div class="security-notice"><?php echo htmlspecialchars($securityNoticeText); ?></div>
+                        <?php endif; ?>
+
+                        <div class="login-lock-panel <?php echo $login_lock_active ? 'is-locked' : 'is-open'; ?>">
+
+                            <div class="login-lock-copy">
+                                <strong><?php echo $login_lock_active ? 'Login is closed' : 'Login is open'; ?></strong>
+                                <span>
+                                    <?php
+                                    echo htmlspecialchars(
+                                        $login_lock_active
+                                            ? ($login_lock_reason !== ''
+                                                ? $login_lock_reason
+                                                : 'Students cannot sign in until you reopen it. Admins can still sign in.')
+                                            : 'Everyone can sign in normally.'
+                                    );
+                                    ?>
+                                </span>
+                            </div>
+
+                            <form method="POST" class="security-action-form">
+                                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf_token); ?>">
+                                <input type="hidden" name="security_action" value="<?php echo $login_lock_active ? 'unlock_login' : 'lock_login'; ?>">
+                                <button type="submit" class="security-lock-button <?php echo $login_lock_active ? 'is-unlock' : 'is-lock'; ?>">
+                                    <?php echo $login_lock_active ? 'Open Login' : 'Close Login'; ?>
+                                </button>
+                            </form>
+
+                        </div>
+
+                    </div>
+
+                </div>
 
             </div>
 
