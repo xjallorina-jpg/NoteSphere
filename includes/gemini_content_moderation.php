@@ -103,11 +103,14 @@ function ns_ai_moderate_content(
 }
 
 /* =========================================================
-   NOTE REVIEW (title + written text + images + PDF + Office files)
+   NOTE REVIEW (title + written text + images + PDF + Office + archives)
    ========================================================= */
 
 function ns_note_ai_read_bytes(string $path): string
 {
+    // Never pull an entire 1 GB upload into memory for a review.
+    $maxBytes = 16 * 1024 * 1024;
+
     if (function_exists('ns_is_remote_file') && ns_is_remote_file($path)) {
         if (!function_exists('curl_init')) {
             return '';
@@ -119,22 +122,46 @@ function ns_note_ai_read_bytes(string $path): string
             return '';
         }
 
+        $buffer = '';
+
         curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_CONNECTTIMEOUT => 3,
             CURLOPT_TIMEOUT => 15,
-            CURLOPT_USERAGENT => 'NoteSphere-AI-Review/1.0'
+            CURLOPT_USERAGENT => 'NoteSphere-AI-Review/1.0',
+            CURLOPT_WRITEFUNCTION => function ($handle, string $chunk) use (&$buffer, $maxBytes): int {
+                $buffer .= $chunk;
+
+                if (strlen($buffer) >= $maxBytes) {
+                    $buffer = substr($buffer, 0, $maxBytes);
+                    return 0; // stop downloading
+                }
+
+                return strlen($chunk);
+            }
         ]);
 
-        $data = curl_exec($ch);
+        curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
 
-        return $data !== false && $code >= 200 && $code < 300 ? (string) $data : '';
+        return $code >= 200 && $code < 300 ? $buffer : '';
     }
 
-    return is_readable($path) ? (string) file_get_contents($path) : '';
+    if (!is_readable($path)) {
+        return '';
+    }
+
+    $handle = fopen($path, 'rb');
+
+    if ($handle === false) {
+        return '';
+    }
+
+    $data = (string) fread($handle, $maxBytes);
+    fclose($handle);
+
+    return $data;
 }
 
 function ns_note_ai_local_path(string $path): string
@@ -290,6 +317,92 @@ function ns_note_ai_office_text(string $bytes): string
     return html_entity_decode($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+/** Best-effort text from binary documents (legacy DOC/PPT/XLS, RAR, 7z, ...). */
+function ns_note_ai_binary_text(string $bytes, int $maxLength = 20000): string
+{
+    $text = '';
+
+    // Legacy Office stores text as UTF-16LE. Only try it when the byte stream
+    // really looks like UTF-16 (many zero high-bytes), so plain ASCII binary
+    // is not turned into CJK garbage.
+    $length = strlen($bytes);
+    $pairs = intdiv($length, 2);
+    $zeroHigh = 0;
+
+    if ($pairs > 16) {
+        for ($i = 1; $i < $pairs * 2; $i += 2) {
+            if ($bytes[$i] === "\x00") {
+                $zeroHigh++;
+            }
+        }
+    }
+
+    if ($pairs > 16 && ($zeroHigh / $pairs) > 0.3) {
+        $utf16 = @mb_convert_encoding($bytes, 'UTF-8', 'UTF-16LE');
+
+        if (is_string($utf16) && $utf16 !== '') {
+            preg_match_all('/[\x{20}-\x{7E}\x{A0}-\x{24FF}\x{1E00}-\x{1EFF}]{6,}/u', $utf16, $matches);
+            $text .= implode(' ', $matches[0] ?? []);
+        }
+    }
+
+    // Printable ASCII runs survive in most binary formats.
+    preg_match_all('/[\x20-\x7E]{6,}/', $bytes, $matches);
+    $text .= ' ' . implode(' ', $matches[0] ?? []);
+
+    $text = trim(preg_replace('/\s+/', ' ', $text) ?? $text);
+
+    return mb_substr($text, 0, $maxLength);
+}
+
+/** Read text files inside a ZIP archive, falling back to raw strings. */
+function ns_note_ai_archive_text(string $bytes, int $maxLength = 20000): string
+{
+    $text = '';
+
+    if (class_exists('ZipArchive')) {
+        $tmp = tempnam(sys_get_temp_dir(), 'nsaz_');
+
+        if ($tmp !== false && file_put_contents($tmp, $bytes) !== false) {
+            $zip = new ZipArchive();
+
+            if ($zip->open($tmp) === true) {
+                $readable = [
+                    'txt', 'md', 'csv', 'json', 'xml', 'html', 'htm', 'php',
+                    'js', 'css', 'sql', 'py', 'java', 'c', 'cpp', 'h', 'rtf'
+                ];
+
+                for ($i = 0; $i < min($zip->numFiles, 80); $i++) {
+                    $name = (string) $zip->getNameIndex($i);
+                    $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+
+                    if (!in_array($ext, $readable, true)) {
+                        continue;
+                    }
+
+                    $entry = (string) $zip->getFromIndex($i);
+
+                    if ($entry === '') {
+                        continue;
+                    }
+
+                    $text .= "\n--- " . $name . " ---\n" . mb_substr($entry, 0, 4000);
+
+                    if (strlen($text) >= $maxLength) {
+                        break;
+                    }
+                }
+
+                $zip->close();
+            }
+
+            @unlink($tmp);
+        }
+    }
+
+    return $text !== '' ? mb_substr($text, 0, $maxLength) : ns_note_ai_binary_text($bytes, $maxLength);
+}
+
 /**
  * Review a student note with Gemini.
  *
@@ -393,9 +506,24 @@ function ns_ai_review_note(
             }
         } elseif ($isText) {
             $extractedText .= "\n" . mb_substr(strip_tags($bytes), 0, 8000);
+        } elseif ($ext === 'zip') {
+            $archiveText = ns_note_ai_archive_text($bytes);
+
+            if ($archiveText !== '') {
+                $extractedText .= "\n" . mb_substr($archiveText, 0, 8000);
+            } else {
+                $needsAdmin = true;
+            }
         } else {
-            // DOC, ZIP, RAR, video, etc. cannot be read reliably here.
-            $needsAdmin = true;
+            // Legacy DOC/PPT/XLS, RAR, 7z and other binaries: read what text
+            // the file exposes so the AI can still judge its content.
+            $binaryText = ns_note_ai_binary_text($bytes);
+
+            if ($binaryText !== '') {
+                $extractedText .= "\n" . mb_substr($binaryText, 0, 8000);
+            } else {
+                $needsAdmin = true;
+            }
         }
     }
 
