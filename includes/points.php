@@ -283,6 +283,20 @@ if (!function_exists('ns_process_pending_comment_scores')) {
                     'help_comment:' . $commentId
                 );
 
+                if ($awarded) {
+                    require_once __DIR__ . '/user_notifications.php';
+
+                    ns_notify_user(
+                        $conn,
+                        $commenterId,
+                        'You earned points!',
+                        'Your answer on the Help Board was marked helpful. +10 points were added to your progress.',
+                        'points',
+                        'help-comment-' . $commentId,
+                        '/NoteSphere/dashboard/student_home.php'
+                    );
+                }
+
                 // One confirmed answer resolves the post. Its comment box
                 // closes for everyone so the discussion does not drift.
                 try {

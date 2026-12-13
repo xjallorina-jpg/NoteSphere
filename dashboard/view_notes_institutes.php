@@ -152,7 +152,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'rate'
     } else {
         try {
             $check = $conn->prepare(
-                "SELECT id
+                "SELECT id, user_id, title
                  FROM notes
                  WHERE id = ?
                    AND institute = ?
@@ -162,8 +162,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'rate'
             );
 
             $check->execute([$noteId, $institute, $studentId]);
+            $ratedNote = $check->fetch(PDO::FETCH_ASSOC);
 
-            if (!$check->fetch()) {
+            if (!$ratedNote) {
                 $_SESSION['notesphere_flash'] = [
                     'type' => 'error',
                     'message' => 'This note cannot be rated. You cannot rate your own note.'
@@ -200,6 +201,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'rate'
 
                     $message = 'Your ' . $rating .
                         '-star rating has been saved successfully.';
+                }
+
+                // The note owner earns points once per rater. Updating a rating
+                // never creates a second award (unique user + ref_key).
+                require_once __DIR__ . '/../includes/points.php';
+                require_once __DIR__ . '/../includes/user_notifications.php';
+
+                $ownerId = (int) $ratedNote['user_id'];
+                $pointsForRating = ns_points_for_rating($rating);
+
+                $awarded = ns_points_award(
+                    $conn,
+                    $ownerId,
+                    $pointsForRating,
+                    'Note rating: ' . $rating . ' stars',
+                    'note_rating',
+                    'note_rating:' . $noteId . ':' . $studentId
+                );
+
+                if ($awarded) {
+                    try {
+                        $conn->prepare(
+                            'UPDATE note_ratings
+                             SET points_awarded = 1
+                             WHERE note_id = ? AND user_id = ?'
+                        )->execute([$noteId, $studentId]);
+                    } catch (Throwable $ignored) {
+                        // The points ledger already prevents duplicate awards.
+                    }
+
+                    ns_notify_user(
+                        $conn,
+                        $ownerId,
+                        'You earned points!',
+                        'Your note "' . (string) $ratedNote['title'] . '" received a ' .
+                            $rating . '-star rating. +' . $pointsForRating .
+                            ' points were added to your progress.',
+                        'points',
+                        'note-rating-' . $noteId,
+                        '/NoteSphere/dashboard/student_home.php'
+                    );
                 }
 
                 $_SESSION['notesphere_flash'] = [
