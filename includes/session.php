@@ -170,6 +170,12 @@ if (!defined('NOTESPHERE_SESSION_LOADED')) {
         @ini_set('session.use_strict_mode', '1');
         @ini_set('session.use_only_cookies', '1');
         @ini_set('session.cookie_httponly', '1');
+        @ini_set('session.cookie_samesite', 'Lax');
+
+        if (ns_request_is_https()) {
+            @ini_set('session.cookie_secure', '1');
+        }
+
         @ini_set('session.sid_length', '48');
         @ini_set('session.sid_bits_per_character', '6');
 
@@ -200,13 +206,22 @@ if (!defined('NOTESPHERE_SESSION_LOADED')) {
 
             ini_set('session.use_strict_mode', '1');
         } elseif (session_status() === PHP_SESSION_ACTIVE) {
-            // A legacy page started a browser-session cookie before this
-            // helper ran. Replace it with the persistent one.
+            // A legacy page started the session before this helper ran, so the
+            // cookie may still have PHP's permissive defaults. Re-issue it with
+            // hardened attributes (same id, same session data).
             $activeParams = session_get_cookie_params();
+            $isHttps = ns_request_is_https();
+            $activeSameSite = strtolower((string) ($activeParams['samesite'] ?? ''));
+
+            $needsHardening = (int) ($activeParams['lifetime'] ?? 0) <= 0
+                || empty($activeParams['httponly'])
+                || !in_array($activeSameSite, ['lax', 'strict'], true)
+                || ($isHttps && empty($activeParams['secure']));
 
             if (
                 ini_get('session.use_cookies') &&
-                (int) ($activeParams['lifetime'] ?? 0) <= 0
+                $needsHardening &&
+                !headers_sent()
             ) {
                 setcookie(
                     session_name(),
@@ -215,7 +230,7 @@ if (!defined('NOTESPHERE_SESSION_LOADED')) {
                         'expires' => time() + $lifetime,
                         'path' => '/',
                         'domain' => (string) ($activeParams['domain'] ?? ''),
-                        'secure' => ns_request_is_https(),
+                        'secure' => $isHttps,
                         'httponly' => true,
                         'samesite' => 'Lax'
                     ]

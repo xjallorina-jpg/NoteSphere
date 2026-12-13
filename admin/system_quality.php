@@ -479,14 +479,16 @@ $rate_window = ns_env_int('AUTH_RATE_LIMIT_WINDOW', 300);
 $cookie_params = session_status() === PHP_SESSION_ACTIVE
     ? session_get_cookie_params()
     : array();
-$cookie_httponly = array_key_exists('httponly', $cookie_params)
-    ? (bool) $cookie_params['httponly']
-    : (bool) ini_get('session.cookie_httponly');
-$cookie_samesite = strtolower((string) ($cookie_params['samesite']
-    ?? ini_get('session.cookie_samesite')));
-$cookie_secure = array_key_exists('secure', $cookie_params)
-    ? (bool) $cookie_params['secure']
-    : (bool) ini_get('session.cookie_secure');
+$cookie_httponly = !empty($cookie_params['httponly'])
+    || (bool) ini_get('session.cookie_httponly');
+$cookie_samesite = strtolower((string) ($cookie_params['samesite'] ?? ''));
+
+if ($cookie_samesite === '') {
+    $cookie_samesite = strtolower((string) ini_get('session.cookie_samesite'));
+}
+
+$cookie_secure = !empty($cookie_params['secure'])
+    || (bool) ini_get('session.cookie_secure');
 $strict_mode = (bool) ini_get('session.use_strict_mode');
 $only_cookies = (bool) ini_get('session.use_only_cookies');
 
