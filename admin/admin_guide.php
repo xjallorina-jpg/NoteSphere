@@ -301,60 +301,85 @@
         <div class="ag-body">
 
             <section class="ag-section">
-                <h3><span class="ag-num">1</span> Dashboard overview</h3>
+                <h3><span class="ag-num">1</span> Dashboard &amp; login access</h3>
                 <ul>
-                    <li><strong>Total Users</strong> — everyone registered in NoteSphere.</li>
-                    <li><strong>Approved Notes</strong> — study materials available to users.</li>
-                    <li><strong>Pending Notes</strong> — uploads waiting for your approval.</li>
+                    <li><strong>Total Users</strong>, <strong>Approved Notes</strong>, and <strong>Pending Notes</strong> are the live counters.</li>
+                    <li>The <strong>Login Access</strong> card can <strong>Close Login</strong> during suspicious attempts. Students are locked out, but a valid <strong>Admin</strong> account can still sign in. Press <strong>Open Login</strong> to restore access.</li>
+                    <li>The bell at the top-right lists pending approvals for notes and Help Board posts.</li>
                 </ul>
             </section>
 
             <section class="ag-section">
-                <h3><span class="ag-num">2</span> System settings</h3>
-                <p>
-                    Set the total system storage (TB), the storage limit per student (GB),
-                    and the maximum number of users.
-                </p>
-            </section>
-
-            <section class="ag-section">
-                <h3><span class="ag-num">3</span> Manage users</h3>
+                <h3><span class="ag-num">2</span> Manage users</h3>
                 <ul>
                     <li>Accounts use one of two roles:
                         <span class="ag-tag">Student</span>
                         <span class="ag-tag">Admin</span>
                     </li>
-                    <li>Search or filter the list by role, then edit or delete an account.</li>
+                    <li>Filter by role, or use the <strong>ICS / ITE / IBE</strong> tabs to see how many students belong to each institute.</li>
+                    <li>Search by name, email, course, or section, then edit or delete an account.</li>
                     <li>You cannot delete your own administrator account.</li>
                 </ul>
             </section>
 
             <section class="ag-section">
-                <h3><span class="ag-num">4</span> Manage notes</h3>
-                <p>
-                    Filter notes as <strong>All / Pending / Approved</strong>. You can view the
-                    file, approve a pending note, or delete a note. When a note is deleted, its
-                    uploaded file is removed only if no other record still uses it.
-                </p>
+                <h3><span class="ag-num">3</span> Manage notes</h3>
+                <ul>
+                    <li>Filter as <strong>All / Pending / Approved / Rejected</strong>.</li>
+                    <li>The AI reads every upload it can open (<strong>text, PDF, JPG/PNG, DOC/DOCX, PPT</strong>) and <strong>auto-approves</strong> genuinely academic notes while <strong>rejecting</strong> non-academic ones. Unclear notes stay pending for you.</li>
+                    <li>The queue is processed <strong>oldest upload first</strong>, and the AI review stays live while this page is open.</li>
+                    <li>One student can only have <strong>one approved copy</strong> of the same note; duplicate uploads are blocked.</li>
+                    <li>You can still open the file and approve, reject, or delete any note manually.</li>
+                </ul>
             </section>
 
             <section class="ag-section">
-                <h3><span class="ag-num">5</span> Helpboard</h3>
+                <h3><span class="ag-num">4</span> Help Board</h3>
                 <p>
                     Review student questions, search or filter by status, and
-                    <strong>Approve</strong>, <strong>Reject</strong>, or
-                    <strong>Delete</strong> posts. The
-                    <strong>Student Posting</strong> control turns the
+                    <strong>Approve</strong>, <strong>Reject</strong>, or <strong>Delete</strong> posts.
+                    When the AI confirms a comment as the helpful answer, the post is resolved and its
+                    comment box closes. The <strong>Student Posting</strong> control turns the
                     <em>Post Question</em> button off for students; existing posts stay visible.
                 </p>
             </section>
 
             <section class="ag-section">
-                <h3><span class="ag-num">6</span> Good practice</h3>
+                <h3><span class="ag-num">5</span> Admin Announcement</h3>
+                <p>
+                    Write the announcement yourself or use <strong>Regenerate with AI</strong> to draft it
+                    from the current ranking. Set a schedule, <strong>Publish</strong> or <strong>Pause</strong>,
+                    and choose how often it refreshes (manual, daily, weekly). Students see it on the
+                    <strong>Community Recognition</strong> page together with the podium ranking and
+                    top-rated notes.
+                </p>
+            </section>
+
+            <section class="ag-section">
+                <h3><span class="ag-num">6</span> ID reference</h3>
+                <p>
+                    Upload the official <strong>front</strong> and <strong>back</strong> CDM student ID
+                    reference images. The registration AI compares each submitted ID against them
+                    (design, logo, institute, president name, and signature), so any change here applies
+                    to new registrations immediately.
+                </p>
+            </section>
+
+            <section class="ag-section">
+                <h3><span class="ag-num">7</span> System settings &amp; storage</h3>
+                <p>
+                    Set the current school year and semester, enable or disable sign-up and surveys,
+                    control student profile updates, and manage the total system storage, the storage
+                    limit per student, and the maximum number of users.
+                </p>
+            </section>
+
+            <section class="ag-section">
+                <h3><span class="ag-num">8</span> Security &amp; good practice</h3>
                 <ul>
-                    <li>Open a note or post before approving it.</li>
-                    <li>Unlock the login page once the suspicious attempts stop.</li>
-                    <li>Keep your own admin account intact — it is your way back in.</li>
+                    <li>Close the login page when unregistered accounts keep trying to sign in, then reopen it when they stop.</li>
+                    <li>Block a network only when it is clearly abusive; unblock it once resolved.</li>
+                    <li>Open a note or post before deciding, and keep your own admin account intact.</li>
                     <li>Use <strong>Logout</strong> in the sidebar when you are done.</li>
                 </ul>
             </section>
