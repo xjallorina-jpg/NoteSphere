@@ -32,6 +32,7 @@ unset($_SESSION['help_board_banned_message']);
 
 // Student points, level and recent activity.
 ns_points_ensure_schema($conn);
+ns_points_backfill_ratings($conn, $user_id);
 $studentPoints = ns_points_get($conn, $user_id);
 $pointLevel = ns_points_level($studentPoints);
 $recentPoints = ns_points_recent($conn, $user_id, 3);

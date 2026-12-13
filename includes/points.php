@@ -201,6 +201,65 @@ if (!function_exists('ns_points_for_rating')) {
     }
 }
 
+if (!function_exists('ns_points_backfill_ratings')) {
+    /**
+     * Ratings given before the points system was live never reached the
+     * uploader. This catches the owner up (idempotent via the ledger) the next
+     * time they open their progress card.
+     */
+    function ns_points_backfill_ratings(PDO $conn, int $ownerId, int $limit = 50): void
+    {
+        if ($ownerId <= 0) {
+            return;
+        }
+
+        ns_points_ensure_schema($conn);
+
+        try {
+            $stmt = $conn->prepare(
+                'SELECT r.note_id, r.user_id, r.rating
+                 FROM note_ratings r
+                 INNER JOIN notes n ON n.id = r.note_id
+                 WHERE n.user_id = ?
+                   AND n.status = \'approved\'
+                   AND r.user_id <> n.user_id
+                   AND r.points_awarded = 0
+                 ORDER BY r.id ASC
+                 LIMIT ' . max(1, min(100, $limit))
+            );
+            $stmt->execute([$ownerId]);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } catch (Throwable $e) {
+            return;
+        }
+
+        foreach ($rows as $row) {
+            $noteId = (int) $row['note_id'];
+            $raterId = (int) $row['user_id'];
+            $rating = (int) $row['rating'];
+
+            ns_points_award(
+                $conn,
+                $ownerId,
+                ns_points_for_rating($rating),
+                'Note rating: ' . $rating . ' stars',
+                'note_rating',
+                'note_rating:' . $noteId . ':' . $raterId
+            );
+
+            try {
+                $conn->prepare(
+                    'UPDATE note_ratings
+                     SET points_awarded = 1
+                     WHERE note_id = ? AND user_id = ?'
+                )->execute([$noteId, $raterId]);
+            } catch (Throwable $e) {
+                // The ledger still prevents duplicates.
+            }
+        }
+    }
+}
+
 if (!function_exists('ns_points_recent')) {
     function ns_points_recent(PDO $conn, int $userId, int $limit = 5): array
     {
