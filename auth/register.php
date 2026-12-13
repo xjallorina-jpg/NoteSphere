@@ -1391,7 +1391,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && registerIsAjax()) {
             showSuccess(email);
             window.setTimeout(function () {
                 window.location.href = 'verify_otp.php';
-            }, 5000);
+            }, 2000);
 
         } catch (error) {
             hideLoading();
