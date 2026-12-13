@@ -3052,6 +3052,33 @@ if ($clean_admin_name !== '') {
 
             </a>
 
+            <!-- SYSTEM QUALITY -->
+
+            <a
+                href="system_quality.php"
+                class="sidebar-link"
+            >
+
+                <span class="sidebar-icon">
+
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <path d="M3 12h4l2 5 4-10 2 5h6"></path>
+                    </svg>
+
+                </span>
+
+                <span>
+                    System Quality
+                </span>
+
+            </a>
+
             <!-- LOGOUT -->
 
             <a
