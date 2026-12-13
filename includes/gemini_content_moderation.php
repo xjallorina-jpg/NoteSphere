@@ -70,7 +70,7 @@ function ns_ai_moderate_content(
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
         // Fast path: never keep the student waiting on a slow AI call.
-        CURLOPT_CONNECTTIMEOUT => 1,
+        CURLOPT_CONNECTTIMEOUT => 3,
         CURLOPT_TIMEOUT => max(2, min(6, $timeoutSeconds))
     ]);
 
@@ -566,7 +566,7 @@ function ns_ai_review_note(
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
             // Fast note review: a slow/unavailable AI falls back to admin.
-            CURLOPT_CONNECTTIMEOUT => 1,
+            CURLOPT_CONNECTTIMEOUT => 3,
             CURLOPT_TIMEOUT => max(2, min(12, $timeoutSeconds))
         ]);
 

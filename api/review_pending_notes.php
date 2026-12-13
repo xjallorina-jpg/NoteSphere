@@ -96,68 +96,15 @@ foreach ($notes as $note) {
 
     // Read the note (text + images + PDF/Office) with enough time for the AI.
     $review = ns_ai_review_note($title, $description, $institute, $content, $files, 10);
-    $status = (string) ($review['status'] ?? 'pending');
-    $reason = trim((string) ($review['reason'] ?? ''));
-    $detected = strtoupper(trim((string) ($review['institute'] ?? '')));
-
     $reviewed++;
 
-    if ($status === 'approved' && in_array($detected, ['ICS', 'ITE', 'IBE'], true)) {
-        // Never approve a second copy of the same upload by the same student.
-        $dedupeKey = trim((string) ($note['dedupe_key'] ?? ''));
+    $finalStatus = ns_note_apply_ai_review($conn, $noteId, $ownerId, $title, $review);
 
-        if ($dedupeKey !== '') {
-            $duplicate = $conn->prepare(
-                "SELECT id
-                 FROM notes
-                 WHERE user_id = ?
-                   AND dedupe_key = ?
-                   AND status = 'approved'
-                   AND id <> ?
-                 LIMIT 1"
-            );
-            $duplicate->execute([$ownerId, $dedupeKey, $noteId]);
-
-            if ($duplicate->fetchColumn()) {
-                $status = 'rejected';
-                $review['status'] = 'rejected';
-                $review['reason'] = 'Duplicate of a note that is already approved.';
-                $reason = $review['reason'];
-            }
-        }
-    }
-
-    if ($status === 'approved' && in_array($detected, ['ICS', 'ITE', 'IBE'], true)) {
-        // Auto-approve only when AI is confident and institute is valid.
-        ns_note_ai_save_review($conn, $noteId, $review, 'approved');
+    if ($finalStatus === 'approved') {
         $approved++;
-
-        ns_notify_user(
-            $conn,
-            $ownerId,
-            'Note Approved',
-            'Your note "' . $title . '" was approved by AI review and is now published.'
-                . ($reason !== '' ? ' (' . $reason . ')' : ''),
-            'note_approved',
-            'notesphere-note-approved-' . $noteId
-        );
-    } elseif ($status === 'rejected') {
-        // The AI read the note and decided it is not academic: reject it now.
-        ns_note_ai_save_review($conn, $noteId, $review, 'rejected');
+    } elseif ($finalStatus === 'rejected') {
         $rejected++;
-
-        ns_notify_user(
-            $conn,
-            $ownerId,
-            'Note Not Approved',
-            'Your note "' . $title . '" was not approved by AI review'
-                . ($reason !== '' ? ': ' . $reason : '.'),
-            'note_rejected',
-            'notesphere-note-rejected-' . $noteId
-        );
     } else {
-        // Unclear, unreadable, or AI unavailable: an admin decides.
-        ns_note_ai_save_review($conn, $noteId, $review, 'pending');
         $pending++;
     }
 }

@@ -327,14 +327,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $conn->commit(); $transactionStarted=false;
 
             /*
-             * Upload is saved as pending. AI review/auto-approval runs in
-             * Admin Manage Notes so the student's upload stays fast.
+             * Read the note with AI right away, even when no admin page is
+             * open. If the AI cannot decide, the note waits in Manage Notes.
              */
-            ns_note_ai_save_review($conn, $noteId, [
-                'status' => 'pending',
-                'institute' => '',
-                'reason' => 'Waiting for AI review in Manage Notes.'
-            ], 'pending');
+            $aiFinalStatus = 'pending';
+            $aiReason = '';
+
+            try {
+                $aiReview = ns_ai_review_note(
+                    $title,
+                    $description,
+                    $institute,
+                    $noteContent,
+                    $savedPaths,
+                    8
+                );
+                $aiReason = trim((string) ($aiReview['reason'] ?? ''));
+                $aiFinalStatus = ns_note_apply_ai_review(
+                    $conn,
+                    $noteId,
+                    $userId,
+                    $title,
+                    $aiReview
+                );
+            } catch (Throwable $aiError) {
+                error_log('NoteSphere upload AI review: ' . $aiError->getMessage());
+            }
+
+            $_SESSION['notesphere_upload_csrf']=bin2hex(random_bytes(32));
+
+            if ($aiFinalStatus === 'approved') {
+                header('Location: upload_notes.php?success=1&auto=1');
+                exit;
+            }
+
+            if ($aiFinalStatus === 'rejected') {
+                $_SESSION['notesphere_reject_notice'] = $aiReason !== ''
+                    ? $aiReason
+                    : 'Your note did not pass the academic review.';
+                header('Location: upload_notes.php');
+                exit;
+            }
 
             $reviewMessage = 'Note: ' . $title . ' | Submitted by user #' . $userId
                 . ' | Institute: ' . $institute
@@ -360,7 +393,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'notesphere-note-pending-' . $noteId
             );
 
-            $_SESSION['notesphere_upload_csrf']=bin2hex(random_bytes(32));
             header('Location: upload_notes.php?success=1&pending=1');
             exit;
         } catch (Throwable $e) {

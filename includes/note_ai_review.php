@@ -100,3 +100,92 @@ function ns_note_ai_save_review(PDO $conn, int $noteId, array $review, ?string $
         error_log('NoteSphere note AI save review: ' . $error->getMessage());
     }
 }
+
+/**
+ * Apply an AI review to a note: duplicate guard, status update, and the
+ * owner's notification. Shared by the upload flow and the admin queue.
+ *
+ * @param array{status:string,institute:string,reason:string} $review
+ * @return string Final status: approved, rejected, or pending.
+ */
+function ns_note_apply_ai_review(
+    PDO $conn,
+    int $noteId,
+    int $ownerId,
+    string $title,
+    array $review
+): string {
+    require_once __DIR__ . '/user_notifications.php';
+
+    $status = (string) ($review['status'] ?? 'pending');
+    $reason = trim((string) ($review['reason'] ?? ''));
+    $detected = strtoupper(trim((string) ($review['institute'] ?? '')));
+
+    // Never approve a second copy of the same upload by the same student.
+    if ($status === 'approved' && in_array($detected, ['ICS', 'ITE', 'IBE'], true)) {
+        try {
+            $keyStmt = $conn->prepare('SELECT dedupe_key FROM notes WHERE id = ? LIMIT 1');
+            $keyStmt->execute([$noteId]);
+            $dedupeKey = trim((string) $keyStmt->fetchColumn());
+
+            if ($dedupeKey !== '') {
+                $duplicate = $conn->prepare(
+                    "SELECT id
+                     FROM notes
+                     WHERE user_id = ?
+                       AND dedupe_key = ?
+                       AND status = 'approved'
+                       AND id <> ?
+                     LIMIT 1"
+                );
+                $duplicate->execute([$ownerId, $dedupeKey, $noteId]);
+
+                if ($duplicate->fetchColumn()) {
+                    $status = 'rejected';
+                    $review['status'] = 'rejected';
+                    $review['reason'] = 'Duplicate of a note that is already approved.';
+                    $reason = (string) $review['reason'];
+                }
+            }
+        } catch (Throwable $duplicateError) {
+            error_log('NoteSphere note AI duplicate check: ' . $duplicateError->getMessage());
+        }
+    }
+
+    if ($status === 'approved' && in_array($detected, ['ICS', 'ITE', 'IBE'], true)) {
+        ns_note_ai_save_review($conn, $noteId, $review, 'approved');
+
+        ns_notify_user(
+            $conn,
+            $ownerId,
+            'Note Approved',
+            'Your note "' . $title . '" was approved by AI review and is now published.'
+                . ($reason !== '' ? ' (' . $reason . ')' : ''),
+            'note_approved',
+            'notesphere-note-approved-' . $noteId
+        );
+
+        return 'approved';
+    }
+
+    if ($status === 'rejected') {
+        ns_note_ai_save_review($conn, $noteId, $review, 'rejected');
+
+        ns_notify_user(
+            $conn,
+            $ownerId,
+            'Note Not Approved',
+            'Your note "' . $title . '" was not approved by AI review'
+                . ($reason !== '' ? ': ' . $reason : '.'),
+            'note_rejected',
+            'notesphere-note-rejected-' . $noteId
+        );
+
+        return 'rejected';
+    }
+
+    // Unclear, unreadable, or AI unavailable: an admin decides.
+    ns_note_ai_save_review($conn, $noteId, $review, 'pending');
+
+    return 'pending';
+}
