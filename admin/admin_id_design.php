@@ -25,6 +25,8 @@ $frontTarget = dirname(__DIR__) . '/assets/id-small.jpg';
 $backTarget  = dirname(__DIR__) . '/assets/id2-small.jpg';
 $frontVersion = is_file($frontTarget) ? (string) filemtime($frontTarget) : (string) time();
 $backVersion  = is_file($backTarget) ? (string) filemtime($backTarget) : (string) time();
+$frontUpdated = is_file($frontTarget) ? date('M j, Y g:i A', (int) filemtime($frontTarget)) : 'Not uploaded';
+$backUpdated  = is_file($backTarget) ? date('M j, Y g:i A', (int) filemtime($backTarget)) : 'Not uploaded';
 
 $successMessage = '';
 $errorMessage = '';
@@ -125,6 +127,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_id_design'])) 
     // Refresh cache-busting versions after any successful write.
     $frontVersion = is_file($frontTarget) ? (string) filemtime($frontTarget) : $frontVersion;
     $backVersion  = is_file($backTarget) ? (string) filemtime($backTarget) : $backVersion;
+    $frontUpdated = is_file($frontTarget) ? date('M j, Y g:i A', (int) filemtime($frontTarget)) : $frontUpdated;
+    $backUpdated  = is_file($backTarget) ? date('M j, Y g:i A', (int) filemtime($backTarget)) : $backUpdated;
 }
 
 /**
@@ -260,18 +264,35 @@ function compressImage(string $tmpPath, string $mime): string|false
         .status{padding:12px;border-radius:var(--radius);margin:16px 0;font-size:.87rem}
         .status.success{background:rgba(34,197,94,.12);color:#d6ffe4;border:1px solid rgba(34,197,94,.45)}
         .status.error{background:rgba(251,113,133,.12);color:#ffd5dd;border:1px solid rgba(251,113,133,.45)}
-        .currently-used{margin-top:24px;padding:16px;border-radius:var(--radius);background:var(--panel-solid);border:1px solid var(--line)}
-        .currently-used h3{margin:0 0 12px;font-size:1rem;font-weight:700;color:var(--accent)}
-        .gallery{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
-        .gallery-item{position:relative;border-radius:var(--radius);overflow:hidden}
-        .gallery-item img{width:100%;height:180px;object-fit:cover}
-        .gallery-item .action{position:absolute;bottom:0;left:0;width:100%;padding:8px;background:rgba(0,0,0,.6);color:#fff;font-size:.75rem}
+        /* Currently used reference gallery */
+        .currently-used{margin-top:24px;padding:20px;border-radius:var(--radius);background:var(--panel-solid);border:1px solid var(--line)}
+        .currently-used > h3{margin:0 0 4px;font-size:1.05rem;font-weight:800;color:var(--text);display:flex;align-items:center;gap:10px}
+        .currently-used > h3::before{content:'';flex:0 0 auto;width:4px;height:18px;border-radius:999px;background:var(--gradient)}
+        .currently-used > p{margin:0;color:var(--muted);font-size:.85rem;line-height:1.55}
+        .ref-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px}
+        .ref-card{display:flex;flex-direction:column;gap:10px;min-width:0;padding:14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
+        .ref-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+        .ref-title{display:inline-flex;align-items:center;gap:8px;font-size:.9rem;font-weight:700;color:var(--text)}
+        .ref-tag{display:inline-flex;align-items:center;justify-content:center;min-width:54px;padding:3px 9px;border-radius:999px;border:1px solid var(--line-strong);background:rgba(168,85,247,.12);color:#c084fc;font-size:.62rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+        [data-theme="light"] .ref-tag{color:#7c3aed;background:rgba(124,58,237,.08)}
+        .ref-frame{display:flex;align-items:center;justify-content:center;width:100%;height:clamp(320px,70vw,500px);padding:10px;border:1px dashed var(--line);border-radius:14px;background:var(--bg);overflow:hidden;text-decoration:none;transition:border-color .2s ease,box-shadow .2s ease}
+        .ref-frame:hover{border-color:var(--accent);box-shadow:0 0 0 3px var(--glow)}
+        .ref-frame img{display:block;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
+        .ref-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;font-size:.72rem;color:var(--muted)}
+        .ref-file{min-width:0;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:rgba(0,0,0,.18);color:var(--muted-strong);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        [data-theme="light"] .ref-file{background:rgba(124,58,237,.05)}
+        .ref-updated{flex:0 0 auto;white-space:nowrap}
         @media (max-width:940px){
             .form-grid{grid-template-columns:1fr}
+        }
+        @media (max-width:700px){
+            .ref-grid{grid-template-columns:1fr}
         }
         @media (max-width:560px){
             .container{padding:0 16px}
             .page-header{padding:16px}
+            .currently-used{padding:16px}
+            .ref-meta{flex-direction:column;align-items:flex-start;gap:6px}
         }
     </style>
 </head>
@@ -328,15 +349,33 @@ function compressImage(string $tmpPath, string $mime): string|false
 
         <div class="card currently-used">
             <h3>Currently Used Reference Images</h3>
-            <p>These images are used by the AI to validate student IDs during registration.</p>
-            <div class="gallery">
-                <div class="gallery-item">
-                    <img src="../assets/id-small.jpg?v=<?= htmlspecialchars($frontVersion) ?>" alt="Front ID reference">
-                    <div class="action">Front - id-small.jpg</div>
+            <p>These are the exact images the AI compares against during registration. The full ID is shown below, uncropped. Click an image to open it at full size.</p>
+
+            <div class="ref-grid">
+                <div class="ref-card">
+                    <div class="ref-card-head">
+                        <span class="ref-title"><span class="ref-tag">Front</span> Student ID (front)</span>
+                    </div>
+                    <a class="ref-frame" href="../assets/id-small.jpg?v=<?= htmlspecialchars($frontVersion) ?>" target="_blank" rel="noopener" title="Open front reference at full size">
+                        <img src="../assets/id-small.jpg?v=<?= htmlspecialchars($frontVersion) ?>" alt="Front ID reference">
+                    </a>
+                    <div class="ref-meta">
+                        <span class="ref-file">assets/id-small.jpg</span>
+                        <span class="ref-updated">Updated <?= htmlspecialchars($frontUpdated) ?></span>
+                    </div>
                 </div>
-                <div class="gallery-item">
-                    <img src="../assets/id2-small.jpg?v=<?= htmlspecialchars($backVersion) ?>" alt="Back ID reference">
-                    <div class="action">Back - id2-small.jpg</div>
+
+                <div class="ref-card">
+                    <div class="ref-card-head">
+                        <span class="ref-title"><span class="ref-tag">Back</span> Student ID (back)</span>
+                    </div>
+                    <a class="ref-frame" href="../assets/id2-small.jpg?v=<?= htmlspecialchars($backVersion) ?>" target="_blank" rel="noopener" title="Open back reference at full size">
+                        <img src="../assets/id2-small.jpg?v=<?= htmlspecialchars($backVersion) ?>" alt="Back ID reference">
+                    </a>
+                    <div class="ref-meta">
+                        <span class="ref-file">assets/id2-small.jpg</span>
+                        <span class="ref-updated">Updated <?= htmlspecialchars($backUpdated) ?></span>
+                    </div>
                 </div>
             </div>
         </div>
