@@ -2118,7 +2118,23 @@ if ($clean_admin_name !== '') {
         .chart-holder {
             position: relative;
             width: 100%;
-            height: 235px;
+            height: 190px;
+        }
+
+        .chart-card .card-header {
+            padding: 16px 18px;
+        }
+
+        .chart-card .card-header h2 {
+            font-size: 13px;
+        }
+
+        .chart-card .card-header p {
+            font-size: 10px;
+        }
+
+        .chart-card .card-body {
+            padding: 14px 16px 16px;
         }
 
         .chart-badge {
@@ -2134,7 +2150,9 @@ if ($clean_admin_name !== '') {
         }
 
         @media (max-width: 520px) {
-            .chart-holder { height: 195px; }
+            .chart-holder { height: 165px; }
+            .chart-card .card-header { padding: 14px 14px; }
+            .chart-card .card-body { padding: 12px 12px 14px; }
         }
 
         /* =====================================================
@@ -3241,6 +3259,7 @@ if ($clean_admin_name !== '') {
                             <h2>Notes by Status</h2>
                             <p>Approved, pending, and rejected uploads.</p>
                         </div>
+                        <span class="chart-badge">Status</span>
                     </div>
 
                     <div class="card-body">
@@ -3260,6 +3279,7 @@ if ($clean_admin_name !== '') {
                             <h2>Students by Institute</h2>
                             <p>ICS, ITE, IBE, and students without one.</p>
                         </div>
+                        <span class="chart-badge">Institute</span>
                     </div>
 
                     <div class="card-body">
@@ -3279,6 +3299,7 @@ if ($clean_admin_name !== '') {
                             <h2>Users by Role</h2>
                             <p>Students, admins, and other accounts.</p>
                         </div>
+                        <span class="chart-badge">Role</span>
                     </div>
 
                     <div class="card-body">
@@ -3298,6 +3319,7 @@ if ($clean_admin_name !== '') {
                             <h2>Help Board</h2>
                             <p>Resolved questions versus ones still open.</p>
                         </div>
+                        <span class="chart-badge">Q&amp;A</span>
                     </div>
 
                     <div class="card-body">
@@ -4190,6 +4212,34 @@ if ('serviceWorker' in navigator) {
     Chart.defaults.color = mutedColor;
     Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif";
     Chart.defaults.font.size = 10;
+
+    // Print the total in the middle of every doughnut.
+    Chart.register({
+        id: 'centerTotal',
+        afterDraw: function (chart) {
+            if (chart.config.type !== 'doughnut') return;
+
+            var values = chart.data.datasets[0].data || [];
+            var total = values.reduce(function (sum, value) { return sum + (Number(value) || 0); }, 0);
+            var meta = chart.getDatasetMeta(0);
+
+            if (!meta.data.length) return;
+
+            var x = meta.data[0].x;
+            var y = meta.data[0].y;
+            var ctx = chart.ctx;
+
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = mutedColor;
+            ctx.font = "800 18px 'Plus Jakarta Sans', system-ui, sans-serif";
+            ctx.fillText(String(total), x, y - 5);
+            ctx.font = "700 8px 'Plus Jakarta Sans', system-ui, sans-serif";
+            ctx.fillText('TOTAL', x, y + 11);
+            ctx.restore();
+        }
+    });
 
     function doughnut(id, labels, values) {
         var node = document.getElementById(id);
