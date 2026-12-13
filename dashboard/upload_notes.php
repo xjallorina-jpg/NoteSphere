@@ -374,8 +374,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 if (isset($_GET['success']) && $_GET['success']==='1') {
     $success =
-        'Your note was uploaded. AI has assisted the review, ' .
-        'and it is waiting for administrator approval. You will get a notification once it is approved.';
+        'Your note was uploaded and is now in the review queue. ' .
+        'Please wait for approval - the AI and an administrator will check that it is genuinely academic before it is published. ' .
+        'You will get a notification once it is approved or rejected.';
 }
 
 if (isset($_SESSION['notesphere_reject_notice'])) {
@@ -549,7 +550,7 @@ $storagePercent=$storageLimitBytes>0?min(100,($usedStorageBytes/$storageLimitByt
     const needsApproval = urlParams.get('pending') === '1';
     const successText = autoApproved
       ? 'AI verified your academic note and it is now published. Thank you for keeping NoteSphere school-focused.'
-      : 'Your note has been submitted and is waiting for admin approval. You will get a notification once it is approved.';
+      : 'Your note is in the review queue. Please wait for approval - the AI and an administrator will check that it is genuinely academic before it is published. You will get a notification once it is approved or rejected.';
    const showSuccess = () => {
      if (window.NSLoadingBar) window.NSLoadingBar.hide();
      const legacyBottomLoading = document.getElementById('ns-upload-busy');

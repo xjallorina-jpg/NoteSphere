@@ -4009,17 +4009,19 @@ $page_title = 'Manage Notes';
 <?php include __DIR__ . '/admin_notification_bell.php'; ?>
     <script>
         // Auto-review pending notes in Manage Notes (admin-side AI assist).
-        // Runs the queue oldest-first until nothing more can be processed.
+        // Runs oldest-first and keeps polling so new uploads are checked
+        // while this page stays open.
         window.addEventListener('load', function () {
-            var hasPending = <?php echo ((int)$pending_notes > 0) ? 'true' : 'false'; ?>;
-            if (!hasPending) return;
-
             var changed = false;
             var rounds = 0;
             var lastRemaining = null;
+            var running = false;
 
             function finish() {
+                running = false;
+
                 if (changed) {
+                    changed = false;
                     window.setTimeout(function () { window.location.reload(); }, 300);
                 }
             }
@@ -4056,7 +4058,21 @@ $page_title = 'Manage Notes';
                   .catch(finish);
             }
 
-            reviewNext();
+            function start() {
+                if (running || document.hidden) return;
+                running = true;
+                rounds = 0;
+                lastRemaining = null;
+                reviewNext();
+            }
+
+            start();
+
+            // Stay live: pick up notes uploaded after this page was opened.
+            window.setInterval(start, 45000);
+            document.addEventListener('visibilitychange', function () {
+                if (!document.hidden) start();
+            });
         });
     </script>
 </body>
