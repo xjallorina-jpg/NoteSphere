@@ -359,8 +359,8 @@ try {
         /* Rank tier grid: one card per level, current tier highlighted. */
         .tier-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
-            gap: 10px;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 8px;
             margin-top: 14px;
             padding-top: 14px;
             border-top: 1px solid var(--border);
@@ -370,10 +370,11 @@ try {
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 9px;
-            padding: 18px 12px 14px;
+            gap: 7px;
+            min-width: 0;
+            padding: 14px 7px 12px;
             border: 1px solid var(--border);
-            border-radius: 16px;
+            border-radius: 14px;
             background:
                 linear-gradient(180deg, rgba(255, 255, 255, .035) 0%, transparent 60%),
                 var(--card-bg);
@@ -409,44 +410,47 @@ try {
         .tier-card.is-current::before { opacity: 1; }
         .tier-card.is-locked { opacity: .62; }
         .tier-level {
-            padding: 3px 10px;
+            padding: 2px 8px;
             border: 1px solid var(--border);
             border-radius: 999px;
             background: rgba(255, 255, 255, .04);
             color: var(--sub-text);
-            font-size: .55rem;
+            font-size: .5rem;
             font-weight: 800;
-            letter-spacing: .1em;
+            letter-spacing: .09em;
             text-transform: uppercase;
             line-height: 1.5;
+            white-space: nowrap;
         }
         .tier-medal {
-            width: 58px;
-            height: 58px;
+            width: 46px;
+            height: 46px;
             color: var(--tier-color);
             filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .38));
         }
         .tier-card.is-locked .tier-medal { filter: grayscale(.8) drop-shadow(0 4px 8px rgba(0, 0, 0, .25)); }
         .tier-name {
-            font-size: .72rem;
+            font-size: .6rem;
             font-weight: 800;
-            letter-spacing: .05em;
+            letter-spacing: .04em;
             line-height: 1.3;
             text-transform: uppercase;
             color: var(--text);
-            min-height: 1.9em;
+            min-height: 2.6em;
             display: flex;
             align-items: center;
+            justify-content: center;
+            overflow-wrap: anywhere;
         }
         .tier-range {
-            padding: 3px 10px;
+            padding: 2px 7px;
             border: 1px solid var(--border);
             border-radius: 999px;
             background: rgba(148, 163, 184, .08);
             color: var(--sub-text);
-            font-size: .56rem;
+            font-size: .5rem;
             font-weight: 800;
-            letter-spacing: .02em;
+            letter-spacing: .01em;
             font-variant-numeric: tabular-nums;
             white-space: nowrap;
         }
@@ -766,6 +770,7 @@ try {
                 overflow-wrap: break-word !important;
             }
             .point-recent { max-width: 100% !important; }
+            .tier-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
         }
         @media (max-width: 480px) {
             .prof-card.point-card {
@@ -775,11 +780,26 @@ try {
             .point-head { grid-template-columns: 40px minmax(0, 1fr) !important; }
             .point-rules { gap: 4px !important; }
             .point-rule { padding: 4px 4px !important; }
-            .tier-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-            .tier-card { padding: 14px 8px 12px; gap: 7px; border-radius: 13px; }
-            .tier-medal { width: 46px; height: 46px; }
-            .tier-name { font-size: .63rem; }
-            .tier-range { font-size: .52rem; padding: 2px 8px; }
+            .tier-grid {
+                display: flex;
+                overflow-x: auto;
+                gap: 8px;
+                padding-bottom: 4px;
+                scroll-snap-type: x mandatory;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+            }
+            .tier-grid::-webkit-scrollbar { display: none; }
+            .tier-card {
+                flex: 0 0 112px;
+                padding: 12px 6px 10px;
+                gap: 6px;
+                scroll-snap-align: start;
+            }
+            .tier-medal { width: 40px; height: 40px; }
+            .tier-level { font-size: .47rem; padding: 2px 6px; }
+            .tier-name { font-size: .56rem; }
+            .tier-range { font-size: .47rem; padding: 2px 6px; }
         }
     </style>
     <link rel="stylesheet" href="../assets/back-button.css">
