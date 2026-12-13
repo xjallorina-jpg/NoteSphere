@@ -28,11 +28,14 @@ $rejected = 0;
 $pending = 0;
 
 // Oldest uploads are checked first; a new upload simply joins the end.
+// Notes the AI already looked at are skipped for a day so one unclear note
+// cannot block the whole queue.
 try {
     $stmt = $conn->prepare(
         "SELECT id, user_id, title, description, content, institute, file_path, note_type
          FROM notes
          WHERE status = 'pending'
+           AND (ai_checked_at IS NULL OR ai_checked_at < NOW() - INTERVAL 1 DAY)
          ORDER BY created_at ASC, id ASC
          LIMIT " . (int) $limit
     );
@@ -53,6 +56,25 @@ foreach ($notes as $note) {
     $institute = strtoupper(trim((string) ($note['institute'] ?? '')));
     $filePath = trim((string) ($note['file_path'] ?? ''));
     $noteType = (string) ($note['note_type'] ?? 'upload');
+
+    // Claim the note first so two tabs or two admins can never review and
+    // approve the same note twice.
+    try {
+        $claim = $conn->prepare(
+            "UPDATE notes
+             SET ai_checked_at = NOW()
+             WHERE id = ?
+               AND status = 'pending'
+               AND (ai_checked_at IS NULL OR ai_checked_at < NOW() - INTERVAL 1 DAY)"
+        );
+        $claim->execute([$noteId]);
+
+        if ($claim->rowCount() === 0) {
+            continue;
+        }
+    } catch (Throwable $e) {
+        continue;
+    }
 
     $files = [];
     if ($noteType !== 'created' && $filePath !== '') {

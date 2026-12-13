@@ -4045,9 +4045,9 @@ $page_title = 'Manage Notes';
                       var advanced = lastRemaining === null || remaining < lastRemaining;
                       lastRemaining = remaining;
 
-                      // Continue only while the queue is shrinking; a note the
-                      // AI cannot decide stays for the admin instead of looping.
-                      if (remaining > 0 && advanced) {
+                      // Continue only while notes are actually being processed;
+                      // a note the AI cannot decide stays for the admin.
+                      if (remaining > 0 && advanced && Number(data.reviewed || 0) > 0) {
                           window.setTimeout(reviewNext, 350);
                       } else {
                           finish();
