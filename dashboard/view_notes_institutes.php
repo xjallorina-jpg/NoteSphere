@@ -289,6 +289,9 @@ $historyLevel = ns_points_level(0);
 $historyRatingTotal = 0;
 $historyPointTotal = 0;
 $historyFreshRatings = 0;
+$historyStatusCounts = ['all' => 0, 'approved' => 0, 'pending' => 0, 'rejected' => 0];
+$historyStatus = 'all';
+$historyVisible = [];
 
 if ($selectedInstitute !== '') {
     try {
@@ -423,6 +426,37 @@ if ($selectedInstitute !== '') {
                 $historyFreshRatings++;
             }
         }
+
+        // Keep each upload in its own bucket: approved, pending, or rejected.
+        $historyStatusCounts = [
+            'all' => count($history),
+            'approved' => 0,
+            'pending' => 0,
+            'rejected' => 0
+        ];
+
+        foreach ($history as $historyRow) {
+            $historyRowStatus = strtolower(trim((string) $historyRow['status']));
+
+            if (isset($historyStatusCounts[$historyRowStatus]) && $historyRowStatus !== 'all') {
+                $historyStatusCounts[$historyRowStatus]++;
+            }
+        }
+
+        $historyStatus = strtolower(trim((string) ($_GET['hstatus'] ?? 'all')));
+
+        if (!isset($historyStatusCounts[$historyStatus])) {
+            $historyStatus = 'all';
+        }
+
+        $historyVisible = $historyStatus === 'all'
+            ? $history
+            : array_values(array_filter(
+                $history,
+                static function (array $historyRow) use ($historyStatus): bool {
+                    return strtolower(trim((string) $historyRow['status'])) === $historyStatus;
+                }
+            ));
 
     } catch (PDOException $exception) {
         error_log('NoteSphere notes loading error: ' . $exception->getMessage());
@@ -1212,6 +1246,43 @@ html.light-mode .primary-button, html[data-theme="light"] .primary-button { colo
 }
 
 .history-list { display: grid; gap: 9px; }
+
+.history-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.history-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--muted);
+    font-size: .6rem;
+    font-weight: 800;
+    letter-spacing: .03em;
+    text-decoration: none;
+    transition: border-color .18s, background .18s, color .18s;
+}
+
+.history-filter span {
+    min-width: 15px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, .16);
+    font-size: .52rem;
+    line-height: 1.6;
+    text-align: center;
+}
+
+.history-filter:hover { border-color: var(--accent); color: var(--accent); }
+.history-filter.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.history-filter.active span { background: var(--accent-soft); }
 
 .tab-dot {
     display: inline-flex;
@@ -2169,15 +2240,44 @@ html.light-mode .primary-button, html[data-theme="light"] .primary-button { colo
                 </div>
             </div>
 
+            <div class="history-filters" aria-label="Filter your uploads">
+                <?php
+                $historyFilterLabels = [
+                    'all' => 'All',
+                    'approved' => 'Approved',
+                    'pending' => 'Pending',
+                    'rejected' => 'Rejected'
+                ];
+
+                foreach ($historyFilterLabels as $historyFilterKey => $historyFilterLabel):
+                    $historyFilterUrl = '?institute=' . urlencode($selectedInstitute) . '&amp;tab=history';
+
+                    if ($historyFilterKey !== 'all') {
+                        $historyFilterUrl .= '&amp;hstatus=' . $historyFilterKey;
+                    }
+                ?>
+                    <a class="history-filter <?= $historyStatus === $historyFilterKey ? 'active' : '' ?>"
+                       href="<?= $historyFilterUrl ?>">
+                        <?= e($historyFilterLabel) ?>
+                        <span><?= (int) ($historyStatusCounts[$historyFilterKey] ?? 0) ?></span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+
             <div class="history-list">
             <?php if (!$history): ?>
                 <div class="empty-state">
                     <strong>No upload history yet</strong>
                     <p>Your notes submitted under this institute will appear here.</p>
                 </div>
+            <?php elseif (!$historyVisible): ?>
+                <div class="empty-state">
+                    <strong>No <?= e($historyStatus) ?> uploads</strong>
+                    <p>Choose another filter to see the rest of your notes.</p>
+                </div>
             <?php else: ?>
 
-                <?php foreach ($history as $item): ?>
+                <?php foreach ($historyVisible as $item): ?>
                     <?php
                     $itemId = (int) $item['id'];
                     $itemRatingCount = (int) $item['rating_count'];
