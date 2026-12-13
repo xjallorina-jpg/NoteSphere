@@ -538,6 +538,14 @@ if (!in_array($role_filter, $allowed_filters, true)) {
     $role_filter = 'all';
 }
 
+// Institute filter (students): all, ICS, ITE, or IBE.
+$institute_filter = strtoupper(trim((string) ($_GET['institute'] ?? 'all')));
+$allowed_institutes = ['ALL', 'ICS', 'ITE', 'IBE'];
+
+if (!in_array($institute_filter, $allowed_institutes, true)) {
+    $institute_filter = 'ALL';
+}
+
 // =========================================================
 // COUNTS AND USER LIST
 // =========================================================
@@ -549,6 +557,7 @@ $total_admins = 0;
 
 $users = [];
 $load_error = false;
+$has_institute_column = false;
 
 try {
     $countStmt = $conn->query(
@@ -570,6 +579,31 @@ try {
     }
 
     $available_columns = getUsersColumns($conn);
+    $has_institute_column = in_array('institute', $available_columns, true);
+
+    // Students per institute (for the filter tabs).
+    $institute_counts = ['ICS' => 0, 'ITE' => 0, 'IBE' => 0];
+
+    if (in_array('institute', $available_columns, true)) {
+        try {
+            $instituteStmt = $conn->query(
+                "SELECT UPPER(TRIM(institute)) AS institute, COUNT(*) AS total
+                 FROM users
+                 WHERE role = 'student'
+                 GROUP BY UPPER(TRIM(institute))"
+            );
+
+            foreach ($instituteStmt->fetchAll(PDO::FETCH_ASSOC) as $instituteRow) {
+                $instituteKey = strtoupper(trim((string) ($instituteRow['institute'] ?? '')));
+
+                if (isset($institute_counts[$instituteKey])) {
+                    $institute_counts[$instituteKey] = (int) $instituteRow['total'];
+                }
+            }
+        } catch (Throwable $instituteError) {
+            error_log('NoteSphere manage users institute counts: ' . $instituteError->getMessage());
+        }
+    }
 
     $display_columns = [
         'user_id',
@@ -614,6 +648,14 @@ try {
     if ($role_filter !== 'all') {
         $sql .= ' AND role = ?';
         $params[] = $role_filter;
+    }
+
+    if (
+        $institute_filter !== 'ALL'
+        && in_array('institute', $available_columns, true)
+    ) {
+        $sql .= ' AND UPPER(TRIM(institute)) = ?';
+        $params[] = $institute_filter;
     }
 
     if ($search !== '') {
@@ -929,7 +971,12 @@ a { color:inherit; text-decoration:none; }
 
 .role-tabs { display:flex; gap:7px; flex-wrap:wrap; }
 
+.institute-tabs { margin-top:9px; }
+
 .role-tab {
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
     padding:9px 13px;
     border:1px solid var(--border);
     border-radius:9px;
@@ -938,6 +985,20 @@ a { color:inherit; text-decoration:none; }
     font-weight:700;
     background:var(--card);
 }
+
+.tab-count {
+    min-width:17px;
+    padding:1px 5px;
+    border-radius:999px;
+    background:rgba(148,163,184,.18);
+    color:inherit;
+    font-size:9.5px;
+    font-weight:800;
+    line-height:1.5;
+    text-align:center;
+}
+
+.role-tab.active .tab-count { background:rgba(255,255,255,.22); }
 
 .role-tab:hover { color:var(--primary-light); border-color:var(--primary-light); }
 .role-tab.active { background:var(--primary); border-color:var(--primary); color:#fff; }
@@ -1492,6 +1553,9 @@ tbody tr:hover { background:rgba(168,85,247,.06); }
                 <input type="hidden" name="role"
                        value="<?= e($role_filter); ?>">
 
+                <input type="hidden" name="institute"
+                       value="<?= e($institute_filter); ?>">
+
                 <div class="search-box">
                     <span class="search-icon">
                         <svg viewBox="0 0 24 24" fill="none"
@@ -1511,7 +1575,7 @@ tbody tr:hover { background:rgba(168,85,247,.06); }
 
                 <button type="submit" class="search-btn">Search</button>
 
-                <?php if ($search !== '' || $role_filter !== 'all'): ?>
+                <?php if ($search !== '' || $role_filter !== 'all' || $institute_filter !== 'ALL'): ?>
                     <a href="manage_users.php" class="clear-btn">Clear</a>
                 <?php endif; ?>
 
@@ -1526,7 +1590,7 @@ tbody tr:hover { background:rgba(168,85,247,.06); }
                 ];
 
                 foreach ($roles as $roleKey => $roleLabel):
-                    $url = 'manage_users.php?role=' . urlencode($roleKey);
+                    $url = 'manage_users.php?role=' . urlencode($roleKey) . '&institute=' . urlencode($institute_filter);
 
                     if ($search !== '') {
                         $url .= '&search=' . urlencode($search);
@@ -1538,6 +1602,33 @@ tbody tr:hover { background:rgba(168,85,247,.06); }
                     </a>
                 <?php endforeach; ?>
             </div>
+
+            <?php if ($has_institute_column): ?>
+            <div class="role-tabs institute-tabs" aria-label="Filter students by institute">
+                <?php
+                $instituteTabs = [
+                    'ALL' => ['All Institutes', $total_students],
+                    'ICS' => ['ICS', $institute_counts['ICS']],
+                    'ITE' => ['ITE', $institute_counts['ITE']],
+                    'IBE' => ['IBE', $institute_counts['IBE']]
+                ];
+
+                foreach ($instituteTabs as $instituteKey => [$instituteLabel, $instituteTotal]):
+                    $url = 'manage_users.php?role=' . urlencode($role_filter)
+                        . '&institute=' . urlencode($instituteKey);
+
+                    if ($search !== '') {
+                        $url .= '&search=' . urlencode($search);
+                    }
+                ?>
+                    <a href="<?= e($url); ?>"
+                       class="role-tab <?= $institute_filter === $instituteKey ? 'active' : ''; ?>">
+                        <?= e($instituteLabel); ?>
+                        <span class="tab-count"><?= (int) $instituteTotal; ?></span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
 
         </div>
 

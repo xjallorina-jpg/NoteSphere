@@ -358,6 +358,10 @@ if ($selectedInstitute !== '') {
                 n.institute,
                 n.status,
                 n.created_at,
+                n.file_path,
+                n.thumbnail,
+                n.ai_status,
+                n.ai_reason,
                 COALESCE(r.rating_count, 0) AS rating_count,
                 COALESCE(r.average_rating, 0) AS average_rating,
                 r.last_rated_at
@@ -1348,13 +1352,85 @@ html.light-mode .primary-button, html[data-theme="light"] .primary-button { colo
 .history-item {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px 12px;
+    grid-template-columns: 78px minmax(0, 1fr) auto;
+    gap: 8px 12px;
     padding: 13px 14px;
     border: 1px solid var(--border);
     border-radius: 14px;
     background: var(--card);
     transition: border-color .2s, transform .2s, box-shadow .2s;
+}
+
+.history-thumb {
+    grid-row: 1;
+    align-self: start;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 78px;
+    aspect-ratio: 4 / 3;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card-bg);
+    overflow: hidden;
+    text-decoration: none;
+}
+
+.history-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.history-cover {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 100%;
+    height: 100%;
+    padding: 6px;
+    background:
+        linear-gradient(135deg, var(--neon-glow), transparent 70%),
+        var(--card-bg);
+    color: var(--neon);
+    text-align: center;
+}
+
+.history-cover[hidden] { display: none !important; }
+.history-cover svg { width: 22px; height: 22px; }
+.history-cover .note-cover-badge { padding: 2px 6px; border-radius: 5px; background: var(--gradient, var(--neon)); color: #ffffff; font-size: 7.5px; font-weight: 800; letter-spacing: .04em; }
+
+.history-body { min-width: 0; }
+
+.history-reason {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--neon-glow);
+    color: var(--sub-text);
+    font-size: .58rem;
+    line-height: 1.55;
+}
+
+.history-reason strong { flex: 0 0 auto; color: var(--text); }
+
+.history-reason.is-rejected {
+    border-color: rgba(239, 68, 68, .35);
+    background: rgba(239, 68, 68, .08);
+    color: #ef4444;
+}
+
+.history-reason.is-pending {
+    border-color: rgba(245, 158, 11, .32);
+    background: rgba(245, 158, 11, .08);
+    color: #d99b13;
 }
 
 .history-item:hover {
@@ -1574,7 +1650,9 @@ html.light-mode .primary-button, html[data-theme="light"] .primary-button { colo
     .search-form .primary-button,
     .search-form .text-link { min-height: 37px; }
 
-    .history-item { align-items: flex-start; }
+    .history-item { align-items: flex-start; grid-template-columns: 58px minmax(0, 1fr); gap: 7px 9px; }
+    .history-item > .status { grid-column: 2; justify-self: start; }
+    .history-thumb { width: 58px; }
     .rating-form { align-items: flex-start; }
     .star-choice { width: 34px; }
     .bottom-note { justify-content: flex-start; text-align: left; }
@@ -2111,9 +2189,59 @@ html.light-mode .primary-button, html[data-theme="light"] .primary-button { colo
                         : false;
                     $itemIsFresh = $itemLastRated !== false
                         && $itemLastRated >= time() - (7 * 86400);
+                    $itemThumb = noteThumbnailUrl($item);
+                    $itemPreview = 'note_view.php?note_id=' . $itemId;
+                    $itemStatus = strtolower(trim((string) $item['status']));
+                    $itemAiStatus = strtolower(trim((string) ($item['ai_status'] ?? '')));
+                    $itemAiReason = trim((string) ($item['ai_reason'] ?? ''));
+                    $itemReasonLabel = '';
+                    $itemReasonText = '';
+
+                    if ($itemStatus === 'rejected') {
+                        $itemReasonLabel = 'Not approved';
+                        $itemReasonText = ($itemAiStatus === 'rejected' && $itemAiReason !== '')
+                            ? $itemAiReason
+                            : 'The administrator did not approve this note.';
+                    } elseif ($itemStatus === 'pending') {
+                        $itemReasonLabel = 'Under review';
+                        $itemReasonText = 'Waiting for admin approval.';
+
+                        if (
+                            $itemAiStatus === 'pending'
+                            && $itemAiReason !== ''
+                            && stripos($itemAiReason, 'Waiting for AI review') === false
+                        ) {
+                            $itemReasonText .= ' ' . $itemAiReason;
+                        }
+                    }
                     ?>
                     <div class="history-item <?= $itemRatingCount > 0 ? 'is-rated' : '' ?>">
-                        <div>
+                        <a class="history-thumb" href="<?= e($itemPreview) ?>" aria-label="Open <?= e($item['title']) ?>">
+                            <?php if ($itemThumb !== ''): ?>
+                                <span class="history-cover" hidden>
+                                    <span class="note-cover-badge"><?= e(noteCoverExt($item)) ?></span>
+                                </span>
+                                <img
+                                    src="<?= e($itemThumb) ?>"
+                                    alt=""
+                                    loading="lazy"
+                                    decoding="async"
+                                    onerror="this.hidden = true; var f = this.parentNode.querySelector('.history-cover'); if (f) f.hidden = false;"
+                                >
+                            <?php else: ?>
+                                <span class="history-cover">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                        <path d="M14 2v6h6"></path>
+                                        <path d="M8 13h6"></path>
+                                        <path d="M8 17h8"></path>
+                                    </svg>
+                                    <span class="note-cover-badge"><?= e(noteCoverExt($item)) ?></span>
+                                </span>
+                            <?php endif; ?>
+                        </a>
+
+                        <div class="history-body">
                             <div class="history-title-row">
                                 <h3><?= e($item['title']) ?></h3>
 
@@ -2136,6 +2264,13 @@ html.light-mode .primary-button, html[data-theme="light"] .primary-button { colo
                         <span class="status <?= e(notesphere_status_class($item['status'])) ?>">
                             <?= e($item['status']) ?>
                         </span>
+
+                        <?php if ($itemReasonText !== ''): ?>
+                            <div class="history-reason <?= $itemStatus === 'rejected' ? 'is-rejected' : 'is-pending' ?>">
+                                <strong><?= e($itemReasonLabel) ?>:</strong>
+                                <span><?= e($itemReasonText) ?></span>
+                            </div>
+                        <?php endif; ?>
 
                         <div class="history-rating">
                             <div class="history-rating-left">
