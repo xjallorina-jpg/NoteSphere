@@ -199,29 +199,29 @@
 
     .sg-fab {
         position: fixed;
-        right: calc(16px + env(safe-area-inset-right, 0px));
-        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        right: calc(24px + env(safe-area-inset-right, 0px));
+        bottom: calc(24px + env(safe-area-inset-bottom, 0px));
         z-index: 1040;
         display: grid;
         place-items: center;
-        width: 44px;
-        height: 44px;
-        border: 1px solid rgba(168, 85, 247, .45);
+        width: 54px;
+        height: 54px;
+        border: 0;
         border-radius: 50%;
-        background: linear-gradient(135deg, #a855f7, #6366f1);
+        background: #a855f7;
         color: #ffffff;
-        font-family: inherit;
-        font-size: 18px;
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+        font-size: 26px;
         font-weight: 800;
         line-height: 1;
         cursor: pointer;
-        box-shadow: 0 10px 26px rgba(168, 85, 247, .38), 0 2px 8px rgba(0, 0, 0, .25);
-        transition: transform .2s, box-shadow .2s;
+        box-shadow: 0 14px 34px rgba(168, 85, 247, .45);
+        transition: transform .2s ease, box-shadow .2s ease;
     }
 
     .sg-fab:hover {
-        transform: translateY(-2px) scale(1.04);
-        box-shadow: 0 14px 30px rgba(168, 85, 247, .50);
+        transform: translateY(-3px) scale(1.05);
+        box-shadow: 0 18px 42px rgba(168, 85, 247, .60);
     }
 
     .sg-fab:focus-visible {
@@ -236,7 +236,7 @@
         .sg-head h2 { font-size: 19px; }
         .sg-body { padding: 6px 18px 18px; }
         .sg-foot { padding: 12px 18px; }
-        .sg-fab { width: 40px; height: 40px; font-size: 16px; }
+        .sg-fab { right: 16px; bottom: 16px; width: 48px; height: 48px; font-size: 23px; }
     }
 </style>
 
@@ -246,6 +246,8 @@
     id="sgGuideOpen"
     aria-label="Open student guide"
     aria-haspopup="dialog"
+    aria-expanded="false"
+    aria-controls="sgGuideOverlay"
     title="Student Guide"
 ><span aria-hidden="true">?</span></button>
 
@@ -267,8 +269,8 @@
             <h2 id="sgGuideTitle">NoteSphere Student Guide</h2>
 
             <p>
-                A quick reference for finding notes, posting activities, using the Helpboard,
-                messaging, and checking your submission history.
+                A quick reference for finding notes, earning points and ranks,
+                using the Help Board, messaging, and checking your history.
             </p>
 
             <button
@@ -283,37 +285,45 @@
         <div class="sg-body">
 
             <section class="sg-section">
-                <h3><span class="sg-num">1</span> Dashboard</h3>
-                <ul>
-                    <li>Quick links to <strong>View Notes</strong>, <strong>Help Board</strong>, and <strong>System Settings</strong>.</li>
-                </ul>
+                <h3><span class="sg-num">1</span> Dashboard &amp; Your Progress</h3>
+                <p>
+                    The dashboard shows your <strong>Your Progress</strong> card: your current rank,
+                    total points, and the six tiers from <strong>Student</strong> to
+                    <strong>NoteSphere Master</strong>. Points come from helpful Help Board answers
+                    (<strong>+10</strong>) and ratings on the notes you uploaded (<strong>+15</strong> per rating,
+                    awarded to the note owner). Recent points appear as chips on the card.
+                </p>
             </section>
 
             <section class="sg-section">
                 <h3><span class="sg-num">2</span> View &amp; Upload Notes</h3>
                 <p>
-                    Browse shared notes by institute — <strong>ICS</strong> (Computing),
+                    Browse shared notes by institute &mdash; <strong>ICS</strong> (Computing),
                     <strong>ITE</strong> (Technical), or <strong>IBE</strong> (Business).
-                    Use <strong>Upload / Create Note</strong> to share your own. Text, photos,
+                    Preview a note, rate it from 1 to 5 stars, or use
+                    <strong>Upload / Create Note</strong> to share your own. Text, photos,
                     PDFs and Office files are checked by AI; clearly academic notes are published,
                     unclear ones go to an admin, and non-academic uploads are rejected.
                 </p>
             </section>
 
             <section class="sg-section">
-                <h3><span class="sg-num">3</span> Announcements &amp; Activities</h3>
+                <h3><span class="sg-num">3</span> Admin Announcement</h3>
                 <p>
-                    Open any post to read the details and attached files. For activities, quizzes,
-                    and exams, use <strong>Submit Work</strong> to upload your answer before the deadline.
-                    <strong>Announcement History</strong> and <strong>Archives</strong> let you find older posts.
+                    Open <strong>Admin Announcement</strong> to read the latest post from the
+                    administrator. It also shows <strong>Community Recognition</strong>: the live
+                    student ranking with a top-three podium, your level and medal, and the
+                    <strong>Top-Rated Notes</strong> in the library.
                 </p>
             </section>
 
             <section class="sg-section">
                 <h3><span class="sg-num">4</span> Help Board (Q&amp;A)</h3>
                 <p>
-                    Ask academic questions, reply in comments, and check <strong>Help History</strong>
-                    for your previous posts. Keep questions respectful and school-related.
+                    Ask academic questions and reply in the comments. When the AI judges a reply
+                    as the <strong>helpful answer</strong>, the post is marked resolved, the comment
+                    box closes, and the helper earns <strong>+10 points</strong>.
+                    Check <strong>Help History</strong> for your previous posts.
                 </p>
             </section>
 
@@ -326,18 +336,21 @@
             </section>
 
             <section class="sg-section">
-                <h3><span class="sg-num">6</span> My History &amp; Ratings</h3>
+                <h3><span class="sg-num">6</span> History, Ratings &amp; Notifications</h3>
                 <p>
-                    <strong>Submission History</strong> shows the work you submitted and its grade/feedback.
-                    You can also rate notes you found helpful.
+                    <strong>My Upload History</strong> in each institute tracks your notes, their
+                    approval status, peer ratings, and the points they earned.
+                    <strong>Submission History</strong> shows the work you submitted and its
+                    grade/feedback, while <strong>Notifications</strong> collects updates
+                    about your notes, ratings, and Help Board activity.
                 </p>
             </section>
 
             <section class="sg-section">
                 <h3><span class="sg-num">7</span> Settings, Help &amp; Logout</h3>
                 <p>
-                    <strong>System Settings</strong> holds your account details and theme.
-                    Tap this <strong>?</strong> button any time for this guide.
+                    <strong>System Settings</strong> holds your account details, theme, and
+                    notification preferences. Tap the <strong>?</strong> button any time for this guide.
                 </p>
             </section>
 
@@ -373,6 +386,9 @@
     window.openStudentGuide = function () {
         applyGuideTheme();
         overlay.hidden = false;
+        if (openBtn) {
+            openBtn.setAttribute('aria-expanded', 'true');
+        }
         closeBtn.focus();
     };
 
@@ -380,6 +396,7 @@
         overlay.hidden = true;
 
         if (openBtn) {
+            openBtn.setAttribute('aria-expanded', 'false');
             openBtn.focus();
         }
     }
